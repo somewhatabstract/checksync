@@ -17,7 +17,8 @@ use crate::output::{DifferentRootsError, Log, OutputSink};
 /// Checks the files the options name, writes what's wrong to `log`, and returns the exit code.
 ///
 /// This is the JavaScript `checkSync` for a run that neither reads nor writes
-/// a cache file and doesn't fix tags. The include, exclude and ignore-file
+/// a cache file and doesn't fix tags. It doesn't yet write the verbose
+/// messages that the JavaScript `getFiles` writes. The include, exclude and ignore-file
 /// globs are relative to `cwd`, the working folder, and so are the paths in
 /// messages. `launch_string` is the command that ran checksync.
 ///

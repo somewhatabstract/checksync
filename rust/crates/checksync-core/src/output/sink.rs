@@ -100,6 +100,8 @@ impl<'a> OutputSink<'a> {
     ///
     /// Returns a [`DifferentRootsError`], reporting nothing, when `file` has
     /// the same path from its root as a file already reported with problems.
+    /// The same file is never added twice, since the cache has one entry for
+    /// each path, so this is always a different file under another root.
     pub(crate) fn add_file(
         &mut self,
         file: &Path,
