@@ -132,6 +132,23 @@ pub enum FixAction {
     },
 }
 
+impl FixAction {
+    /// Returns the 1-based line the fix changes.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the command-line tool shows results in a later change"
+        )
+    )]
+    #[must_use]
+    pub(crate) fn line(&self) -> usize {
+        match self {
+            Self::Delete { line, .. } | Self::Replace { line, .. } => *line,
+        }
+    }
+}
+
 /// A problem checksync found, with where it is and how to fix it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErrorDetails {

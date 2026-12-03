@@ -4,7 +4,9 @@
 //! stdout or stderr. Presentation and process concerns belong to the CLI.
 
 mod calc_checksum;
+mod check_sync;
 mod errors;
+mod exit_code;
 mod file_search;
 mod get_normalized_path_info;
 mod gitignore;
@@ -16,6 +18,7 @@ mod marker_parser;
 mod migration;
 mod node_path;
 mod options;
+mod output;
 mod parse_file;
 mod relative_path;
 mod separators;
