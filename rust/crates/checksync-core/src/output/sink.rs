@@ -1,0 +1,263 @@
+//! Reporting each file's problems and a summary, as checksync's JavaScript `OutputSink` does.
+
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+use indexmap::IndexSet;
+
+use super::Log;
+use crate::errors::{ErrorCode, ErrorDetails};
+use crate::exit_code::ExitCode;
+use crate::node_path::node_relative;
+use crate::options::Options;
+use crate::relative_path::{DEFAULT_ROOT_MARKER, root_relative_path};
+use crate::types::RootMarkerError;
+
+/// The comment styles checksync recognizes when none are configured.
+const DEFAULT_COMMENTS: [&str; 3] = ["#", "//", "{/*"];
+
+/// Why two files can't be checked in the same run.
+///
+/// Files are told apart by their paths from their root, so two files under
+/// different roots can have the same path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DifferentRootsError {
+    /// The file being reported, relative to the working folder.
+    file: PathBuf,
+    /// The file already reported with the same path from its root, relative
+    /// to the working folder.
+    other_file: PathBuf,
+    /// The name of the root marker.
+    root_marker: String,
+}
+
+impl fmt::Display for DifferentRootsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "Cannot check {} and {} in the same run: they are under different root folders \
+             (the closest folders above them containing {}). Check them separately, or set \
+             --root-marker (or rootMarker in your configuration) to a file that only a folder \
+             above both of them contains.",
+            self.file.display(),
+            self.other_file.display(),
+            self.root_marker
+        )
+    }
+}
+
+impl std::error::Error for DifferentRootsError {}
+
+/// Reports the problems found in each file, then sums them up.
+///
+/// Problems that can't be fixed automatically are written as errors as
+/// they're reported. Fixable ones are written as mismatches, migrations or
+/// warnings. Paths are shown relative to the working folder.
+pub(crate) struct OutputSink<'a> {
+    options: &'a Options,
+    cwd: &'a Path,
+    launch_string: &'a str,
+    log: &'a mut dyn Log,
+    /// The files reported with problems, by their paths from their root.
+    files_by_key: HashMap<PathBuf, PathBuf>,
+    fixable_files: IndexSet<PathBuf>,
+    unfixable_files: IndexSet<PathBuf>,
+}
+
+impl<'a> OutputSink<'a> {
+    /// Creates a sink that writes to `log`.
+    ///
+    /// `cwd` is the working folder, and `launch_string` is the command that
+    /// ran checksync, which the summary shows in the command that fixes the
+    /// problems found.
+    #[must_use]
+    pub(crate) fn new(
+        options: &'a Options,
+        cwd: &'a Path,
+        launch_string: &'a str,
+        log: &'a mut dyn Log,
+    ) -> Self {
+        Self {
+            options,
+            cwd,
+            launch_string,
+            log,
+            files_by_key: HashMap::new(),
+            fixable_files: IndexSet::new(),
+            unfixable_files: IndexSet::new(),
+        }
+    }
+
+    /// Reports one file's problems, and the root that stopped checking it, if one did.
+    ///
+    /// The problems are reported in order. A `failure` is written as an error
+    /// after them, as the JavaScript `processCache` writes the error it
+    /// catches, but without the stack trace that follows the message there.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DifferentRootsError`], reporting nothing, when `file` has
+    /// the same path from its root as a file already reported with problems.
+    /// The same file is never added twice, since the cache has one entry for
+    /// each path, so this is always a different file under another root.
+    pub(crate) fn add_file(
+        &mut self,
+        file: &Path,
+        errors: &[ErrorDetails],
+        failure: Option<&RootMarkerError>,
+    ) -> Result<(), DifferentRootsError> {
+        let key = root_relative_path(file, self.options.root_marker.as_deref())
+            .unwrap_or_else(|_| file.to_path_buf());
+        if let Some(other_file) = self.files_by_key.get(&key) {
+            return Err(DifferentRootsError {
+                file: self.cwd_relative(file),
+                other_file: self.cwd_relative(other_file),
+                root_marker: self
+                    .options
+                    .root_marker
+                    .clone()
+                    .unwrap_or_else(|| DEFAULT_ROOT_MARKER.to_owned()),
+            });
+        }
+        for error in errors {
+            self.add_error(file, error);
+        }
+        if let Some(failure) = failure {
+            let message = format!(
+                "{} update encountered error: Error: {failure}",
+                self.cwd_relative(file).display()
+            );
+            self.log.error(&message);
+        }
+        // A file without problems isn't remembered, so a file with the same
+        // path from another root can still be reported.
+        if !errors.is_empty() {
+            self.files_by_key.insert(key, file.to_path_buf());
+        }
+        Ok(())
+    }
+
+    /// Writes the summary of the problems reported, and returns the code to exit with.
+    ///
+    /// The summary gives the command that updates the tags of the files with
+    /// fixable problems, and lists the files with problems that can't be
+    /// fixed. Problems that can't be fixed exit with
+    /// [`ExitCode::ParseErrors`], and fixable ones with
+    /// [`ExitCode::DesynchronizedBlocks`].
+    #[must_use]
+    pub(crate) fn end(self) -> ExitCode {
+        if !self.fixable_files.is_empty() {
+            let heading = if self.unfixable_files.is_empty() {
+                "🛠  Desynchronized blocks detected. Check them and update as required before \
+                 resynchronizing:"
+            } else {
+                "🛑  Desynchronized blocks detected and parsing errors were found. Fix the \
+                 errors, update the blocks, then update the sync-start tags using:"
+            };
+            let launch_string = self.full_launch_string();
+            self.log.log("");
+            self.log.group(heading);
+            self.log.log("");
+            self.log.log(&launch_string);
+            self.log.group_end();
+        }
+        if !self.unfixable_files.is_empty() {
+            let files: Vec<String> = self
+                .unfixable_files
+                .iter()
+                .map(|file| self.cwd_relative(file).to_string_lossy().into_owned())
+                .collect();
+            self.log.log("");
+            self.log
+                .group("🛑  Unfixable errors found. Fix the errors in these files and try again.");
+            self.log.log(&files.join("\n"));
+            self.log.group_end();
+            return ExitCode::ParseErrors;
+        }
+        if !self.fixable_files.is_empty() {
+            return ExitCode::DesynchronizedBlocks;
+        }
+        self.log.log("🎉  Everything is in sync!");
+        ExitCode::Success
+    }
+
+    /// Records one problem in `file`, and writes it.
+    fn add_error(&mut self, file: &Path, error: &ErrorDetails) {
+        let format = self.log.format();
+        let Some(fix) = &error.fix else {
+            self.unfixable_files.insert(file.to_path_buf());
+            let line = error.location.map(|location| location.line);
+            let message = self.file_message(file, &error.reason, line);
+            self.log.error(&message);
+            return;
+        };
+        self.fixable_files.insert(file.to_path_buf());
+        let message = self.file_message(file, &error.reason, Some(fix.line()));
+        match error.code {
+            ErrorCode::MismatchedChecksum => self.log.log(&format.mismatch(&message)),
+            ErrorCode::PendingMigration => self.log.log(&format.migrate(&message)),
+            _ => self.log.warn(&message),
+        }
+    }
+
+    /// Returns a message about a line of a file, as the JavaScript `FileReferenceLogger` writes it.
+    ///
+    /// The file and line come first, then each sentence of the message on a
+    /// line of its own, and then an empty line. A line of `None` or 0 isn't
+    /// shown.
+    fn file_message(&self, file: &Path, message: &str, line: Option<usize>) -> String {
+        let mut reference = OsString::from(file);
+        if let Some(line) = line.filter(|&line| line != 0) {
+            reference.push(format!(":{line}"));
+        }
+        let reference = self
+            .log
+            .format()
+            .cwd_file_path(self.cwd, Path::new(&reference));
+        format!(
+            "{reference}\n{}\n",
+            message.split(". ").collect::<Vec<_>>().join("\n")
+        )
+    }
+
+    /// Returns the command that updates the tags of the files with fixable problems.
+    ///
+    /// It has the comment styles when they aren't the default ones, and the
+    /// root marker when one is configured, so that it finds the same tags.
+    fn full_launch_string(&self) -> String {
+        let mut parts = vec![self.launch_string.to_owned()];
+        let comments = js_sorted(&self.options.comments).join(" ");
+        if comments != js_sorted(&DEFAULT_COMMENTS).join(" ") {
+            parts.push("-c".to_owned());
+            parts.push(format!("\"{comments}\""));
+        }
+        if let Some(root_marker) = &self.options.root_marker {
+            parts.push("-m".to_owned());
+            parts.push(format!("\"{root_marker}\""));
+        }
+        parts.push("-u".to_owned());
+        let files: Vec<String> = self
+            .fixable_files
+            .iter()
+            .map(|file| self.cwd_relative(file).to_string_lossy().into_owned())
+            .collect();
+        parts.push(files.join(" "));
+        parts.join(" ")
+    }
+
+    fn cwd_relative(&self, file: &Path) -> PathBuf {
+        node_relative(self.cwd, self.cwd, file)
+    }
+}
+
+/// Sorts strings as JavaScript's `Array.prototype.sort` does by default, by UTF-16 code units.
+fn js_sorted<S: AsRef<str>>(values: &[S]) -> Vec<&str> {
+    let mut sorted: Vec<&str> = values.iter().map(AsRef::as_ref).collect();
+    sorted.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+    sorted
+}
+
+#[cfg(test)]
+mod tests;

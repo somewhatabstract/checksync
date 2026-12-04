@@ -20,7 +20,7 @@ use crate::node_path::node_normalize;
 /// Returns the error for a name that doesn't exist, or for a link that's
 /// broken or part of a loop. A path that goes through more than 40 links
 /// fails with the same message as a loop, where Node.js would never finish.
-pub(super) fn real_path(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn real_path(path: &Path) -> io::Result<PathBuf> {
     let mut path = resolve_as_text(path);
     #[cfg(windows)]
     {

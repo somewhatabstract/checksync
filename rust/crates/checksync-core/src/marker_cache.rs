@@ -10,6 +10,8 @@ mod file_errors;
 mod link_tests;
 mod real_path;
 
+pub(crate) use build::BuildCacheError;
+
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -22,7 +24,7 @@ use crate::options::Options;
 use crate::parse_file::ParsedFile;
 use crate::types::{Markers, RootMarkerError};
 
-use self::real_path::real_path;
+pub(crate) use self::real_path::real_path;
 
 /// One file's entry in the cache.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
