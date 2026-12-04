@@ -3,10 +3,20 @@
 use std::path::{Path, PathBuf};
 
 use crate::gitignore::IgnoreFile;
+use crate::output::Log;
 use crate::types::IgnoreDecision;
 
 use super::GetFilesError;
 use super::plan::GlobPlan;
+
+/// An ignore file, with the path it was loaded from.
+#[derive(Debug)]
+pub(super) struct LoadedIgnoreFile {
+    /// The ignore file's absolute path.
+    pub path: PathBuf,
+    /// The ignore file's patterns.
+    pub file: IgnoreFile,
+}
 
 /// Finds and loads the ignore files that some paths or globs name.
 ///
@@ -25,7 +35,7 @@ use super::plan::GlobPlan;
 pub(super) fn load_ignore_files(
     ignore_file_globs: &[String],
     cwd: &Path,
-) -> Result<Vec<IgnoreFile>, GetFilesError> {
+) -> Result<Vec<LoadedIgnoreFile>, GetFilesError> {
     let plan = GlobPlan::try_new(ignore_file_globs, &[])?;
     load_found_ignore_files(&plan.find_files(cwd)?)
 }
@@ -38,14 +48,18 @@ pub(super) fn load_ignore_files(
 ///
 /// Returns [`GetFilesError::Io`], with its path, for the first ignore file
 /// that can't be read.
-fn load_found_ignore_files(files: &[PathBuf]) -> Result<Vec<IgnoreFile>, GetFilesError> {
+fn load_found_ignore_files(files: &[PathBuf]) -> Result<Vec<LoadedIgnoreFile>, GetFilesError> {
     files
         .iter()
-        .map(|file| {
-            IgnoreFile::load(file).map_err(|error| GetFilesError::Io {
+        .map(|file| match IgnoreFile::load(file) {
+            Ok(loaded) => Ok(LoadedIgnoreFile {
+                path: file.clone(),
+                file: loaded,
+            }),
+            Err(error) => Err(GetFilesError::Io {
                 path: file.clone(),
                 error,
-            })
+            }),
         })
         .collect()
 }
@@ -56,17 +70,36 @@ fn load_found_ignore_files(files: &[PathBuf]) -> Result<Vec<IgnoreFile>, GetFile
 /// files ordered from the top folder down, an ignore file closer to the file
 /// overrides one further up. `file_path` is the file's absolute path.
 ///
+/// Each opinion is written to `log` as a verbose message, as the JavaScript
+/// writes it, with paths relative to `cwd`, the working folder.
+///
 /// Returns `false` if the last opinion is that the file is ignored, and
 /// `true` otherwise, including when no ignore file has an opinion on it.
-#[must_use]
-pub fn is_allowed_by_ignore_files(ignore_files: &[IgnoreFile], file_path: &Path) -> bool {
-    // The last ignore file with an opinion wins, so look from the end.
-    ignore_files
-        .iter()
-        .rev()
-        .map(|ignore_file| ignore_file.decide(file_path))
-        .find(|decision| *decision != IgnoreDecision::NoOpinion)
-        != Some(IgnoreDecision::Ignored)
+pub(super) fn is_allowed_by_ignore_files(
+    ignore_files: &[LoadedIgnoreFile],
+    file_path: &Path,
+    cwd: &Path,
+    log: &mut dyn Log,
+) -> bool {
+    let format = log.format();
+    let mut allowed = None;
+    for ignore_file in ignore_files {
+        let decision = ignore_file.file.decide(file_path);
+        let label = match decision {
+            IgnoreDecision::Ignored => "IGNORED  ",
+            IgnoreDecision::Unignored => "UNIGNORED",
+            IgnoreDecision::NoOpinion => continue,
+        };
+        log.verbose(&|| {
+            Some(format!(
+                "{label}: {} by {}",
+                format.cwd_file_path(cwd, file_path),
+                format.cwd_file_path(cwd, &ignore_file.path)
+            ))
+        });
+        allowed = Some(decision == IgnoreDecision::Unignored);
+    }
+    allowed.unwrap_or(true)
 }
 
 #[cfg(test)]
@@ -76,9 +109,22 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use super::{is_allowed_by_ignore_files, load_found_ignore_files, load_ignore_files};
+    use super::{
+        LoadedIgnoreFile, is_allowed_by_ignore_files, load_found_ignore_files, load_ignore_files,
+    };
     use crate::gitignore::IgnoreFile;
+    use crate::output::{Format, Logger};
     use crate::types::IgnoreDecision;
+
+    type TestLogger = Logger<Vec<u8>, Vec<u8>>;
+
+    fn logger(verbose: bool) -> TestLogger {
+        Logger::new(Vec::new(), Vec::new(), Format::new(false), verbose)
+    }
+
+    fn written(log: TestLogger) -> String {
+        String::from_utf8(log.into_streams().0).unwrap()
+    }
 
     fn write(root: &Path, file: &str, contents: &str) {
         let path = root.join(file);
@@ -103,7 +149,7 @@ mod tests {
         // Assert
         let decisions: Vec<_> = result
             .iter()
-            .map(|file| file.decide(&cwd.path().join("src/keep.log")))
+            .map(|loaded| loaded.file.decide(&cwd.path().join("src/keep.log")))
             .collect();
         assert_eq!(
             decisions,
@@ -162,10 +208,11 @@ mod tests {
         fs::write(&file, "*.log\n").unwrap();
 
         // Act
-        let result = load_found_ignore_files(&[file.clone(), file]).unwrap();
+        let result = load_found_ignore_files(&[file.clone(), file.clone()]).unwrap();
 
         // Assert
-        assert_eq!(result.len(), 2);
+        let paths: Vec<_> = result.iter().map(|loaded| &loaded.path).collect();
+        assert_eq!(paths, vec![&file, &file]);
     }
 
     #[test]
@@ -187,11 +234,14 @@ mod tests {
     }
 
     /// Writes `contents` to `.gitignore` in `folder` and loads it.
-    fn ignore_file(folder: &Path, contents: &str) -> IgnoreFile {
+    fn ignore_file(folder: &Path, contents: &str) -> LoadedIgnoreFile {
         fs::create_dir_all(folder).unwrap();
         let path = folder.join(".gitignore");
         fs::write(&path, contents).unwrap();
-        IgnoreFile::load(&path).unwrap()
+        LoadedIgnoreFile {
+            file: IgnoreFile::load(&path).unwrap(),
+            path,
+        }
     }
 
     #[test]
@@ -200,7 +250,12 @@ mod tests {
         let dir = TempDir::new().unwrap();
 
         // Act
-        let result = is_allowed_by_ignore_files(&[], &dir.path().join("a.js"));
+        let result = is_allowed_by_ignore_files(
+            &[],
+            &dir.path().join("a.js"),
+            dir.path(),
+            &mut logger(false),
+        );
 
         // Assert
         assert!(result);
@@ -213,7 +268,12 @@ mod tests {
         let files = [ignore_file(dir.path(), "*.js\n")];
 
         // Act
-        let result = is_allowed_by_ignore_files(&files, &dir.path().join("a.js"));
+        let result = is_allowed_by_ignore_files(
+            &files,
+            &dir.path().join("a.js"),
+            dir.path(),
+            &mut logger(false),
+        );
 
         // Assert
         assert!(!result);
@@ -229,7 +289,12 @@ mod tests {
         ];
 
         // Act
-        let result = is_allowed_by_ignore_files(&files, &dir.path().join("sub/a.js"));
+        let result = is_allowed_by_ignore_files(
+            &files,
+            &dir.path().join("sub/a.js"),
+            dir.path(),
+            &mut logger(false),
+        );
 
         // Assert
         assert!(result);
@@ -245,9 +310,41 @@ mod tests {
         ];
 
         // Act
-        let result = is_allowed_by_ignore_files(&files, &dir.path().join("sub/a.js"));
+        let result = is_allowed_by_ignore_files(
+            &files,
+            &dir.path().join("sub/a.js"),
+            dir.path(),
+            &mut logger(false),
+        );
 
         // Assert
         assert!(!result);
+    }
+
+    #[test]
+    fn writes_each_opinion_as_a_verbose_message() {
+        // Arrange
+        let dir = TempDir::new().unwrap();
+        let files = [
+            ignore_file(dir.path(), "*.js\n"),
+            ignore_file(&dir.path().join("sub"), "!a.js\n"),
+            ignore_file(&dir.path().join("other"), "*.js\n"),
+        ];
+        let mut log = logger(true);
+
+        // Act
+        is_allowed_by_ignore_files(&files, &dir.path().join("sub/a.js"), dir.path(), &mut log);
+
+        // Assert
+        let file = Path::new("sub").join("a.js");
+        assert_eq!(
+            written(log),
+            format!(
+                "Verbose  IGNORED  : {} by .gitignore\nVerbose  UNIGNORED: {} by {}\n",
+                file.display(),
+                file.display(),
+                Path::new("sub").join(".gitignore").display()
+            )
+        );
     }
 }

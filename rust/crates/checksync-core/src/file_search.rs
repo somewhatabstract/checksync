@@ -22,11 +22,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::glob::{GlobOptions, HiddenNames};
+use crate::js::js_json_string_list;
+use crate::output::{Format, Log, Logger};
+use crate::separators::normalize_separators;
 
-use ignore_files::load_ignore_files;
+use ignore_files::{is_allowed_by_ignore_files, load_ignore_files};
 use plan::GlobPlan;
-
-pub use ignore_files::is_allowed_by_ignore_files;
 
 /// How include patterns match paths, as fast-glob does by default.
 ///
@@ -137,14 +138,59 @@ pub fn get_files(
     ignore_file_globs: &[String],
     cwd: &Path,
 ) -> Result<Vec<PathBuf>, GetFilesError> {
+    let mut log = Logger::new(io::sink(), io::sink(), Format::new(false), false);
+    get_files_with_log(
+        include_globs,
+        exclude_globs,
+        ignore_file_globs,
+        cwd,
+        &mut log,
+    )
+}
+
+/// Finds the files to check, as [`get_files`] does, writing verbose messages to `log`.
+///
+/// The messages are the ones the JavaScript `getFiles` writes, in the same
+/// order: the ignore files found, the include and exclude patterns, each
+/// ignore file's opinion on each file found, and the files that are left.
+///
+/// # Errors
+///
+/// Returns the same errors as [`get_files`].
+pub(crate) fn get_files_with_log(
+    include_globs: &[String],
+    exclude_globs: &[String],
+    ignore_file_globs: &[String],
+    cwd: &Path,
+    log: &mut dyn Log,
+) -> Result<Vec<PathBuf>, GetFilesError> {
+    let ignore_files = load_ignore_files(ignore_file_globs, cwd)?;
+    log.verbose(&|| {
+        // fast-glob gives the JavaScript these paths with `/` separators.
+        let paths: Vec<String> = ignore_files
+            .iter()
+            .map(|ignore_file| normalize_separators(&ignore_file.path.to_string_lossy()))
+            .collect();
+        Some(format!("Ignore files: {}", js_json_string_list(&paths)))
+    });
     let includes: Vec<String> = include_globs
         .iter()
         .map(|pattern| expand_folder_pattern(pattern, cwd))
         .collect();
-    let ignore_files = load_ignore_files(ignore_file_globs, cwd)?;
+    log.verbose(&|| Some(format!("Include globs: {}", js_json_string_list(&includes))));
+    log.verbose(&|| {
+        Some(format!(
+            "Exclude globs: {}",
+            js_json_string_list(exclude_globs)
+        ))
+    });
     let plan = GlobPlan::try_new(&includes, exclude_globs)?;
     let mut files = plan.find_files(cwd)?;
-    files.retain(|file| is_allowed_by_ignore_files(&ignore_files, file));
+    files.retain(|file| is_allowed_by_ignore_files(&ignore_files, file, cwd, log));
+    log.verbose(&|| {
+        let paths: Vec<_> = files.iter().map(|file| file.to_string_lossy()).collect();
+        Some(format!("Discovered paths: {}", js_json_string_list(&paths)))
+    });
     Ok(files)
 }
 
@@ -153,13 +199,14 @@ pub fn get_files(
 /// The pattern is relative to `cwd`, the working folder. A pattern without a
 /// `*` that names a folder (not a link to one) becomes `folder/**`, so `src`
 /// finds every file below `src`, as checksync's JavaScript implementation
-/// does. A trailing `/` is dropped first. Anything else is returned as it is.
+/// does, keeping any trailing `/`, so `src/` becomes `src//**` as there.
+/// Anything else is returned as it is.
 #[must_use]
 fn expand_folder_pattern(pattern: &str, cwd: &Path) -> String {
     let names_folder = !pattern.contains('*')
         && std::fs::symlink_metadata(cwd.join(pattern)).is_ok_and(|metadata| metadata.is_dir());
     if names_folder {
-        format!("{}/**", pattern.trim_end_matches('/'))
+        format!("{pattern}/**")
     } else {
         pattern.to_owned()
     }
@@ -174,7 +221,10 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use super::{GetFilesError, expand_folder_pattern, get_files};
+    use super::{GetFilesError, expand_folder_pattern, get_files, get_files_with_log};
+    use crate::js::js_json_string_list;
+    use crate::output::{Format, Logger};
+    use crate::separators::normalize_separators;
 
     fn io_error() -> GetFilesError {
         GetFilesError::Io {
@@ -287,6 +337,53 @@ mod tests {
     }
 
     #[test]
+    fn finds_everything_below_a_folder_named_with_a_trailing_slash() {
+        // Arrange
+        let cwd = TempDir::new().unwrap();
+        write(cwd.path(), "src/a.js", "");
+
+        // Act
+        let result = get_files(&strings(&["src/"]), &[], &[], cwd.path()).unwrap();
+
+        // Assert
+        assert_eq!(result, vec![cwd.path().join("src/a.js")]);
+    }
+
+    #[test]
+    fn writes_what_it_finds_as_verbose_messages() {
+        // Arrange
+        let cwd = TempDir::new().unwrap();
+        write(cwd.path(), ".gitignore", "b.js\n");
+        write(cwd.path(), "a.js", "");
+        write(cwd.path(), "b.js", "");
+        let mut log = Logger::new(Vec::new(), Vec::new(), Format::new(false), true);
+
+        // Act
+        get_files_with_log(
+            &strings(&["*.js"]),
+            &strings(&["c.js"]),
+            &strings(&[".gitignore"]),
+            cwd.path(),
+            &mut log,
+        )
+        .unwrap();
+
+        // Assert
+        let ignore_file = normalize_separators(&cwd.path().join(".gitignore").to_string_lossy());
+        let found = cwd.path().join("a.js").to_string_lossy().into_owned();
+        assert_eq!(
+            String::from_utf8(log.into_streams().0).unwrap(),
+            format!(
+                "Verbose  Ignore files: {}\nVerbose  Include globs: [\n    \"*.js\"\n]\n\
+                 Verbose  Exclude globs: [\n    \"c.js\"\n]\n\
+                 Verbose  IGNORED  : b.js by .gitignore\nVerbose  Discovered paths: {}\n",
+                js_json_string_list(&[ignore_file]),
+                js_json_string_list(&[found])
+            )
+        );
+    }
+
+    #[test]
     fn leaves_out_excluded_files() {
         // Arrange
         let cwd = TempDir::new().unwrap();
@@ -379,7 +476,7 @@ mod tests {
     }
 
     #[test]
-    fn drops_a_trailing_slash_before_expanding() {
+    fn keeps_a_trailing_slash_when_expanding() {
         // Arrange
         let cwd = TempDir::new().unwrap();
         fs::create_dir(cwd.path().join("src")).unwrap();
@@ -388,7 +485,7 @@ mod tests {
         let result = expand_folder_pattern("src/", cwd.path());
 
         // Assert
-        assert_eq!(result, "src/**");
+        assert_eq!(result, "src//**");
     }
 
     #[test]

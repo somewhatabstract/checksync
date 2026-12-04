@@ -27,7 +27,7 @@ mod types;
 
 pub use calc_checksum::calc_checksum;
 pub use errors::{ErrorCode, ErrorDetails, ErrorLocation, FixAction};
-pub use file_search::{GetFilesError, get_files, is_allowed_by_ignore_files};
+pub use file_search::{GetFilesError, get_files};
 pub use get_normalized_path_info::get_normalized_path_info;
 pub use gitignore::IgnoreFile;
 pub use js::{is_js_whitespace, js_trim};
