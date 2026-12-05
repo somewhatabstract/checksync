@@ -18,26 +18,43 @@ pub(super) struct LoadedIgnoreFile {
     pub file: IgnoreFile,
 }
 
-/// Finds and loads the ignore files that some paths or globs name.
+/// Finds the ignore files that some paths or globs name.
 ///
 /// The paths and globs are relative to `cwd`, the absolute working folder.
-/// The globs are matched as include patterns are, and the files are loaded
-/// in path order, from the top folder down, so an ignore file in a folder
-/// comes after those above it and its patterns win. A path that names no
-/// file loads nothing.
+/// The globs are matched as include patterns are, and the files come in path
+/// order, from the top folder down, so once loaded, an ignore file in a
+/// folder comes after those above it and its patterns win. A path that names
+/// no file finds nothing.
 ///
 /// # Errors
 ///
 /// Returns [`GetFilesError::PatternTooLong`] or
 /// [`GetFilesError::TooManyPatterns`] for a glob whose braces can't be
-/// expanded, and [`GetFilesError::Io`] for any error finding or reading the
-/// ignore files.
+/// expanded, and [`GetFilesError::Io`] for any error finding the files.
+fn find_ignore_files(
+    ignore_file_globs: &[String],
+    cwd: &Path,
+) -> Result<Vec<PathBuf>, GetFilesError> {
+    GlobPlan::try_new(ignore_file_globs, &[])?.find_files(cwd)
+}
+
+/// Finds the ignore files that some paths or globs name, then loads them.
+///
+/// They're found as [`find_ignore_files`] finds them, and `found` is called
+/// with their paths before any is read.
+///
+/// # Errors
+///
+/// Returns the errors [`find_ignore_files`] returns, and
+/// [`GetFilesError::Io`] for the first ignore file that can't be read.
 pub(super) fn load_ignore_files(
     ignore_file_globs: &[String],
     cwd: &Path,
+    found: impl FnOnce(&[PathBuf]),
 ) -> Result<Vec<LoadedIgnoreFile>, GetFilesError> {
-    let plan = GlobPlan::try_new(ignore_file_globs, &[])?;
-    load_found_ignore_files(&plan.find_files(cwd)?)
+    let paths = find_ignore_files(ignore_file_globs, cwd)?;
+    found(&paths);
+    load_found_ignore_files(&paths)
 }
 
 /// Loads ignore files that have been found, in the order given.
@@ -110,11 +127,10 @@ mod tests {
     use tempfile::TempDir;
 
     use super::{
-        LoadedIgnoreFile, is_allowed_by_ignore_files, load_found_ignore_files, load_ignore_files,
+        LoadedIgnoreFile, find_ignore_files, is_allowed_by_ignore_files, load_found_ignore_files,
     };
     use crate::gitignore::IgnoreFile;
     use crate::output::{Format, Logger};
-    use crate::types::IgnoreDecision;
 
     type TestLogger = Logger<Vec<u8>, Vec<u8>>;
 
@@ -137,33 +153,32 @@ mod tests {
     }
 
     #[test]
-    fn loads_the_ignore_files_a_glob_names_from_the_top_down() {
+    fn finds_the_ignore_files_a_glob_names_from_the_top_down() {
         // Arrange
         let cwd = TempDir::new().unwrap();
-        write(cwd.path(), ".gitignore", "*.log\n");
-        write(cwd.path(), "src/.gitignore", "!keep.log\n");
+        write(cwd.path(), "src/.gitignore", "");
+        write(cwd.path(), ".gitignore", "");
 
         // Act
-        let result = load_ignore_files(&strings(&["**/.gitignore"]), cwd.path()).unwrap();
+        let result = find_ignore_files(&strings(&["**/.gitignore"]), cwd.path()).unwrap();
 
         // Assert
-        let decisions: Vec<_> = result
-            .iter()
-            .map(|loaded| loaded.file.decide(&cwd.path().join("src/keep.log")))
-            .collect();
         assert_eq!(
-            decisions,
-            vec![IgnoreDecision::Ignored, IgnoreDecision::Unignored]
+            result,
+            vec![
+                cwd.path().join(".gitignore"),
+                cwd.path().join("src/.gitignore")
+            ]
         );
     }
 
     #[test]
-    fn loads_nothing_for_a_path_that_names_no_file() {
+    fn finds_nothing_for_a_path_that_names_no_file() {
         // Arrange
         let cwd = TempDir::new().unwrap();
 
         // Act
-        let result = load_ignore_files(&strings(&[".gitignore"]), cwd.path()).unwrap();
+        let result = find_ignore_files(&strings(&[".gitignore"]), cwd.path()).unwrap();
 
         // Assert
         assert!(result.is_empty());
@@ -175,7 +190,7 @@ mod tests {
         let cwd = TempDir::new().unwrap();
 
         // Act
-        let result = load_ignore_files(&["{a,b}".repeat(20)], cwd.path()).map(|_| ());
+        let result = find_ignore_files(&["{a,b}".repeat(20)], cwd.path()).map(|_| ());
 
         // Assert
         assert_eq!(
@@ -194,7 +209,7 @@ mod tests {
         let too_long = format!("{}/.gitignore", "a".repeat(300));
 
         // Act
-        let result = load_ignore_files(&[too_long], cwd.path()).map(|_| ());
+        let result = find_ignore_files(&[too_long], cwd.path()).map(|_| ());
 
         // Assert
         assert!(result.unwrap_err().to_string().starts_with("cannot read "));
