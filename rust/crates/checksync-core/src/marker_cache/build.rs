@@ -4,8 +4,9 @@ use std::fmt;
 use std::path::Path;
 
 use super::MarkerCache;
-use crate::file_search::{GetFilesError, get_files};
+use crate::file_search::{GetFilesError, get_files_with_log};
 use crate::options::Options;
+use crate::output::Log;
 
 /// Why the cache couldn't be built.
 #[derive(Debug)]
@@ -38,17 +39,23 @@ impl MarkerCache {
     /// Finds the files the options name and builds the cache from them.
     ///
     /// The include, exclude and ignore-file globs are relative to `cwd`.
+    /// Finding the files writes verbose messages to `log`.
     ///
     /// # Errors
     ///
     /// Returns [`BuildCacheError::NoFiles`] when no file matches, and
     /// [`BuildCacheError::Files`] when finding them fails.
-    pub(crate) fn build(options: &Options, cwd: &Path) -> Result<Self, BuildCacheError> {
-        let files = get_files(
+    pub(crate) fn build(
+        options: &Options,
+        cwd: &Path,
+        log: &mut dyn Log,
+    ) -> Result<Self, BuildCacheError> {
+        let files = get_files_with_log(
             &options.include_globs,
             &options.exclude_globs,
             &options.ignore_files,
             cwd,
+            log,
         )
         .map_err(BuildCacheError::Files)?;
         if files.is_empty() {
@@ -69,6 +76,11 @@ mod tests {
     use super::BuildCacheError;
     use crate::marker_cache::MarkerCache;
     use crate::options::Options;
+    use crate::output::{Format, Logger};
+
+    fn quiet() -> Logger<std::io::Sink, std::io::Sink> {
+        Logger::new(std::io::sink(), std::io::sink(), Format::new(false), false)
+    }
 
     fn options() -> Options {
         Options {
@@ -103,7 +115,7 @@ mod tests {
         let (_dir, root) = root(&["a.js", "b.txt"]);
 
         // Act
-        let cache = MarkerCache::build(&options(), &root).unwrap();
+        let cache = MarkerCache::build(&options(), &root, &mut quiet()).unwrap();
 
         // Assert
         assert_eq!(keys(&cache), vec![root.join("a.js").as_path()]);
@@ -115,7 +127,7 @@ mod tests {
         let (_dir, root) = root(&["b.txt"]);
 
         // Act
-        let result = MarkerCache::build(&options(), &root);
+        let result = MarkerCache::build(&options(), &root, &mut quiet());
 
         // Assert
         assert_eq!(result.unwrap_err().to_string(), "No matching files");
@@ -131,7 +143,7 @@ mod tests {
         };
 
         // Act
-        let result = MarkerCache::build(&options, &root);
+        let result = MarkerCache::build(&options, &root, &mut quiet());
 
         // Assert
         assert!(
@@ -150,7 +162,7 @@ mod tests {
             include_globs: vec!["{a,b}".repeat(20)],
             ..options()
         };
-        let error = MarkerCache::build(&options, &root).unwrap_err();
+        let error = MarkerCache::build(&options, &root, &mut quiet()).unwrap_err();
 
         // Act
         let result = error.source().map(ToString::to_string);
