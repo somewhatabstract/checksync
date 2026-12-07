@@ -36,7 +36,7 @@ pub use js::{is_js_whitespace, js_trim};
 pub use lines::{decode_utf8, split_lines};
 pub use marker_parser::MarkerParser;
 pub use options::Options;
-pub use output::{Format, Log, Logger};
+pub use output::{Annotation, Format, Level, Log, Logger};
 pub use relative_path::{DEFAULT_ROOT_MARKER, closesdir, cwd_relative_path, root_relative_path};
 pub use separators::{normalize_separators, os_separators};
 pub use types::{

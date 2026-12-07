@@ -534,3 +534,132 @@ fn sorts_strings_by_their_utf16_code_units() {
     // Assert
     assert_eq!(result, vec!["a", "\u{10000}", "\u{FF61}"]);
 }
+
+/// Reports `files` with their errors, annotating them, and returns standard output.
+fn annotate(cwd: &Path, files: &[(PathBuf, Vec<ErrorDetails>)]) -> String {
+    let options = options();
+    let mut log = logger().annotating(cwd.to_path_buf());
+    let mut sink = OutputSink::new(&options, cwd, "checksync", &mut log);
+    for (file, errors) in files {
+        sink.add_file(file, errors, None).unwrap();
+    }
+    drop(sink);
+    streams(log).0
+}
+
+#[test]
+fn annotates_an_unfixable_problem_as_an_error_at_its_line() {
+    // Arrange
+    let dir = folder(&[""]);
+    let files = [(dir.path().join("a.js"), vec![unfixable("Bad tag", Some(3))])];
+
+    // Act
+    let result = annotate(dir.path(), &files);
+
+    // Assert
+    assert_eq!(
+        result,
+        "::error file=a.js,line=3,title=checksync%3A malformed-start-tag::Bad tag\n"
+    );
+}
+
+#[test]
+fn annotates_a_mismatched_checksum_as_an_error_at_the_line_to_fix() {
+    // Arrange
+    let dir = folder(&[""]);
+    let files = [(
+        dir.path().join("a.js"),
+        vec![fixable(ErrorCode::MismatchedChecksum, "Bad sum", 4)],
+    )];
+
+    // Act
+    let result = annotate(dir.path(), &files);
+
+    // Assert
+    assert_eq!(
+        result,
+        "Mismatch a.js:4\nBad sum\n\n\
+         ::error file=a.js,line=4,title=checksync%3A mismatched-checksum::Bad sum\n"
+    );
+}
+
+#[test]
+fn annotates_a_pending_migration_as_a_warning() {
+    // Arrange
+    let dir = folder(&[""]);
+    let files = [(
+        dir.path().join("a.js"),
+        vec![fixable(ErrorCode::PendingMigration, "Old", 2)],
+    )];
+
+    // Act
+    let result = annotate(dir.path(), &files);
+
+    // Assert
+    assert_eq!(
+        result,
+        "Migrate  a.js:2\nOld\n\n\
+         ::warning file=a.js,line=2,title=checksync%3A pending-migration::Old\n"
+    );
+}
+
+#[test]
+fn annotates_other_fixable_problems_as_warnings() {
+    // Arrange
+    let dir = folder(&[""]);
+    let files = [(dir.path().join("a.js"), vec![deletable("Twice", 5)])];
+
+    // Act
+    let result = annotate(dir.path(), &files);
+
+    // Assert
+    assert_eq!(
+        result,
+        "::warning file=a.js,line=5,title=checksync%3A duplicate-target::Twice\n"
+    );
+}
+
+#[test]
+fn annotates_the_whole_file_with_the_root_that_stopped_checking_it() {
+    // Arrange
+    let dir = folder(&[""]);
+    let failure = RootMarkerError::NotFound {
+        marker: "m".to_owned(),
+        from: PathBuf::from("/x"),
+    };
+    let options = options();
+    let mut log = logger().annotating(dir.path().to_path_buf());
+    let mut sink = OutputSink::new(&options, dir.path(), "checksync", &mut log);
+
+    // Act
+    sink.add_file(&dir.path().join("a.js"), &[], Some(&failure))
+        .unwrap();
+    drop(sink);
+
+    // Assert
+    assert_eq!(
+        streams(log).0,
+        format!("::error file=a.js,title=checksync::{failure}\n")
+    );
+}
+
+#[test]
+fn annotates_a_relative_file_as_relative_to_the_working_folder() {
+    // Arrange
+    let dir = folder(&[""]);
+    let cwd = dir.path().join("pkg");
+    let options = options();
+    let mut log = logger().annotating(dir.path().to_path_buf());
+    let mut sink = OutputSink::new(&options, &cwd, "checksync", &mut log);
+
+    // Act
+    sink.add_file(Path::new("a.js"), &[deletable("Twice", 5)], None)
+        .unwrap();
+    drop(sink);
+
+    // Assert
+    assert_eq!(
+        streams(log).0,
+        "::warning file=pkg/a.js,line=5,title=checksync%3A duplicate-target::Twice\n"
+    );
+}
