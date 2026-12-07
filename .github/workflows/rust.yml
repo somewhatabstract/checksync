@@ -3,7 +3,8 @@ name: Rust CI
 # Only run when the Rust code, the shared vector tables it tests against, the
 # .gitattributes that keeps those tables byte-exact on Windows, or this
 # workflow changes, so pull requests that only touch the TypeScript
-# implementation don't pay for a Rust build.
+# implementation don't pay for a Rust build. A nightly run and manual runs
+# ignore those paths.
 on:
   pull_request:
     types: [edited, opened, synchronize, ready_for_review, reopened]
@@ -24,6 +25,26 @@ on:
     - '.gitattributes'
     - '.github/workflows/rust.yml'
 
+  # macOS runs aren't required to merge a pull request, because GitHub's macOS
+  # runners are often in short supply. This nightly run tests macOS on main,
+  # so a macOS break still shows up within a day.
+  schedule:
+    - cron: '23 8 * * *'
+
+  # Lets a maintainer run this workflow by hand from the Actions tab, on any
+  # branch, for every platform or just one.
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Platforms to test on
+        type: choice
+        default: all
+        options:
+        - all
+        - ubuntu-latest
+        - windows-latest
+        - macOS-latest
+
 # Read-only by default. No job here needs to write to the repository; Codecov
 # uploads authenticate with their own token.
 permissions:
@@ -38,6 +59,8 @@ jobs:
   # Formatting and lints don't depend on the OS, so one runner is enough.
   lint:
     name: Format and lint
+    # The nightly run is only for macOS; see the test job.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,13 +93,25 @@ jobs:
 
 
   # Tests run on every OS we ship a binary for, since paths, line endings and
-  # file system behavior differ between them.
+  # file system behavior differ between them. Branch protection requires only
+  # the Ubuntu and Windows runs, because GitHub's macOS runners are often in
+  # short supply. The nightly run tests macOS only, and a manual run tests the
+  # platforms picked for it.
   test:
     name: Test
     runs-on: ${{ matrix.os }}
     strategy:
+      # Don't let one platform's failure, or a cancelled macOS run, cancel the
+      # others.
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macOS-latest, windows-latest]
+        os: >-
+          ${{ fromJSON(
+          github.event_name == 'schedule' && '["macOS-latest"]'
+          || github.event_name == 'workflow_dispatch' && inputs.os != 'all'
+          && format('["{0}"]', inputs.os)
+          || '["ubuntu-latest", "macOS-latest", "windows-latest"]'
+          ) }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -101,6 +136,8 @@ jobs:
   # OS, so one runner is enough.
   coverage:
     name: Coverage
+    # The nightly run is only for macOS; see the test job.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -10,6 +10,20 @@ on:
     branches:
     - main
 
+  # Lets a maintainer run this workflow by hand from the Actions tab, on any
+  # branch, for every platform or just one.
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Platforms to test on
+        type: choice
+        default: all
+        options:
+        - all
+        - ubuntu-latest
+        - windows-latest
+        - macOS-latest
+
 # Read-only by default. No job here needs to write to the repository; Codecov
 # uploads authenticate with their own token.
 permissions:
@@ -114,9 +128,20 @@ jobs:
     env:
       CI: true
     runs-on: ${{ matrix.os }}
+    # Branch protection requires only the Ubuntu and Windows runs, because
+    # GitHub's macOS runners are often in short supply. A manual run tests
+    # the platforms picked for it.
     strategy:
+      # Don't let one platform's failure, or a cancelled macOS run, cancel the
+      # others.
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macOS-latest, windows-latest]
+        os: >-
+          ${{ fromJSON(
+          github.event_name == 'workflow_dispatch' && inputs.os != 'all'
+          && format('["{0}"]', inputs.os)
+          || '["ubuntu-latest", "macOS-latest", "windows-latest"]'
+          ) }}
         node-version: [24.x]
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,9 +175,20 @@ jobs:
     env:
       CI: true
     runs-on: ${{ matrix.os }}
+    # Branch protection requires only the Ubuntu and Windows runs, because
+    # GitHub's macOS runners are often in short supply. A manual run tests
+    # the platforms picked for it.
     strategy:
+      # Don't let one platform's failure, or a cancelled macOS run, cancel the
+      # others.
+      fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macOS-latest]
+        os: >-
+          ${{ fromJSON(
+          github.event_name == 'workflow_dispatch' && inputs.os != 'all'
+          && format('["{0}"]', inputs.os)
+          || '["windows-latest", "ubuntu-latest", "macOS-latest"]'
+          ) }}
         node-version: [24.x]
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
