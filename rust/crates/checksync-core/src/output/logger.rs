@@ -1,9 +1,10 @@
 //! Writing checksync's messages, as its JavaScript `Logger` writes them to Node.js's console.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{self, Path, PathBuf};
 
 use super::{Annotation, Format};
+use crate::marker_cache::real_path;
 
 /// Somewhere checksync writes its messages.
 pub(crate) trait Log {
@@ -78,9 +79,15 @@ impl<O: Write, E: Write> Logger<O, E> {
     /// Turns on annotations, as GitHub Actions workflow commands written to standard output.
     ///
     /// `workspace` is the folder the repository is checked out into, which
-    /// the annotations give file paths relative to.
+    /// the annotations give file paths relative to. A relative or empty
+    /// `workspace` is taken from the process's working folder. Links in it
+    /// are resolved, as they are in the paths of the files checked, so the
+    /// two don't differ only by a link.
     #[must_use]
     pub(crate) fn annotating(self, workspace: PathBuf) -> Self {
+        // Joining to `.` takes an empty path as the working folder too.
+        let absolute = path::absolute(Path::new(".").join(&workspace)).unwrap_or(workspace);
+        let workspace = real_path(&absolute).unwrap_or(absolute);
         Self {
             workspace: Some(workspace),
             ..self
@@ -170,9 +177,10 @@ impl<O: Write, E: Write> Log for Logger<O, E> {
 mod tests {
     use std::io::{self, Write};
 
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use super::{Log, Logger};
+    use crate::marker_cache::real_path;
     use crate::output::{Annotation, Format, Level};
 
     type TestLogger = Logger<Vec<u8>, Vec<u8>>;
@@ -420,6 +428,65 @@ mod tests {
                 String::new()
             )
         );
+    }
+
+    #[test]
+    fn gives_paths_from_a_relative_workspace_as_from_the_working_folder() {
+        // Arrange
+        let file = std::env::current_dir().unwrap().join("a.js");
+        let mut log = logger(false).annotating(PathBuf::from("."));
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(streams(log).0, "::error file=a.js,line=1,title=t::m\n");
+    }
+
+    #[test]
+    fn gives_paths_from_a_workspace_that_does_not_exist_as_given() {
+        // Arrange
+        let workspace = std::env::current_dir().unwrap().join("missing");
+        let file = workspace.join("a.js");
+        let mut log = logger(false).annotating(workspace);
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(streams(log).0, "::error file=a.js,line=1,title=t::m\n");
+    }
+
+    #[test]
+    fn gives_paths_from_an_empty_workspace_as_from_the_working_folder() {
+        // Arrange
+        let file = std::env::current_dir().unwrap().join("a.js");
+        let mut log = logger(false).annotating(PathBuf::new());
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(streams(log).0, "::error file=a.js,line=1,title=t::m\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolves_links_in_the_workspace() {
+        // Arrange
+        let dir = tempfile::TempDir::new().unwrap();
+        let real = real_path(dir.path()).unwrap().join("real");
+        std::fs::create_dir(&real).unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let file = real.join("a.js");
+        let mut log = logger(false).annotating(link);
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(streams(log).0, "::error file=a.js,line=1,title=t::m\n");
     }
 
     #[test]

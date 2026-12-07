@@ -642,3 +642,24 @@ fn annotates_the_whole_file_with_the_root_that_stopped_checking_it() {
         format!("::error file=a.js,title=checksync::{failure}\n")
     );
 }
+
+#[test]
+fn annotates_a_relative_file_as_relative_to_the_working_folder() {
+    // Arrange
+    let dir = folder(&[""]);
+    let cwd = dir.path().join("pkg");
+    let options = options();
+    let mut log = logger().annotating(dir.path().to_path_buf());
+    let mut sink = OutputSink::new(&options, &cwd, "checksync", &mut log);
+
+    // Act
+    sink.add_file(Path::new("a.js"), &[deletable("Twice", 5)], None)
+        .unwrap();
+    drop(sink);
+
+    // Assert
+    assert_eq!(
+        streams(log).0,
+        "::warning file=pkg/a.js,line=5,title=checksync%3A duplicate-target::Twice\n"
+    );
+}

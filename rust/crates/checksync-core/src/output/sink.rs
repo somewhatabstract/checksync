@@ -133,7 +133,7 @@ impl<'a> OutputSink<'a> {
             let message = failure.to_string();
             self.log.annotate(&Annotation {
                 level: Level::Error,
-                file,
+                file: &self.cwd.join(file),
                 line: None,
                 title: "checksync",
                 message: &message,
@@ -225,7 +225,7 @@ impl<'a> OutputSink<'a> {
         let title = format!("checksync: {}", error.code.as_str());
         self.log.annotate(&Annotation {
             level,
-            file,
+            file: &self.cwd.join(file),
             line,
             title: &title,
             message: &error.reason,
