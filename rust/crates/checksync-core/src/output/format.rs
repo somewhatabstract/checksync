@@ -48,14 +48,14 @@ const YELLOW_BRIGHT: Code = Code {
 /// The colors are the ones chalk 4 uses for the JavaScript's 16-color styles,
 /// applied as chalk applies them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Format {
+pub struct Format {
     color: bool,
 }
 
 impl Format {
     /// Creates a format that colors text when `color` is `true`.
     #[must_use]
-    pub(crate) fn new(color: bool) -> Self {
+    pub fn new(color: bool) -> Self {
         Self { color }
     }
 

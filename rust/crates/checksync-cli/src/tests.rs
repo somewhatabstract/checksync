@@ -1,0 +1,150 @@
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use checksync_core::ExitCode;
+use tempfile::TempDir;
+
+use super::run;
+
+/// Creates a checksync root holding `files`, and returns it with its links resolved.
+fn root(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
+    let dir = TempDir::new().unwrap();
+    let path = fs::canonicalize(dir.path()).unwrap();
+    fs::write(path.join("package.json"), "{}").unwrap();
+    for (name, text) in files {
+        fs::write(path.join(name), text).unwrap();
+    }
+    (dir, path)
+}
+
+/// Runs the command line `args` in `cwd`, and returns what was written and the exit code.
+fn run_in(args: &[&str], cwd: io::Result<PathBuf>) -> (String, String, ExitCode) {
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let code = run(
+        args.iter().map(OsString::from),
+        cwd,
+        false,
+        &mut out,
+        &mut err,
+    );
+    (
+        String::from_utf8(out).unwrap(),
+        String::from_utf8(err).unwrap(),
+        code,
+    )
+}
+
+/// A file whose sync tag points at [`B`] with the right checksum.
+const IN_SYNC: (&str, &str) = (
+    "a.js",
+    "// sync-start:x 102760893 b.js\nline\n// sync-end:x\n",
+);
+
+/// A file whose sync tag points at [`B`] with the wrong checksum.
+const OUT_OF_SYNC: (&str, &str) = ("a.js", "// sync-start:x 1 b.js\nline\n// sync-end:x\n");
+
+/// A file whose sync tag points back at `a.js` with the right checksum.
+const B: (&str, &str) = (
+    "b.js",
+    "// sync-start:x 102760893 a.js\nline\n// sync-end:x\n",
+);
+
+#[test]
+fn checks_the_given_files() {
+    // Arrange
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let result = run_in(&["checksync", "a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(
+        result,
+        (
+            "🎉  Everything is in sync!\n".to_owned(),
+            String::new(),
+            ExitCode::Success
+        )
+    );
+}
+
+#[test]
+fn checks_everything_without_globs() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (_, _, code) = run_in(&["checksync"], Ok(cwd));
+
+    // Assert
+    assert_eq!(code, ExitCode::DesynchronizedBlocks);
+}
+
+#[test]
+fn gives_the_launch_path_relative_to_the_working_folder() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+    let launched_as = cwd.join("bin").join("checksync");
+
+    // Act
+    let (out, _, _) = run_in(&[launched_as.to_str().unwrap(), "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(out.ends_with(&format!(
+        "\n  {} -u a.js\n",
+        Path::new("bin").join("checksync").display()
+    )));
+}
+
+#[test]
+fn names_the_tool_checksync_without_a_launch_path() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (out, _, _) = run_in(&[], Ok(cwd));
+
+    // Assert
+    assert!(out.ends_with("\n  checksync -u a.js\n"));
+}
+
+#[test]
+fn reports_unknown_options() {
+    // Arrange
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let result = run_in(&["checksync", "--json", "a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(
+        result,
+        (
+            String::new(),
+            "Error    Unknown argument: json\n".to_owned(),
+            ExitCode::UnknownArgs
+        )
+    );
+}
+
+#[test]
+fn reports_an_unreadable_working_folder() {
+    // Arrange
+    let cwd = Err(io::Error::other("gone"));
+
+    // Act
+    let result = run_in(&["checksync", "a.js"], cwd);
+
+    // Assert
+    assert_eq!(
+        result,
+        (
+            String::new(),
+            "Error    Could not read the working folder: gone\n".to_owned(),
+            ExitCode::Catastrophic
+        )
+    );
+}

@@ -1,0 +1,35 @@
+# The conformance cases the Rust checksync is expected to pass.
+#
+# CI runs only these, with `pnpm test:conformance:rust`, and fails if any of
+# them doesn't match its golden files. Add a case here once the Rust passes
+# it. `pnpm test:conformance:rust:all` runs every case and lists the ones that
+# match but aren't here yet.
+
+examples/checksums_need_updating.check-only
+examples/content_after_start.check-only
+examples/correct_checksums.check-only
+examples/directory_target.check-only
+examples/duplicate-target.check-only
+examples/empty_tag.check-only
+examples/end_with_no_start.check-only
+examples/excluded.check-only
+examples/ignore_files_at_different_depths.check-only
+examples/line_endings.check-only
+examples/malformed_end.check-only
+examples/malformed_start.check-only
+examples/migrate_missing_target.check-only
+examples/missing_target.check-only
+examples/no_back_reference.check-only
+examples/no_checksums.check-only
+examples/no_self_reference.check-only
+examples/remote_tags_broken.check-only
+examples/remote_tags_match.check-only
+examples/unterminated_marker.check-only
+
+cli/no-matching-files
+cli/no-paths
+cli/no-paths-below-config
+cli/single-file-in-sync
+cli/single-file-missing
+cli/single-file-own-tags-broken
+cli/unknown-option

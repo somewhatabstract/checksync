@@ -1,12 +1,8 @@
 //! The codes checksync exits with.
-#![expect(
-    dead_code,
-    reason = "the command-line tool exits with them in later changes"
-)]
 
 /// A code checksync exits with, as its JavaScript `ExitCode` numbers them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ExitCode {
+pub enum ExitCode {
     /// Every tag is in sync, or every fixable problem was fixed.
     Success = 0,
     /// No file matched the include globs.
@@ -23,4 +19,28 @@ pub(crate) enum ExitCode {
     BadConfig = 6,
     /// The cache file couldn't be loaded.
     BadCache = 7,
+}
+
+impl From<ExitCode> for std::process::ExitCode {
+    /// Returns the process exit code for a checksync exit code.
+    fn from(code: ExitCode) -> Self {
+        Self::from(code as u8)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ExitCode;
+
+    #[test]
+    fn converts_to_the_process_exit_code_with_the_same_number() {
+        // Arrange
+        let code = ExitCode::BadConfig;
+
+        // Act
+        let result = std::process::ExitCode::from(code);
+
+        // Assert
+        assert_eq!(result, std::process::ExitCode::from(6));
+    }
 }

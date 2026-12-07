@@ -1,18 +1,24 @@
 //! Checking the sync tags of a run's files and reporting what's wrong with them.
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the command-line tool checks a run in a later change"
-    )
-)]
 
 use std::path::Path;
 
 use crate::exit_code::ExitCode;
 use crate::marker_cache::{BuildCacheError, MarkerCache};
+use crate::node_path::node_relative;
 use crate::options::Options;
 use crate::output::{DifferentRootsError, Log, OutputSink};
+
+/// Checks the files the options name, writes what's wrong to `log`, and returns the exit code.
+///
+/// Globs and the paths in messages are relative to `cwd`, the working
+/// folder. `launched_as` is the path checksync was started from, which the
+/// messages give, relative to `cwd`, as the command that fixes tags.
+///
+/// See [`ExitCode`] for what each result means.
+pub fn run(options: &Options, cwd: &Path, launched_as: &Path, log: &mut dyn Log) -> ExitCode {
+    let launch_string = node_relative(cwd, cwd, launched_as);
+    check_sync(options, cwd, &launch_string.to_string_lossy(), log)
+}
 
 /// Checks the files the options name, writes what's wrong to `log`, and returns the exit code.
 ///

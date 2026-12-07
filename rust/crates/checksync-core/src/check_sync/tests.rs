@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
-use super::check_sync;
+use super::{check_sync, run as run_from};
 use crate::exit_code::ExitCode;
 use crate::marker_cache::real_path;
 use crate::options::Options;
@@ -161,5 +161,30 @@ fn fails_when_two_files_have_the_same_path_from_different_roots() {
             ),
             ExitCode::Catastrophic
         )
+    );
+}
+
+#[test]
+fn gives_the_command_that_fixes_tags_relative_to_the_working_folder() {
+    // Arrange
+    let (_dir, cwd) = folder(&[
+        ("package.json", "{}"),
+        ("a.js", "// sync-start:x b.js\na\n// sync-end:x\n"),
+        ("b.js", "// sync-start:x a.js\na\n// sync-end:x\n"),
+    ]);
+    let launched_as = cwd.join("bin").join("checksync");
+    let mut log = Logger::new(Vec::new(), Vec::new(), Format::new(false), false);
+
+    // Act
+    run_from(&options(&["*.js"]), &cwd, &launched_as, &mut log);
+
+    // Assert
+    let (out, _) = log.into_streams();
+    let out = String::from_utf8(out).unwrap();
+    let fix = out.lines().find(|line| line.contains(" -u ")).unwrap();
+    let command = Path::new("bin").join("checksync");
+    assert_eq!(
+        fix,
+        format!("  {} -c \"//\" -u a.js b.js", command.display())
     );
 }

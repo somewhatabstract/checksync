@@ -15,10 +15,6 @@ use crate::separators::normalize_separators;
 use crate::types::{Marker, Markers, ParseEvent, ParsedMarker, RootMarkerError, TargetType};
 
 /// What reading one file's sync markers found.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the marker cache uses it in a later change")
-)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ParsedFile {
     /// The file's markers, by id.
@@ -54,10 +50,6 @@ impl ParsedFile {
     /// Returns the [`RootMarkerError`] when the file's root can't be found.
     /// The JavaScript throws before reading the file in that case, and the
     /// marker cache reports it.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the marker cache calls it in a later change")
-    )]
     pub(crate) fn parse(
         options: &Options,
         file: &Path,
