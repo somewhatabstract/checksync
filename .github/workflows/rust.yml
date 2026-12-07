@@ -1,29 +1,18 @@
 name: Rust CI
 
-# Only run when the Rust code, the shared vector tables it tests against, the
-# .gitattributes that keeps those tables byte-exact on Windows, or this
-# workflow changes, so pull requests that only touch the TypeScript
-# implementation don't pay for a Rust build. A nightly run and manual runs
-# ignore those paths.
+# Runs on every pull request and push to main so that its result check can be
+# required, but the "Find Rust changes" job skips the real work unless the
+# Rust code, the shared vector tables it tests against, the .gitattributes
+# that keeps those tables byte-exact on Windows, or this workflow changed. So
+# pull requests that only touch the TypeScript implementation don't pay for a
+# Rust build. A nightly run and manual runs always do the work.
 on:
   pull_request:
     types: [edited, opened, synchronize, ready_for_review, reopened]
-    paths:
-    - 'rust/**'
-    - '__conformance__/*-vectors.json'
-    - 'src/error-codes.ts'
-    - '.gitattributes'
-    - '.github/workflows/rust.yml'
 
   push:
     branches:
     - main
-    paths:
-    - 'rust/**'
-    - '__conformance__/*-vectors.json'
-    - 'src/error-codes.ts'
-    - '.gitattributes'
-    - '.github/workflows/rust.yml'
 
   # Pull requests don't test macOS, because GitHub's macOS runners are often
   # in short supply. This nightly run tests macOS on main, so a macOS break
@@ -56,11 +45,51 @@ defaults:
     working-directory: rust
 
 jobs:
+  # Works out whether the Rust code or anything it's tested against changed.
+  # Every other job, except the result, runs only if so.
+  changes:
+    name: Find Rust changes
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+    # A pull request's checkout is the merge commit with its base, and a push
+    # to main is a single squashed commit, so the change is everything between
+    # HEAD's first parent and HEAD.
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      if: github.event_name == 'pull_request' || github.event_name == 'push'
+      with:
+        persist-credentials: false
+        fetch-depth: 2
+
+    - name: Find Rust changes
+      id: filter
+      working-directory: .
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+      run: |
+        if [ "$EVENT" != pull_request ] && [ "$EVENT" != push ]; then
+          echo "rust=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        files=$(git diff --name-only HEAD^1 HEAD)
+        pattern='^(rust/|__conformance__/[^/]*-vectors\.json$|src/error-codes\.ts$'
+        pattern+='|\.gitattributes$|\.github/workflows/rust\.yml$)'
+        if grep -qE "$pattern" <<< "$files"; then
+          echo "rust=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "No Rust changes, so the Rust jobs are skipped."
+          echo "rust=false" >> "$GITHUB_OUTPUT"
+        fi
+
+
   # Formatting and lints don't depend on the OS, so one runner is enough.
   lint:
     name: Format and lint
     # The nightly run is only for macOS; see the test job.
-    if: github.event_name != 'schedule'
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +128,8 @@ jobs:
   # tests the platforms picked for it.
   test:
     name: Test
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       # Don't let one platform's failure, or a cancelled macOS run, cancel the
@@ -139,7 +170,8 @@ jobs:
   coverage:
     name: Coverage
     # The nightly run is only for macOS; see the test job.
-    if: github.event_name != 'schedule'
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -177,3 +209,28 @@ jobs:
         flags: rust
       env:
         CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+
+  # The one check the main branch's ruleset requires from this workflow. It
+  # passes if every other job passed or was skipped, and fails otherwise.
+  # Requiring the jobs themselves wouldn't work: a skipped matrix job reports
+  # a check without its matrix values, so "Test (ubuntu-latest)" would never
+  # appear on a pull request without Rust changes.
+  result:
+    name: Rust CI result
+    if: always()
+    needs: [changes, lint, test, coverage]
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check job results
+      working-directory: .
+      shell: bash
+      env:
+        RESULTS: ${{ join(needs.*.result, ' ') }}
+      run: |
+        for result in $RESULTS; do
+          if [ "$result" != success ] && [ "$result" != skipped ]; then
+            echo "::error::A Rust CI job finished with \"$result\"."
+            exit 1
+          fi
+        done
