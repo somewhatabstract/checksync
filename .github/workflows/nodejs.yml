@@ -128,7 +128,7 @@ jobs:
     env:
       CI: true
     runs-on: ${{ matrix.os }}
-    # Branch protection requires only the Ubuntu and Windows runs, because
+    # The main branch's ruleset doesn't require the macOS runs, because
     # GitHub's macOS runners are often in short supply. A manual run tests
     # the platforms picked for it.
     strategy:
@@ -175,7 +175,7 @@ jobs:
     env:
       CI: true
     runs-on: ${{ matrix.os }}
-    # Branch protection requires only the Ubuntu and Windows runs, because
+    # The main branch's ruleset doesn't require the macOS runs, because
     # GitHub's macOS runners are often in short supply. A manual run tests
     # the platforms picked for it.
     strategy:

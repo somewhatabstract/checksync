@@ -93,8 +93,8 @@ jobs:
 
 
   # Tests run on every OS we ship a binary for, since paths, line endings and
-  # file system behavior differ between them. Branch protection requires only
-  # the Ubuntu and Windows runs, because GitHub's macOS runners are often in
+  # file system behavior differ between them. The main branch's ruleset
+  # doesn't require the macOS run, because GitHub's macOS runners are often in
   # short supply. The nightly run tests macOS only, and a manual run tests the
   # platforms picked for it.
   test:
