@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use indexmap::IndexSet;
 
-use super::Log;
+use super::{Annotation, Level, Log};
 use crate::errors::{ErrorCode, ErrorDetails};
 use crate::exit_code::ExitCode;
 use crate::node_path::node_relative;
@@ -130,6 +130,14 @@ impl<'a> OutputSink<'a> {
                 self.cwd_relative(file).display()
             );
             self.log.error(&message);
+            let message = failure.to_string();
+            self.log.annotate(&Annotation {
+                level: Level::Error,
+                file: &self.cwd.join(file),
+                line: None,
+                title: "checksync",
+                message: &message,
+            });
         }
         // A file without problems isn't remembered, so a file with the same
         // path from another root can still be reported.
@@ -184,22 +192,44 @@ impl<'a> OutputSink<'a> {
     }
 
     /// Records one problem in `file`, and writes it.
+    ///
+    /// It's annotated as well, at the level its message is written at, with
+    /// mismatched checksums as errors.
     fn add_error(&mut self, file: &Path, error: &ErrorDetails) {
         let format = self.log.format();
-        let Some(fix) = &error.fix else {
+        let (level, line) = if let Some(fix) = &error.fix {
+            self.fixable_files.insert(file.to_path_buf());
+            let line = Some(fix.line());
+            let message = self.file_message(file, &error.reason, line);
+            match error.code {
+                ErrorCode::MismatchedChecksum => {
+                    self.log.log(&format.mismatch(&message));
+                    (Level::Error, line)
+                }
+                ErrorCode::PendingMigration => {
+                    self.log.log(&format.migrate(&message));
+                    (Level::Warning, line)
+                }
+                _ => {
+                    self.log.warn(&message);
+                    (Level::Warning, line)
+                }
+            }
+        } else {
             self.unfixable_files.insert(file.to_path_buf());
             let line = error.location.map(|location| location.line);
             let message = self.file_message(file, &error.reason, line);
             self.log.error(&message);
-            return;
+            (Level::Error, line)
         };
-        self.fixable_files.insert(file.to_path_buf());
-        let message = self.file_message(file, &error.reason, Some(fix.line()));
-        match error.code {
-            ErrorCode::MismatchedChecksum => self.log.log(&format.mismatch(&message)),
-            ErrorCode::PendingMigration => self.log.log(&format.migrate(&message)),
-            _ => self.log.warn(&message),
-        }
+        let title = format!("checksync: {}", error.code.as_str());
+        self.log.annotate(&Annotation {
+            level,
+            file: &self.cwd.join(file),
+            line,
+            title: &title,
+            message: &error.reason,
+        });
     }
 
     /// Returns a message about a line of a file, as the JavaScript `FileReferenceLogger` writes it.

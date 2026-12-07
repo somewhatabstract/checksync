@@ -30,4 +30,4 @@ mod types;
 pub use check_sync::run;
 pub use exit_code::ExitCode;
 pub use options::Options;
-pub use output::{Format, Log, Logger};
+pub use output::{Annotation, Format, Level, Log, Logger};

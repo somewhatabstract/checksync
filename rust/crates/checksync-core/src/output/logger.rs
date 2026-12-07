@@ -1,8 +1,10 @@
 //! Writing checksync's messages, as its JavaScript `Logger` writes them to Node.js's console.
 
 use std::io::Write;
+use std::path::{self, Path, PathBuf};
 
-use super::Format;
+use super::{Annotation, Format};
+use crate::marker_cache::real_path;
 
 /// Somewhere checksync writes its messages.
 pub trait Log {
@@ -32,6 +34,12 @@ pub trait Log {
     /// `build` is only called when they're on, and nothing is written when it
     /// returns `None` or empty text.
     fn verbose(&mut self, build: &dyn Fn() -> Option<String>);
+
+    /// Shows a problem beside the file it's in, when annotations are on.
+    ///
+    /// This is written as well as the message about the problem, not instead
+    /// of it.
+    fn annotate(&mut self, annotation: &Annotation<'_>);
 }
 
 /// Writes messages as Node.js's console does, to a standard output and a standard error.
@@ -47,6 +55,8 @@ pub struct Logger<O, E> {
     indent: String,
     format: Format,
     verbose: bool,
+    /// The folder annotations give file paths relative to, when they're on.
+    workspace: Option<PathBuf>,
 }
 
 impl<O: Write, E: Write> Logger<O, E> {
@@ -62,6 +72,25 @@ impl<O: Write, E: Write> Logger<O, E> {
             indent: String::new(),
             format,
             verbose,
+            workspace: None,
+        }
+    }
+
+    /// Turns on annotations, as GitHub Actions workflow commands written to standard output.
+    ///
+    /// `workspace` is the folder the repository is checked out into, which
+    /// the annotations give file paths relative to. A relative or empty
+    /// `workspace` is taken from the process's working folder. Links in it
+    /// are resolved, as they are in the paths of the files checked, so the
+    /// two don't differ only by a link.
+    #[must_use]
+    pub fn annotating(self, workspace: PathBuf) -> Self {
+        // Joining to `.` takes an empty path as the working folder too.
+        let absolute = path::absolute(Path::new(".").join(&workspace)).unwrap_or(workspace);
+        let workspace = real_path(&absolute).unwrap_or(absolute);
+        Self {
+            workspace: Some(workspace),
+            ..self
         }
     }
 
@@ -132,14 +161,27 @@ impl<O: Write, E: Write> Log for Logger<O, E> {
             self.write_out(&self.format.verbose(&message));
         }
     }
+
+    fn annotate(&mut self, annotation: &Annotation<'_>) {
+        let Some(workspace) = &self.workspace else {
+            return;
+        };
+        // A workflow command must start its line, so it isn't indented.
+        let command = annotation.command(workspace);
+        // The console drops what it can't write.
+        let _ = self.out.write_all(command.as_bytes());
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::io::{self, Write};
 
+    use std::path::{Path, PathBuf};
+
     use super::{Log, Logger};
-    use crate::output::Format;
+    use crate::marker_cache::real_path;
+    use crate::output::{Annotation, Format, Level};
 
     type TestLogger = Logger<Vec<u8>, Vec<u8>>;
 
@@ -158,6 +200,16 @@ mod tests {
     #[expect(clippy::unnecessary_wraps, reason = "it builds a verbose message")]
     fn message() -> Option<String> {
         Some("a".to_owned())
+    }
+
+    fn annotation(file: &Path) -> Annotation<'_> {
+        Annotation {
+            level: Level::Error,
+            file,
+            line: Some(1),
+            title: "t",
+            message: "m",
+        }
     }
 
     /// A stream that can't be written to.
@@ -340,6 +392,130 @@ mod tests {
         // Act
         log.log("a");
         log.error("b");
+
+        // Assert
+        let (mut out, _) = log.into_streams();
+        assert!(out.flush().is_ok());
+    }
+
+    #[test]
+    fn writes_nothing_for_an_annotation_when_not_annotating() {
+        // Arrange
+        let mut log = logger(false);
+
+        // Act
+        log.annotate(&annotation(Path::new("/w/a.js")));
+
+        // Assert
+        assert_eq!(streams(log), (String::new(), String::new()));
+    }
+
+    #[test]
+    fn writes_an_annotation_to_standard_output_when_annotating() {
+        // Arrange
+        let workspace = std::env::current_dir().unwrap();
+        let file = workspace.join("a.js");
+        let mut log = logger(false).annotating(workspace);
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(
+            streams(log),
+            (
+                "::error file=a.js,line=1,title=t::m\n".to_owned(),
+                String::new()
+            )
+        );
+    }
+
+    #[test]
+    fn gives_paths_from_a_relative_workspace_as_from_the_working_folder() {
+        // Arrange
+        let file = std::env::current_dir().unwrap().join("a.js");
+        let mut log = logger(false).annotating(PathBuf::from("."));
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(streams(log).0, "::error file=a.js,line=1,title=t::m\n");
+    }
+
+    #[test]
+    fn gives_paths_from_a_workspace_that_does_not_exist_as_given() {
+        // Arrange
+        let workspace = std::env::current_dir().unwrap().join("missing");
+        let file = workspace.join("a.js");
+        let mut log = logger(false).annotating(workspace);
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(streams(log).0, "::error file=a.js,line=1,title=t::m\n");
+    }
+
+    #[test]
+    fn gives_paths_from_an_empty_workspace_as_from_the_working_folder() {
+        // Arrange
+        let file = std::env::current_dir().unwrap().join("a.js");
+        let mut log = logger(false).annotating(PathBuf::new());
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(streams(log).0, "::error file=a.js,line=1,title=t::m\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolves_links_in_the_workspace() {
+        // Arrange
+        let dir = tempfile::TempDir::new().unwrap();
+        let real = real_path(dir.path()).unwrap().join("real");
+        std::fs::create_dir(&real).unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let file = real.join("a.js");
+        let mut log = logger(false).annotating(link);
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(streams(log).0, "::error file=a.js,line=1,title=t::m\n");
+    }
+
+    #[test]
+    fn does_not_indent_an_annotation_in_a_group() {
+        // Arrange
+        let workspace = std::env::current_dir().unwrap();
+        let file = workspace.join("a.js");
+        let mut log = logger(false).annotating(workspace);
+        log.group("heading");
+
+        // Act
+        log.annotate(&annotation(&file));
+
+        // Assert
+        assert_eq!(
+            streams(log).0,
+            "heading\n::error file=a.js,line=1,title=t::m\n"
+        );
+    }
+
+    #[test]
+    fn drops_annotations_it_cannot_write() {
+        // Arrange
+        let workspace = std::env::current_dir().unwrap();
+        let file = workspace.join("a.js");
+        let mut log = Logger::new(Broken, Broken, Format::new(false), false).annotating(workspace);
+
+        // Act
+        log.annotate(&annotation(&file));
 
         // Assert
         let (mut out, _) = log.into_streams();

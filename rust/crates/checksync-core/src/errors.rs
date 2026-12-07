@@ -62,10 +62,6 @@ impl ErrorCode {
     ];
 
     /// Returns the code as it appears in checksync's output.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the JSON output writes it in a later change")
-    )]
     #[must_use]
     pub(crate) fn as_str(self) -> &'static str {
         match self {
