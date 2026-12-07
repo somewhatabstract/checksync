@@ -10,6 +10,26 @@ on:
     branches:
     - main
 
+  # Pull requests don't test macOS, because GitHub's macOS runners are often
+  # in short supply. This nightly run tests macOS on main, so a macOS break
+  # still shows up within a day.
+  schedule:
+    - cron: '37 8 * * *'
+
+  # Lets a maintainer run this workflow by hand from the Actions tab, on any
+  # branch, for every platform or just one.
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Platforms to test on
+        type: choice
+        default: all
+        options:
+        - all
+        - ubuntu-latest
+        - windows-latest
+        - macOS-latest
+
 # Read-only by default. No job here needs to write to the repository; Codecov
 # uploads authenticate with their own token.
 permissions:
@@ -18,6 +38,8 @@ permissions:
 jobs:
   lint:
     name: Lint and static types check
+    # The nightly run is only for macOS; see the test jobs.
+    if: github.event_name != 'schedule'
     permissions:
       contents: read
       # The changesets check looks up the pull request for the commit.
@@ -69,6 +91,8 @@ jobs:
 
   coverage:
     name: Update test coverage
+    # The nightly run is only for macOS; see the test jobs.
+    if: github.event_name != 'schedule'
     env:
       CI: true
     runs-on: ${{ matrix.os }}
@@ -110,13 +134,28 @@ jobs:
 
   integrationtests:
     needs: [coverage, lint]
+    # Also runs when lint and coverage were skipped, as they are nightly.
+    if: ${{ !cancelled() && !failure() }}
     name: Integration tests
     env:
       CI: true
     runs-on: ${{ matrix.os }}
+    # GitHub's macOS runners are often in short supply, so pull requests test
+    # only Ubuntu and Windows. Pushes to main test all three, the nightly run
+    # tests macOS only, and a manual run tests the platforms picked for it.
     strategy:
+      # Don't let one platform's failure, or a cancelled macOS run, cancel the
+      # others.
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macOS-latest, windows-latest]
+        os: >-
+          ${{ fromJSON(
+          github.event_name == 'schedule' && '["macOS-latest"]'
+          || github.event_name == 'workflow_dispatch' && inputs.os != 'all'
+          && format('["{0}"]', inputs.os)
+          || github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]'
+          || '["ubuntu-latest", "macOS-latest", "windows-latest"]'
+          ) }}
         node-version: [24.x]
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,13 +185,28 @@ jobs:
 
   test_and_build:
     needs: [coverage, lint]
+    # Also runs when lint and coverage were skipped, as they are nightly.
+    if: ${{ !cancelled() && !failure() }}
     name: Test and build
     env:
       CI: true
     runs-on: ${{ matrix.os }}
+    # GitHub's macOS runners are often in short supply, so pull requests test
+    # only Ubuntu and Windows. Pushes to main test all three, the nightly run
+    # tests macOS only, and a manual run tests the platforms picked for it.
     strategy:
+      # Don't let one platform's failure, or a cancelled macOS run, cancel the
+      # others.
+      fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macOS-latest]
+        os: >-
+          ${{ fromJSON(
+          github.event_name == 'schedule' && '["macOS-latest"]'
+          || github.event_name == 'workflow_dispatch' && inputs.os != 'all'
+          && format('["{0}"]', inputs.os)
+          || github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]'
+          || '["windows-latest", "ubuntu-latest", "macOS-latest"]'
+          ) }}
         node-version: [24.x]
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
