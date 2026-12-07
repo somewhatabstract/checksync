@@ -7,7 +7,7 @@ use indexmap::IndexSet;
 /// The options on a command line that checksync doesn't recognize.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct UnknownArgsError {
-    /// The options' names, without their dashes, as the JavaScript's argument parser lists them.
+    /// The options' names, without their dashes, each once, as yargs lists them.
     names: Vec<String>,
 }
 
@@ -39,16 +39,16 @@ pub(crate) fn parse_args(
     args: impl IntoIterator<Item = String>,
 ) -> Result<Vec<String>, UnknownArgsError> {
     let mut globs = IndexSet::new();
-    let mut names = Vec::new();
+    let mut names = IndexSet::new();
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         if arg == "--" {
             globs.extend(args.by_ref());
         } else if let Some(long) = arg.strip_prefix("--") {
             let name = long.split_once('=').map_or(long, |(name, _)| name);
-            names.push(name.to_owned());
+            names.insert(name.to_owned());
             if name.contains('-') {
-                names.push(camel_case(name));
+                names.insert(camel_case(name));
             }
         } else if let Some(short) = arg.strip_prefix('-').filter(|short| !short.is_empty()) {
             names.extend(short.chars().map(String::from));
@@ -59,7 +59,9 @@ pub(crate) fn parse_args(
     if names.is_empty() {
         Ok(globs.into_iter().collect())
     } else {
-        Err(UnknownArgsError { names })
+        Err(UnknownArgsError {
+            names: names.into_iter().collect(),
+        })
     }
 }
 

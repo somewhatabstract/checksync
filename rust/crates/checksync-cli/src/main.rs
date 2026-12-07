@@ -16,6 +16,7 @@ fn main() -> std::process::ExitCode {
     let color = use_color(
         std::env::var_os("NO_COLOR").as_deref(),
         std::env::var_os("FORCE_COLOR").as_deref(),
+        std::env::var_os("TERM").as_deref(),
         io::stdout().is_terminal(),
     );
     run(

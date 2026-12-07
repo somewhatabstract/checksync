@@ -31,7 +31,8 @@ fn checksync(dir: &TempDir, args: &[&str]) -> Command {
         .args(args)
         .current_dir(dir.path())
         .env_remove("FORCE_COLOR")
-        .env_remove("NO_COLOR");
+        .env_remove("NO_COLOR")
+        .env_remove("TERM");
     command
 }
 

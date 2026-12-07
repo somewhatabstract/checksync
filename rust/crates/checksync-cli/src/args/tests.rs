@@ -138,6 +138,18 @@ fn names_every_unknown_option_in_order() {
 }
 
 #[test]
+fn names_a_repeated_option_once() {
+    // Arrange
+    let args = ["--foo", "--foo=1", "-uu"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown arguments: foo, u");
+}
+
+#[test]
 fn camel_cases_past_repeated_dashes() {
     // Arrange
     let args = ["--a--b-"];

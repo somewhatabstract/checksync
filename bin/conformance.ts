@@ -101,6 +101,16 @@ const main = (argv: ReadonlyArray<string>): number => {
               )
             : null;
     const runAll = argv.includes("--all");
+    if (runAll && allowlist == null) {
+        console.error("--all only applies with --allowlist.");
+        return 1;
+    }
+    if (update && allowlist != null) {
+        // Recording would replace the goldens of the cases that the
+        // implementation doesn't pass yet with its output.
+        console.error("--update can't be used with --allowlist.");
+        return 1;
+    }
     const allCases = [
         ...getConformanceCases(
             getExamples(path.join(ROOT_DIR, "__examples__")),
@@ -161,6 +171,18 @@ const main = (argv: ReadonlyArray<string>): number => {
                     snapshotFiles(scratchRoot),
                 );
             }
+        } catch (e) {
+            // Without an allowlist, every case is expected to run, so a
+            // failure to run stops everything. With one, a crash in a case
+            // the implementation doesn't pass yet is just another mismatch.
+            if (allowlist == null) {
+                throw e;
+            }
+            if (expected) {
+                console.error(`failed to run: ${testCase.id}: ${e}`);
+                failures++;
+            }
+            continue;
         } finally {
             if (scratchRoot != null) {
                 fs.rmSync(scratchRoot, {recursive: true, force: true});
@@ -216,8 +238,12 @@ const main = (argv: ReadonlyArray<string>): number => {
         console.error(
             `\n${failures} case(s) failed. Mismatched output was ` +
                 "written next to each one with `.actual` before its " +
-                "extension. If the change is intended, run " +
-                "`pnpm test:conformance:update` to record it.",
+                "extension. " +
+                (allowlist == null
+                    ? "If the change is intended, run " +
+                      "`pnpm test:conformance:update` to record it."
+                    : "Fix the implementation so that it matches, since " +
+                      "the golden files record the JavaScript's behavior."),
         );
         return 1;
     }
