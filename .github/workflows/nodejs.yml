@@ -10,6 +10,12 @@ on:
     branches:
     - main
 
+  # Pull requests don't test macOS, because GitHub's macOS runners are often
+  # in short supply. This nightly run tests macOS on main, so a macOS break
+  # still shows up within a day.
+  schedule:
+    - cron: '37 8 * * *'
+
   # Lets a maintainer run this workflow by hand from the Actions tab, on any
   # branch, for every platform or just one.
   workflow_dispatch:
@@ -128,9 +134,9 @@ jobs:
     env:
       CI: true
     runs-on: ${{ matrix.os }}
-    # The main branch's ruleset doesn't require the macOS runs, because
-    # GitHub's macOS runners are often in short supply. A manual run tests
-    # the platforms picked for it.
+    # GitHub's macOS runners are often in short supply, so pull requests test
+    # only Ubuntu and Windows. Pushes to main test all three, the nightly run
+    # tests macOS only, and a manual run tests the platforms picked for it.
     strategy:
       # Don't let one platform's failure, or a cancelled macOS run, cancel the
       # others.
@@ -138,8 +144,10 @@ jobs:
       matrix:
         os: >-
           ${{ fromJSON(
-          github.event_name == 'workflow_dispatch' && inputs.os != 'all'
+          github.event_name == 'schedule' && '["macOS-latest"]'
+          || github.event_name == 'workflow_dispatch' && inputs.os != 'all'
           && format('["{0}"]', inputs.os)
+          || github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]'
           || '["ubuntu-latest", "macOS-latest", "windows-latest"]'
           ) }}
         node-version: [24.x]
@@ -175,9 +183,9 @@ jobs:
     env:
       CI: true
     runs-on: ${{ matrix.os }}
-    # The main branch's ruleset doesn't require the macOS runs, because
-    # GitHub's macOS runners are often in short supply. A manual run tests
-    # the platforms picked for it.
+    # GitHub's macOS runners are often in short supply, so pull requests test
+    # only Ubuntu and Windows. Pushes to main test all three, the nightly run
+    # tests macOS only, and a manual run tests the platforms picked for it.
     strategy:
       # Don't let one platform's failure, or a cancelled macOS run, cancel the
       # others.
@@ -185,8 +193,10 @@ jobs:
       matrix:
         os: >-
           ${{ fromJSON(
-          github.event_name == 'workflow_dispatch' && inputs.os != 'all'
+          github.event_name == 'schedule' && '["macOS-latest"]'
+          || github.event_name == 'workflow_dispatch' && inputs.os != 'all'
           && format('["{0}"]', inputs.os)
+          || github.event_name == 'pull_request' && '["windows-latest", "ubuntu-latest"]'
           || '["windows-latest", "ubuntu-latest", "macOS-latest"]'
           ) }}
         node-version: [24.x]

@@ -25,9 +25,9 @@ on:
     - '.gitattributes'
     - '.github/workflows/rust.yml'
 
-  # macOS runs aren't required to merge a pull request, because GitHub's macOS
-  # runners are often in short supply. This nightly run tests macOS on main,
-  # so a macOS break still shows up within a day.
+  # Pull requests don't test macOS, because GitHub's macOS runners are often
+  # in short supply. This nightly run tests macOS on main, so a macOS break
+  # still shows up within a day.
   schedule:
     - cron: '23 8 * * *'
 
@@ -93,10 +93,10 @@ jobs:
 
 
   # Tests run on every OS we ship a binary for, since paths, line endings and
-  # file system behavior differ between them. The main branch's ruleset
-  # doesn't require the macOS run, because GitHub's macOS runners are often in
-  # short supply. The nightly run tests macOS only, and a manual run tests the
-  # platforms picked for it.
+  # file system behavior differ between them. GitHub's macOS runners are often
+  # in short supply, so pull requests test only Ubuntu and Windows. Pushes to
+  # main test all three, the nightly run tests macOS only, and a manual run
+  # tests the platforms picked for it.
   test:
     name: Test
     runs-on: ${{ matrix.os }}
@@ -110,6 +110,8 @@ jobs:
           github.event_name == 'schedule' && '["macOS-latest"]'
           || github.event_name == 'workflow_dispatch' && inputs.os != 'all'
           && format('["{0}"]', inputs.os)
+          || github.event_name == 'pull_request'
+          && '["ubuntu-latest", "windows-latest"]'
           || '["ubuntu-latest", "macOS-latest", "windows-latest"]'
           ) }}
     steps:
