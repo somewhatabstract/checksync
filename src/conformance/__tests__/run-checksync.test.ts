@@ -56,6 +56,7 @@ describe("#runChecksync", () => {
         jest.replaceProperty(process, "env", {
             ...process.env,
             GITHUB_ACTIONS: "true",
+            GITHUB_WORKSPACE: "/repo",
         });
         const spawnSyncSpy = jest
             .spyOn(ChildProcess, "spawnSync")
@@ -67,11 +68,12 @@ describe("#runChecksync", () => {
 
         // Act
         runChecksync(launcher, [], "/repo");
+        const env = spawnSyncSpy.mock.calls[0][2]?.env ?? {};
 
         // Assert
-        expect(spawnSyncSpy.mock.calls[0][2]?.env).not.toHaveProperty(
-            "GITHUB_ACTIONS",
-        );
+        expect(
+            ["GITHUB_ACTIONS", "GITHUB_WORKSPACE"].filter((key) => key in env),
+        ).toEqual([]);
     });
 
     it("should return the exit code and output of the run", () => {

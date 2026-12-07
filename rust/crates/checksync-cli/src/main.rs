@@ -43,7 +43,8 @@ fn main() -> std::process::ExitCode {
 /// it. Messages go to `out`, the standard output, and `err`, the standard
 /// error, and they're colored when `color` is `true`. When `annotate_from`
 /// is a folder, each problem is also annotated for GitHub Actions, with its
-/// file's path relative to that folder.
+/// file's path relative to that folder. A relative or empty folder is taken
+/// from the process's working folder, not from `cwd`.
 fn run(
     args: impl IntoIterator<Item = OsString>,
     cwd: io::Result<PathBuf>,
