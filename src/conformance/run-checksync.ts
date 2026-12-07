@@ -7,6 +7,8 @@ import {Launcher, RunResult} from "./types";
  *
  * Color is disabled so that the output is plain text, and Node deprecation
  * warnings are suppressed since they are not checksync's output.
+ * `GITHUB_ACTIONS` is removed so that a run in GitHub Actions doesn't add
+ * annotations that the golden files don't have.
  *
  * @param launcher The command used to launch checksync.
  * @param args The arguments to pass to checksync.
@@ -19,11 +21,12 @@ export default function runChecksync(
     args: ReadonlyArray<string>,
     cwd: string,
 ): RunResult {
+    const {GITHUB_ACTIONS: _, ...env} = process.env;
     const result = spawnSync(launcher.command, [...launcher.args, ...args], {
         cwd,
         encoding: "utf8",
         env: {
-            ...process.env,
+            ...env,
             FORCE_COLOR: "0",
             NODE_OPTIONS: "--no-deprecation",
         },

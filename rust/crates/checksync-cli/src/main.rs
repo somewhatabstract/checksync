@@ -2,6 +2,7 @@
 
 mod args;
 mod color;
+mod github;
 
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
@@ -11,6 +12,7 @@ use checksync_core::{ExitCode, Format, Log, Logger, Options};
 
 use args::parse_args;
 use color::use_color;
+use github::annotation_workspace;
 
 fn main() -> std::process::ExitCode {
     let color = use_color(
@@ -19,10 +21,15 @@ fn main() -> std::process::ExitCode {
         std::env::var_os("TERM").as_deref(),
         io::stdout().is_terminal(),
     );
+    let annotate_from = annotation_workspace(
+        std::env::var_os("GITHUB_ACTIONS").as_deref(),
+        std::env::var_os("GITHUB_WORKSPACE").as_deref(),
+    );
     run(
         std::env::args_os(),
         std::env::current_dir(),
         color,
+        annotate_from,
         io::stdout().lock(),
         io::stderr().lock(),
     )
@@ -34,15 +41,23 @@ fn main() -> std::process::ExitCode {
 /// `args` starts with the path checksync was started from, as the operating
 /// system gives it. `cwd` is the working folder, or the error from reading
 /// it. Messages go to `out`, the standard output, and `err`, the standard
-/// error, and they're colored when `color` is `true`.
+/// error, and they're colored when `color` is `true`. When `annotate_from`
+/// is a folder, each problem is also annotated for GitHub Actions, with its
+/// file's path relative to that folder.
 fn run(
     args: impl IntoIterator<Item = OsString>,
     cwd: io::Result<PathBuf>,
     color: bool,
+    annotate_from: Option<PathBuf>,
     out: impl Write,
     err: impl Write,
 ) -> ExitCode {
     let mut log = Logger::new(out, err, Format::new(color), false);
+    if let Some(workspace) = annotate_from {
+        // Once `--json` is supported, it must leave annotations off: they're
+        // written to the standard output, where they'd break the JSON.
+        log = log.annotating(workspace);
+    }
     let mut args = args.into_iter();
     let launched_as = PathBuf::from(args.next().unwrap_or_else(|| "checksync".into()));
     let include_globs = match parse_args(args.map(|arg| arg.to_string_lossy().into_owned())) {

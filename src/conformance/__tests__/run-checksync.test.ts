@@ -51,6 +51,29 @@ describe("#runChecksync", () => {
         );
     });
 
+    it("should not run as GitHub Actions so no annotations are written", () => {
+        // Arrange
+        jest.replaceProperty(process, "env", {
+            ...process.env,
+            GITHUB_ACTIONS: "true",
+        });
+        const spawnSyncSpy = jest
+            .spyOn(ChildProcess, "spawnSync")
+            .mockReturnValue({
+                status: 0,
+                stdout: "",
+                stderr: "",
+            } as any);
+
+        // Act
+        runChecksync(launcher, [], "/repo");
+
+        // Assert
+        expect(spawnSyncSpy.mock.calls[0][2]?.env).not.toHaveProperty(
+            "GITHUB_ACTIONS",
+        );
+    });
+
     it("should return the exit code and output of the run", () => {
         // Arrange
         jest.spyOn(ChildProcess, "spawnSync").mockReturnValue({

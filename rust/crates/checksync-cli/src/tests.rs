@@ -21,12 +21,22 @@ fn root(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
 
 /// Runs the command line `args` in `cwd`, and returns what was written and the exit code.
 fn run_in(args: &[&str], cwd: io::Result<PathBuf>) -> (String, String, ExitCode) {
+    run_annotating(args, cwd, None)
+}
+
+/// Runs the command line `args` in `cwd`, annotating from `annotate_from`, and returns the result.
+fn run_annotating(
+    args: &[&str],
+    cwd: io::Result<PathBuf>,
+    annotate_from: Option<PathBuf>,
+) -> (String, String, ExitCode) {
     let mut out = Vec::new();
     let mut err = Vec::new();
     let code = run(
         args.iter().map(OsString::from),
         cwd,
         false,
+        annotate_from,
         &mut out,
         &mut err,
     );
@@ -147,4 +157,28 @@ fn reports_an_unreadable_working_folder() {
             ExitCode::Catastrophic
         )
     );
+}
+
+#[test]
+fn annotates_problems_when_given_a_workspace() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (out, _, _) = run_annotating(&["checksync", "a.js"], Ok(cwd.clone()), Some(cwd));
+
+    // Assert
+    assert!(out.contains("::error file=a.js,line=1,title=checksync%3A mismatched-checksum::"));
+}
+
+#[test]
+fn does_not_annotate_without_a_workspace() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(!out.contains("::"));
 }

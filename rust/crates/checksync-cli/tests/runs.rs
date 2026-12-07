@@ -24,7 +24,7 @@ fn root(checksum: &str) -> TempDir {
     dir
 }
 
-/// Returns a command that runs `checksync` in `dir` with `args`, without color.
+/// Returns a command that runs `checksync` in `dir` with `args`, without color or annotations.
 fn checksync(dir: &TempDir, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_checksync"));
     command
@@ -32,7 +32,9 @@ fn checksync(dir: &TempDir, args: &[&str]) -> Command {
         .current_dir(dir.path())
         .env_remove("FORCE_COLOR")
         .env_remove("NO_COLOR")
-        .env_remove("TERM");
+        .env_remove("TERM")
+        .env_remove("GITHUB_ACTIONS")
+        .env_remove("GITHUB_WORKSPACE");
     command
 }
 
@@ -75,5 +77,25 @@ fn writes_errors_to_standard_error() {
     assert_eq!(
         String::from_utf8(output.stderr).unwrap(),
         "Error    Unknown argument: json\n"
+    );
+}
+
+#[test]
+fn annotates_problems_in_github_actions() {
+    // Arrange
+    let dir = root("1");
+
+    // Act
+    let output = checksync(&dir, &["*.js"])
+        .env("GITHUB_ACTIONS", "true")
+        .env("GITHUB_WORKSPACE", dir.path())
+        .output()
+        .unwrap();
+
+    // Assert
+    assert!(
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .contains("::error file=a.js,line=1,title=checksync%3A mismatched-checksum::")
     );
 }
