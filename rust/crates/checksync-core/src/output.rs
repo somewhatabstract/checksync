@@ -12,13 +12,5 @@ mod logger;
 mod sink;
 
 pub(crate) use format::Format;
-pub(crate) use logger::Log;
-#[cfg_attr(
-    not(test),
-    expect(
-        unused_imports,
-        reason = "the command-line tool creates one in a later change"
-    )
-)]
-pub(crate) use logger::Logger;
+pub(crate) use logger::{Log, Logger};
 pub(crate) use sink::{DifferentRootsError, OutputSink};

@@ -1,4 +1,6 @@
-//! Helpers that match how JavaScript handles whitespace and object keys.
+//! Helpers that match how JavaScript handles whitespace, object keys and JSON.
+
+use std::fmt::Write;
 
 use indexmap::IndexMap;
 
@@ -77,12 +79,54 @@ fn array_index(key: &str) -> Option<u32> {
     key.parse::<u32>().ok().filter(|&index| index != u32::MAX)
 }
 
+/// Writes a list of strings as JavaScript's `JSON.stringify(list, null, 4)` does.
+///
+/// Each string goes on its own line, indented by four spaces, and an empty
+/// list is `[]`. Strings are escaped as `JSON.stringify` escapes them: `"`,
+/// `\\` and control characters, using the short forms such as `\n` where
+/// JSON has them.
+pub(crate) fn js_json_string_list<S: AsRef<str>>(values: &[S]) -> String {
+    if values.is_empty() {
+        return "[]".to_owned();
+    }
+    let items: Vec<String> = values
+        .iter()
+        .map(|value| format!("    {}", js_json_string(value.as_ref())))
+        .collect();
+    format!("[\n{}\n]", items.join(",\n"))
+}
+
+/// Quotes a string as JavaScript's `JSON.stringify` does.
+fn js_json_string(value: &str) -> String {
+    let mut quoted = String::from('"');
+    for c in value.chars() {
+        match c {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            '\u{8}' => quoted.push_str("\\b"),
+            '\u{C}' => quoted.push_str("\\f"),
+            '\n' => quoted.push_str("\\n"),
+            '\r' => quoted.push_str("\\r"),
+            '\t' => quoted.push_str("\\t"),
+            c if c < ' ' => {
+                // Writing to a `String` can't fail.
+                let _ = write!(quoted, "\\u{:04x}", u32::from(c));
+            }
+            c => quoted.push(c),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
 #[cfg(test)]
 mod tests {
     use indexmap::IndexMap;
     use regex::Regex;
 
-    use super::{JS_WHITESPACE_CLASS, is_js_whitespace, js_object_keys, js_trim};
+    use super::{
+        JS_WHITESPACE_CLASS, is_js_whitespace, js_json_string_list, js_object_keys, js_trim,
+    };
 
     #[test]
     fn accepts_ascii_whitespace() {
@@ -312,5 +356,35 @@ mod tests {
 
         // Assert
         assert_eq!(result, ["4294967294", "4294967296", "4294967295"]);
+    }
+
+    #[test]
+    fn writes_an_empty_list_as_brackets() {
+        // Act
+        let result = js_json_string_list::<&str>(&[]);
+
+        // Assert
+        assert_eq!(result, "[]");
+    }
+
+    #[test]
+    fn writes_each_string_on_its_own_indented_line() {
+        // Act
+        let result = js_json_string_list(&["a", "b"]);
+
+        // Assert
+        assert_eq!(result, "[\n    \"a\",\n    \"b\"\n]");
+    }
+
+    #[test]
+    fn escapes_strings_as_json_stringify_does() {
+        // Act
+        let result = js_json_string_list(&["\"\\\u{8}\u{C}\n\r\t\u{1}\u{1F}\u{7F}é"]);
+
+        // Assert
+        assert_eq!(
+            result,
+            "[\n    \"\\\"\\\\\\b\\f\\n\\r\\t\\u0001\\u001f\u{7F}é\"\n]"
+        );
     }
 }
