@@ -65,8 +65,9 @@ pub(crate) enum TargetType {
 pub(crate) struct Target {
     /// The path the tag names, resolved against the root, or its URL.
     ///
-    /// See [`get_normalized_path_info`](crate::get_normalized_path_info) for how a path is
-    /// resolved.
+    /// See [`get_normalized_path_info`] for how a path is resolved.
+    ///
+    /// [`get_normalized_path_info`]: crate::get_normalized_path_info::get_normalized_path_info
     pub target: String,
     /// Whether the target is a file or a URL.
     pub kind: TargetType,
