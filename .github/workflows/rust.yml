@@ -2,8 +2,9 @@ name: Rust CI
 
 # Runs on every pull request and push to main so that its result check can be
 # required, but the "Find Rust changes" job skips the real work unless the
-# Rust code, the shared vector tables it tests against, the .gitattributes
-# that keeps those tables byte-exact on Windows, or this workflow changed. So
+# Rust code, the conformance oracle it's checked against (vector tables,
+# golden files, examples and the harness that runs them), the .gitattributes
+# that keeps those files byte-exact on Windows, or this workflow changed. So
 # pull requests that only touch the TypeScript implementation don't pay for a
 # Rust build. Pushes to main, nightly runs and manual runs always do the work.
 on:
@@ -76,7 +77,8 @@ jobs:
           exit 0
         fi
         files=$(git diff --name-only --no-renames HEAD^1 HEAD)
-        pattern='^(rust/|__conformance__/[^/]*-vectors\.json$|src/error-codes\.ts$'
+        pattern='^(rust/|__conformance__/|__examples__/|src/conformance/'
+        pattern+='|bin/conformance\.ts$|src/error-codes\.ts$'
         pattern+='|\.gitattributes$|\.github/workflows/rust\.yml$)'
         if grep -qE "$pattern" <<< "$files"; then
           echo "rust=true" >> "$GITHUB_OUTPUT"
@@ -213,6 +215,72 @@ jobs:
         CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
 
+  # Builds the release binary and runs the conformance oracle against it, on
+  # the same platforms as the test job. This is the main check that the Rust
+  # checksync behaves as the JavaScript one does. Until the port is done it
+  # runs only the cases in rust/conformance-allowlist.txt; run
+  # `pnpm test:conformance:rust:all` locally to see which others now match.
+  conformance:
+    name: Conformance
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # See the test job for these platforms.
+      fail-fast: false
+      matrix:
+        os: >-
+          ${{ fromJSON(
+          github.event_name == 'schedule' && '["macOS-latest"]'
+          || github.event_name == 'workflow_dispatch' && inputs.os != 'all'
+          && format('["{0}"]', inputs.os)
+          || github.event_name == 'pull_request'
+          && '["ubuntu-latest", "windows-latest"]'
+          || '["ubuntu-latest", "macOS-latest", "windows-latest"]'
+          ) }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    # See the lint job for what these two steps do.
+    - name: Install Rust toolchain
+      run: rustup toolchain install
+
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: rust
+
+    # The conformance harness is TypeScript, so it needs Node.js and the
+    # repository's dependencies too.
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      name: Install pnpm
+      with:
+        run_install: false
+        package_json_file: 'package.json'
+
+    - name: Use Node.js 24.x
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24.x
+        cache: 'pnpm'
+        cache-dependency-path: 'pnpm-lock.yaml'
+
+    - name: Install dependencies
+      working-directory: .
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    # Release mode, with the optimizations the published binary gets, so
+    # this checks what users will run.
+    - name: Build
+      run: cargo build --release --locked
+
+    - name: Run conformance cases
+      working-directory: .
+      run: pnpm test:conformance:rust
+
+
   # The one check the main branch's ruleset requires from this workflow. It
   # passes if every other job passed or was skipped, and fails otherwise.
   # Requiring the jobs themselves wouldn't work: a skipped matrix job reports
@@ -222,7 +290,7 @@ jobs:
     name: Rust CI result
     # Runs whatever the other jobs did, except when the run is cancelled.
     if: ${{ !cancelled() }}
-    needs: [changes, lint, test, coverage]
+    needs: [changes, lint, test, coverage, conformance]
     runs-on: ubuntu-latest
     steps:
     - name: Check job results

@@ -11,7 +11,7 @@ use crate::separators::normalize_separators;
 
 /// How serious a problem an annotation shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Level {
+pub enum Level {
     /// A problem shown as an error.
     Error,
     /// A problem shown as a warning.
@@ -30,17 +30,17 @@ impl Level {
 
 /// A problem to show beside a file, or a line of one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Annotation<'a> {
+pub struct Annotation<'a> {
     /// How serious the problem is.
-    pub(crate) level: Level,
+    pub level: Level,
     /// The file the problem is in.
-    pub(crate) file: &'a Path,
+    pub file: &'a Path,
     /// The line the problem is on, counted from 1. `None` or 0 annotates the whole file.
-    pub(crate) line: Option<usize>,
+    pub line: Option<usize>,
     /// A short name for the problem, shown above the message.
-    pub(crate) title: &'a str,
+    pub title: &'a str,
     /// What the problem is.
-    pub(crate) message: &'a str,
+    pub message: &'a str,
 }
 
 impl Annotation<'_> {

@@ -5,26 +5,100 @@ use crate::migration::MigrationOptions;
 /// The settings for a checksync run that the core logic reads.
 ///
 /// Fields are added here as each part of the run is ported.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the marker cache uses it in a later change")
-)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Options {
+pub struct Options {
     /// The paths and globs of the files to check.
-    pub include_globs: Vec<String>,
+    pub(crate) include_globs: Vec<String>,
     /// The globs of files and folders to leave out.
-    pub exclude_globs: Vec<String>,
+    pub(crate) exclude_globs: Vec<String>,
     /// The paths and globs of `.gitignore`-style files naming files to leave out.
-    pub ignore_files: Vec<String>,
+    pub(crate) ignore_files: Vec<String>,
     /// The strings that can start a tag's line, such as `//` or `#`.
-    pub comments: Vec<String>,
+    pub(crate) comments: Vec<String>,
     /// Whether a tagged block may have no content.
-    pub allow_empty_tags: bool,
+    pub(crate) allow_empty_tags: bool,
     /// The name of the file that marks the root folder of sync-tag paths.
     ///
     /// `None` uses the default, [`crate::DEFAULT_ROOT_MARKER`].
-    pub root_marker: Option<String>,
+    pub(crate) root_marker: Option<String>,
     /// The migration to suggest for tags whose targets it matches, if any.
-    pub migration: Option<MigrationOptions>,
+    pub(crate) migration: Option<MigrationOptions>,
+}
+
+impl Options {
+    /// Creates the settings for checking the files that `include_globs` names.
+    ///
+    /// Every other setting is checksync's default: tags start with `#`, `//`
+    /// or `{/*`, `.gitignore` files name the files to leave out, tagged
+    /// blocks can't be empty, and there's no migration. With no globs, every
+    /// file below the working folder is checked.
+    #[must_use]
+    pub fn new(include_globs: Vec<String>) -> Self {
+        let include_globs = if include_globs.is_empty() {
+            vec!["**".to_owned()]
+        } else {
+            include_globs
+        };
+        Self {
+            include_globs,
+            exclude_globs: Vec::new(),
+            ignore_files: vec![".gitignore".to_owned()],
+            comments: ["#", "//", "{/*"].map(str::to_owned).to_vec(),
+            allow_empty_tags: false,
+            root_marker: None,
+            migration: None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Options;
+
+    #[test]
+    fn checks_the_given_globs() {
+        // Arrange
+        let globs = vec!["a/**".to_owned(), "b.js".to_owned()];
+
+        // Act
+        let options = Options::new(globs.clone());
+
+        // Assert
+        assert_eq!(options.include_globs, globs);
+    }
+
+    #[test]
+    fn checks_everything_without_globs() {
+        // Arrange
+        let globs = Vec::new();
+
+        // Act
+        let options = Options::new(globs);
+
+        // Assert
+        assert_eq!(options.include_globs, ["**"]);
+    }
+
+    #[test]
+    fn uses_the_defaults_for_everything_else() {
+        // Arrange
+        let globs = vec!["**".to_owned()];
+
+        // Act
+        let options = Options::new(globs);
+
+        // Assert
+        assert_eq!(
+            options,
+            Options {
+                include_globs: vec!["**".to_owned()],
+                exclude_globs: Vec::new(),
+                ignore_files: vec![".gitignore".to_owned()],
+                comments: vec!["#".to_owned(), "//".to_owned(), "{/*".to_owned()],
+                allow_empty_tags: false,
+                root_marker: None,
+                migration: None,
+            }
+        );
+    }
 }

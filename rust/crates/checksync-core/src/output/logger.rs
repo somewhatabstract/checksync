@@ -7,7 +7,7 @@ use super::{Annotation, Format};
 use crate::marker_cache::real_path;
 
 /// Somewhere checksync writes its messages.
-pub(crate) trait Log {
+pub trait Log {
     /// Returns how messages are labeled and colored.
     fn format(&self) -> Format;
 
@@ -49,7 +49,7 @@ pub(crate) trait Log {
 /// the messages after its heading by two spaces, on both streams. A message
 /// that can't be written is dropped, as the console drops it.
 #[derive(Debug)]
-pub(crate) struct Logger<O, E> {
+pub struct Logger<O, E> {
     out: O,
     err: E,
     indent: String,
@@ -65,7 +65,7 @@ impl<O: Write, E: Write> Logger<O, E> {
     /// Messages are labeled and colored with `format`, and verbose messages
     /// are written only when `verbose` is `true`.
     #[must_use]
-    pub(crate) fn new(out: O, err: E, format: Format, verbose: bool) -> Self {
+    pub fn new(out: O, err: E, format: Format, verbose: bool) -> Self {
         Self {
             out,
             err,
@@ -84,7 +84,7 @@ impl<O: Write, E: Write> Logger<O, E> {
     /// are resolved, as they are in the paths of the files checked, so the
     /// two don't differ only by a link.
     #[must_use]
-    pub(crate) fn annotating(self, workspace: PathBuf) -> Self {
+    pub fn annotating(self, workspace: PathBuf) -> Self {
         // Joining to `.` takes an empty path as the working folder too.
         let absolute = path::absolute(Path::new(".").join(&workspace)).unwrap_or(workspace);
         let workspace = real_path(&absolute).unwrap_or(absolute);

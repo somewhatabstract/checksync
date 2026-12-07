@@ -52,3 +52,18 @@ Run these from this directory. The toolchain version is pinned in
 | Format | `cargo fmt` |
 | Lint | `cargo clippy --all-targets -- -D warnings` |
 | Run | `cargo run -- <args>` |
+
+## Conformance
+
+The conformance oracle in `__conformance__/` records what the JavaScript
+checksync does for each example and command-line case. CI builds the release
+binary and checks it against the cases listed in `conformance-allowlist.txt`.
+Run these from the repository root, after `cargo build --release` here and
+`pnpm install` there.
+
+| Task | Command |
+|---|---|
+| Check the allowlisted cases | `pnpm test:conformance:rust` |
+| Check every case, and list the ones that match but aren't allowlisted | `pnpm test:conformance:rust:all` |
+
+When a change makes more cases match, add them to the allowlist.
