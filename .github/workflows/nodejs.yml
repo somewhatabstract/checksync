@@ -38,6 +38,8 @@ permissions:
 jobs:
   lint:
     name: Lint and static types check
+    # The nightly run is only for macOS; see the test jobs.
+    if: github.event_name != 'schedule'
     permissions:
       contents: read
       # The changesets check looks up the pull request for the commit.
@@ -89,6 +91,8 @@ jobs:
 
   coverage:
     name: Update test coverage
+    # The nightly run is only for macOS; see the test jobs.
+    if: github.event_name != 'schedule'
     env:
       CI: true
     runs-on: ${{ matrix.os }}
@@ -130,6 +134,8 @@ jobs:
 
   integrationtests:
     needs: [coverage, lint]
+    # Also runs when lint and coverage were skipped, as they are nightly.
+    if: ${{ !cancelled() && !failure() }}
     name: Integration tests
     env:
       CI: true
@@ -179,6 +185,8 @@ jobs:
 
   test_and_build:
     needs: [coverage, lint]
+    # Also runs when lint and coverage were skipped, as they are nightly.
+    if: ${{ !cancelled() && !failure() }}
     name: Test and build
     env:
       CI: true

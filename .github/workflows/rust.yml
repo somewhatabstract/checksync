@@ -5,7 +5,7 @@ name: Rust CI
 # Rust code, the shared vector tables it tests against, the .gitattributes
 # that keeps those tables byte-exact on Windows, or this workflow changed. So
 # pull requests that only touch the TypeScript implementation don't pay for a
-# Rust build. A nightly run and manual runs always do the work.
+# Rust build. Pushes to main, nightly runs and manual runs always do the work.
 on:
   pull_request:
     types: [edited, opened, synchronize, ready_for_review, reopened]
@@ -53,11 +53,10 @@ jobs:
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
     steps:
-    # A pull request's checkout is the merge commit with its base, and a push
-    # to main is a single squashed commit, so the change is everything between
-    # HEAD's first parent and HEAD.
+    # A pull request's checkout is the merge commit with its base, so the
+    # change is everything between HEAD's first parent and HEAD.
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      if: github.event_name == 'pull_request' || github.event_name == 'push'
+      if: github.event_name == 'pull_request'
       with:
         persist-credentials: false
         fetch-depth: 2
@@ -68,12 +67,15 @@ jobs:
       shell: bash
       env:
         EVENT: ${{ github.event_name }}
+      # Pushes to main, nightly runs and manual runs always do the work.
+      # `--no-renames` lists both paths of a moved file, so moving a file out
+      # of rust/ still counts.
       run: |
-        if [ "$EVENT" != pull_request ] && [ "$EVENT" != push ]; then
+        if [ "$EVENT" != pull_request ]; then
           echo "rust=true" >> "$GITHUB_OUTPUT"
           exit 0
         fi
-        files=$(git diff --name-only HEAD^1 HEAD)
+        files=$(git diff --name-only --no-renames HEAD^1 HEAD)
         pattern='^(rust/|__conformance__/[^/]*-vectors\.json$|src/error-codes\.ts$'
         pattern+='|\.gitattributes$|\.github/workflows/rust\.yml$)'
         if grep -qE "$pattern" <<< "$files"; then
@@ -218,7 +220,8 @@ jobs:
   # appear on a pull request without Rust changes.
   result:
     name: Rust CI result
-    if: always()
+    # Runs whatever the other jobs did, except when the run is cancelled.
+    if: ${{ !cancelled() }}
     needs: [changes, lint, test, coverage]
     runs-on: ubuntu-latest
     steps:
