@@ -9,7 +9,7 @@ use crate::types::{Line, LineEnding};
 /// [`String::from_utf8_lossy`], except that an incomplete sequence at the very
 /// end of the input is dropped rather than replaced.
 #[must_use]
-pub fn decode_utf8(bytes: &[u8]) -> String {
+pub(crate) fn decode_utf8(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len());
     let mut rest = bytes;
     loop {
@@ -50,7 +50,7 @@ pub fn decode_utf8(bytes: &[u8]) -> String {
 /// matches those versions on Node.js 22, checksync 11.0.1 and later, and the
 /// original Python sync linter.
 #[must_use]
-pub fn split_lines(text: &str) -> Vec<Line> {
+pub(crate) fn split_lines(text: &str) -> Vec<Line> {
     let mut lines = Vec::new();
     let mut start = 0;
     let bytes = text.as_bytes();

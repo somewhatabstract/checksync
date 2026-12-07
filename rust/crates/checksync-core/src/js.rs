@@ -20,7 +20,7 @@ pub(crate) const JS_WHITESPACE_CLASS: &str =
 /// Rust's [`char::is_whitespace`] in two places: it includes U+FEFF, the byte
 /// order mark, and leaves out U+0085, NEL.
 #[must_use]
-pub fn is_js_whitespace(c: char) -> bool {
+pub(crate) fn is_js_whitespace(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n' | '\u{B}' | '\u{C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'
@@ -39,7 +39,7 @@ pub fn is_js_whitespace(c: char) -> bool {
 /// Unlike [`str::trim`], this removes a byte order mark (U+FEFF) and keeps
 /// NEL (U+0085). See [`is_js_whitespace`].
 #[must_use]
-pub fn js_trim(text: &str) -> &str {
+pub(crate) fn js_trim(text: &str) -> &str {
     text.trim_matches(is_js_whitespace)
 }
 

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use checksync_core::get_files;
+use crate::file_search::get_files;
 use serde::Deserialize;
 use tempfile::TempDir;
 

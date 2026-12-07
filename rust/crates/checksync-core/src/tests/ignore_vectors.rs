@@ -5,7 +5,8 @@
 
 use std::fs;
 
-use checksync_core::{IgnoreDecision, IgnoreFile};
+use crate::gitignore::IgnoreFile;
+use crate::types::IgnoreDecision;
 use serde::Deserialize;
 
 /// One path in a vector, and what the ignore file should decide about it.

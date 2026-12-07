@@ -35,9 +35,11 @@ The code follows the Rust community's conventions: the standard library, RFC
   uses other modules only through what they expose, and exposes only what
   code outside it uses.
 - **Tests:** unit tests live in a `#[cfg(test)] mod tests` block at the
-  bottom of the module they test, and can test its private items. Tests of
-  the public API, such as the shared conformance vectors, live in `tests/`.
-  Each test has Arrange, Act and Assert sections and one expectation.
+  bottom of the module they test, and can test its private items. The
+  shared conformance vectors test crate-private items too, so they live in
+  the `tests` module at the root of `checksync-core`. Tests of a crate's
+  public API, such as running the `checksync` binary, live in its `tests/`
+  folder. Each test has Arrange, Act and Assert sections and one expectation.
 - **Unsafe code** is forbidden in the workspace's lint settings.
 
 ## Commands

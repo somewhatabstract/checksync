@@ -8,7 +8,7 @@ use std::path::MAIN_SEPARATOR;
 /// `/`, so the text is unchanged. Checksums and output use `/` so they're
 /// the same on every platform.
 #[must_use]
-pub fn normalize_separators(path: &str) -> String {
+pub(crate) fn normalize_separators(path: &str) -> String {
     path.replace(MAIN_SEPARATOR, "/")
 }
 
@@ -17,7 +17,7 @@ pub fn normalize_separators(path: &str) -> String {
 /// On Windows this turns `/` into `\`; elsewhere the separator is already
 /// `/`, so the text is unchanged.
 #[must_use]
-pub fn os_separators(path: &str) -> String {
+pub(crate) fn os_separators(path: &str) -> String {
     path.replace('/', MAIN_SEPARATOR.encode_utf8(&mut [0; 4]))
 }
 

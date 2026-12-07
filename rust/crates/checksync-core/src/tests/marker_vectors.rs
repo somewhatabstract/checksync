@@ -3,9 +3,9 @@
 //! The vectors are shared with the TypeScript implementation, so both parse
 //! tags identically.
 
-use checksync_core::{
-    ErrorDetails, FixAction, MarkerParser, NormalizedPathInfo, ParseEvent, TargetType,
-};
+use crate::errors::{ErrorDetails, FixAction};
+use crate::marker_parser::MarkerParser;
+use crate::types::{NormalizedPathInfo, ParseEvent, TargetType};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 

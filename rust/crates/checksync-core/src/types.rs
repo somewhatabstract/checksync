@@ -12,7 +12,7 @@ use crate::errors::ErrorDetails;
 ///
 /// Kept so that rewriting a file can preserve each line's ending (#665).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LineEnding {
+pub(crate) enum LineEnding {
     /// `\n`.
     Lf,
     /// `\r\n`.
@@ -26,7 +26,7 @@ pub enum LineEnding {
 impl LineEnding {
     /// Returns the characters this ending stands for.
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Lf => "\n",
             Self::CrLf => "\r\n",
@@ -38,7 +38,7 @@ impl LineEnding {
 
 /// A line of a file: its text, without its ending, and the ending itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Line {
+pub(crate) struct Line {
     /// The line's text, without its ending.
     pub text: String,
     /// The characters that ended the line.
@@ -47,7 +47,7 @@ pub struct Line {
 
 /// Whether a sync tag's target is a file checksync can read or a URL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TargetType {
+pub(crate) enum TargetType {
     /// A file, which checksync parses for the tag pointing back.
     Local,
     /// A URL, which checksync can't read.
@@ -57,11 +57,16 @@ pub enum TargetType {
 }
 
 /// A target named by one sync-start tag.
+#[expect(
+    clippy::struct_field_names,
+    reason = "the field has the name the JavaScript's `Target` gives it"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Target {
+pub(crate) struct Target {
     /// The path the tag names, resolved against the root, or its URL.
     ///
-    /// See [`crate::get_normalized_path_info()`] for how a path is resolved.
+    /// See [`get_normalized_path_info`](crate::get_normalized_path_info) for how a path is
+    /// resolved.
     pub target: String,
     /// Whether the target is a file or a URL.
     pub kind: TargetType,
@@ -79,13 +84,13 @@ pub struct Target {
 ///
 /// Ordered by line, as integer keys are in a JavaScript object, so they
 /// come out in the same order as in checksync's JavaScript implementation.
-pub type Targets = BTreeMap<usize, Target>;
+pub(crate) type Targets = BTreeMap<usize, Target>;
 
 /// A parsed sync marker.
 ///
 /// It's a tagged block of content and the targets it syncs with.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Marker {
+pub(crate) struct Marker {
     /// The checksum of the block's content.
     ///
     /// `None` for a sync-end tag with no matching sync-start tag, which has
@@ -116,11 +121,11 @@ pub struct Marker {
 /// A JavaScript object puts integer-like keys, such as `"123"`, before all
 /// others, so checksync's JavaScript implementation lists a marker with such
 /// an id first. Code that writes markers out in order has to do the same.
-pub type Markers = IndexMap<String, Marker>;
+pub(crate) type Markers = IndexMap<String, Marker>;
 
 /// A tag's target path resolved against the root.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NormalizedPathInfo {
+pub(crate) struct NormalizedPathInfo {
     /// The resolved path, or the URL for a remote target.
     pub path: String,
     /// Whether the target exists. Always `true` for a remote target.
@@ -133,7 +138,7 @@ pub struct NormalizedPathInfo {
 ///
 /// No checksums have been worked out for it yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParsedMarker {
+pub(crate) struct ParsedMarker {
     /// The marker's id.
     pub id: String,
     /// The block's content lines, each ending with `\n`.
@@ -154,7 +159,7 @@ pub struct ParsedMarker {
 
 /// Something the marker parser reports: a finished marker or an error.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ParseEvent {
+pub(crate) enum ParseEvent {
     /// A marker whose sync-end tag has been read.
     Marker(ParsedMarker),
     /// A problem with the tags.
@@ -166,7 +171,7 @@ pub enum ParseEvent {
 /// The messages match the errors the `ancesdir` package throws, which
 /// checksync's JavaScript implementation reports as they are.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RootMarkerError {
+pub(crate) enum RootMarkerError {
     /// The search has to start from an absolute path.
     RelativeStart {
         /// The relative path the search was asked to start from.
@@ -244,7 +249,7 @@ mod tests {
 
 /// What an ignore file says about a path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum IgnoreDecision {
+pub(crate) enum IgnoreDecision {
     /// The path is ignored.
     Ignored,
     /// The path is explicitly unignored by a negated pattern.

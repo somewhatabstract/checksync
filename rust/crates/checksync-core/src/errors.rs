@@ -7,7 +7,7 @@ pub(crate) use target_errors::ChecksumUpdate;
 
 /// A kind of problem checksync reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ErrorCode {
+pub(crate) enum ErrorCode {
     /// The file couldn't be read or parsed.
     CouldNotParse,
     /// A sync-start tag couldn't be decoded.
@@ -42,7 +42,8 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// Every error code, in the order checksync's JavaScript declares them.
-    pub const ALL: [Self; 15] = [
+    #[cfg(test)]
+    pub(crate) const ALL: [Self; 15] = [
         Self::CouldNotParse,
         Self::MalformedStartTag,
         Self::MalformedEndTag,
@@ -61,8 +62,12 @@ impl ErrorCode {
     ];
 
     /// Returns the code as it appears in checksync's output.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the JSON output writes it in a later change")
+    )]
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::CouldNotParse => "could-not-parse",
             Self::MalformedStartTag => "malformed-start-tag",
@@ -86,7 +91,7 @@ impl ErrorCode {
 
 /// Where in a file an error was found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ErrorLocation {
+pub(crate) struct ErrorLocation {
     /// The 1-based line.
     pub line: usize,
     /// The column the problem starts at, if known.
@@ -98,7 +103,7 @@ pub struct ErrorLocation {
 impl ErrorLocation {
     /// Creates a location covering a whole line.
     #[must_use]
-    pub fn at_line(line: usize) -> Self {
+    pub(crate) fn at_line(line: usize) -> Self {
         Self {
             line,
             start_column: None,
@@ -109,7 +114,7 @@ impl ErrorLocation {
 
 /// A change to one line of a file that fixes an error.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FixAction {
+pub(crate) enum FixAction {
     /// A fix that deletes the line.
     Delete {
         /// The 1-based line to delete.
@@ -144,7 +149,7 @@ impl FixAction {
 
 /// A problem checksync found, with where it is and how to fix it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ErrorDetails {
+pub(crate) struct ErrorDetails {
     /// The id of the marker the error belongs to.
     ///
     /// `None` if it doesn't belong to one, such as a malformed tag.

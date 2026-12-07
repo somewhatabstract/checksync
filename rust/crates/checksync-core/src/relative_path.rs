@@ -1,6 +1,5 @@
 //! Finding the root folder, and paths relative to it or the working folder.
 
-use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::node_path::node_relative;
@@ -19,7 +18,7 @@ use crate::types::RootMarkerError;
 ///
 /// Returns [`RootMarkerError::NotFound`] if no folder above the file has the
 /// marker.
-pub fn root_relative_path(
+pub(crate) fn root_relative_path(
     file_path: &Path,
     marker: Option<&str>,
 ) -> Result<PathBuf, RootMarkerError> {
@@ -32,20 +31,8 @@ pub fn root_relative_path(
     Ok(node_relative(&root, &root, file_path))
 }
 
-/// Makes a path relative to the current working folder.
-///
-/// This is Node.js's `path.relative(process.cwd(), file_path)`, which
-/// checksync uses to show paths in its messages.
-///
-/// # Errors
-///
-/// Returns any error from reading the current working folder.
-pub fn cwd_relative_path(file_path: &Path) -> io::Result<PathBuf> {
-    std::env::current_dir().map(|cwd| node_relative(&cwd, &cwd, file_path))
-}
-
 /// The root marker checksync looks for when none is configured.
-pub const DEFAULT_ROOT_MARKER: &str = "package.json";
+pub(crate) const DEFAULT_ROOT_MARKER: &str = "package.json";
 
 /// Finds the closest folder at or above a path that contains a root marker.
 ///
@@ -60,7 +47,7 @@ pub const DEFAULT_ROOT_MARKER: &str = "package.json";
 ///
 /// Returns [`RootMarkerError::RelativeStart`] if `from` isn't absolute, and
 /// [`RootMarkerError::NotFound`] if no folder up to the root has the marker.
-pub fn closesdir(from: &Path, marker: &str) -> Result<PathBuf, RootMarkerError> {
+pub(crate) fn closesdir(from: &Path, marker: &str) -> Result<PathBuf, RootMarkerError> {
     if !from.is_absolute() {
         return Err(RootMarkerError::RelativeStart {
             from: from.to_path_buf(),
@@ -86,7 +73,7 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use super::{closesdir, cwd_relative_path, root_relative_path};
+    use super::{closesdir, root_relative_path};
     use crate::types::RootMarkerError;
 
     #[test]
@@ -183,18 +170,6 @@ mod tests {
                 from: file,
             })
         );
-    }
-
-    #[test]
-    fn makes_a_path_below_the_working_folder_relative() {
-        // Arrange
-        let file = std::env::current_dir().unwrap().join("a").join("b.js");
-
-        // Act
-        let result = cwd_relative_path(&file).unwrap();
-
-        // Assert
-        assert_eq!(result, Path::new("a").join("b.js"));
     }
 
     /// Creates a temporary folder tree of `a/b/c` with `marker` in `a`.

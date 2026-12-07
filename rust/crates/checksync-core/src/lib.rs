@@ -23,23 +23,11 @@ mod output;
 mod parse_file;
 mod relative_path;
 mod separators;
+#[cfg(test)]
+mod tests;
 mod types;
 
-pub use calc_checksum::calc_checksum;
 pub use check_sync::run;
-pub use errors::{ErrorCode, ErrorDetails, ErrorLocation, FixAction};
 pub use exit_code::ExitCode;
-pub use file_search::{GetFilesError, get_files};
-pub use get_normalized_path_info::get_normalized_path_info;
-pub use gitignore::IgnoreFile;
-pub use js::{is_js_whitespace, js_trim};
-pub use lines::{decode_utf8, split_lines};
-pub use marker_parser::MarkerParser;
 pub use options::Options;
 pub use output::{Format, Log, Logger};
-pub use relative_path::{DEFAULT_ROOT_MARKER, closesdir, cwd_relative_path, root_relative_path};
-pub use separators::{normalize_separators, os_separators};
-pub use types::{
-    IgnoreDecision, Line, LineEnding, Marker, Markers, NormalizedPathInfo, ParseEvent,
-    ParsedMarker, RootMarkerError, Target, TargetType, Targets,
-};
