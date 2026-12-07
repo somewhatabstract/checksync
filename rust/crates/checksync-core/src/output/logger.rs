@@ -5,7 +5,7 @@ use std::io::Write;
 use super::Format;
 
 /// Somewhere checksync writes its messages.
-pub(crate) trait Log {
+pub trait Log {
     /// Returns how messages are labeled and colored.
     fn format(&self) -> Format;
 
@@ -41,7 +41,7 @@ pub(crate) trait Log {
 /// the messages after its heading by two spaces, on both streams. A message
 /// that can't be written is dropped, as the console drops it.
 #[derive(Debug)]
-pub(crate) struct Logger<O, E> {
+pub struct Logger<O, E> {
     out: O,
     err: E,
     indent: String,
@@ -55,7 +55,7 @@ impl<O: Write, E: Write> Logger<O, E> {
     /// Messages are labeled and colored with `format`, and verbose messages
     /// are written only when `verbose` is `true`.
     #[must_use]
-    pub(crate) fn new(out: O, err: E, format: Format, verbose: bool) -> Self {
+    pub fn new(out: O, err: E, format: Format, verbose: bool) -> Self {
         Self {
             out,
             err,

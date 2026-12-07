@@ -108,6 +108,8 @@
         "test:unit": "jest --colors --config jest.config.js",
         "test:conformance": "rollup -c && node -r @swc-node/register ./bin/conformance.ts",
         "test:conformance:update": "pnpm test:conformance --update",
+        "test:conformance:rust": "node -r @swc-node/register ./bin/conformance.ts --launcher rust/target/release/checksync --allowlist rust/conformance-allowlist.txt",
+        "test:conformance:rust:all": "pnpm test:conformance:rust --all",
         "test": "pnpm run test:unit && pnpm run test:conformance",
         "coverage:unit": "jest --colors --config jest.config.js --coverage",
         "coverage": "jest --colors --config jest.config.js --coverage",

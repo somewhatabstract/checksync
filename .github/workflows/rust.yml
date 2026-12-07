@@ -1,7 +1,8 @@
 name: Rust CI
 
-# Only run when the Rust code, the shared vector tables it tests against, the
-# .gitattributes that keeps those tables byte-exact on Windows, or this
+# Only run when the Rust code, the conformance oracle it's checked against
+# (vector tables, golden files, examples and the harness that runs them), the
+# .gitattributes that keeps those files byte-exact on Windows, or this
 # workflow changes, so pull requests that only touch the TypeScript
 # implementation don't pay for a Rust build.
 on:
@@ -9,7 +10,10 @@ on:
     types: [edited, opened, synchronize, ready_for_review, reopened]
     paths:
     - 'rust/**'
-    - '__conformance__/*-vectors.json'
+    - '__conformance__/**'
+    - '__examples__/**'
+    - 'src/conformance/**'
+    - 'bin/conformance.ts'
     - 'src/error-codes.ts'
     - '.gitattributes'
     - '.github/workflows/rust.yml'
@@ -19,7 +23,10 @@ on:
     - main
     paths:
     - 'rust/**'
-    - '__conformance__/*-vectors.json'
+    - '__conformance__/**'
+    - '__examples__/**'
+    - 'src/conformance/**'
+    - 'bin/conformance.ts'
     - 'src/error-codes.ts'
     - '.gitattributes'
     - '.github/workflows/rust.yml'
@@ -138,3 +145,57 @@ jobs:
         flags: rust
       env:
         CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+
+  # Builds the release binary and runs the conformance oracle against it, on
+  # every OS we ship a binary for. This is the main check that the Rust
+  # checksync behaves as the JavaScript one does. Until the port is done it
+  # runs only the cases in rust/conformance-allowlist.txt; run
+  # `pnpm test:conformance:rust:all` locally to see which others now match.
+  conformance:
+    name: Conformance
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macOS-latest, windows-latest]
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    # See the lint job for what these two steps do.
+    - name: Install Rust toolchain
+      run: rustup toolchain install
+
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: rust
+
+    # The conformance harness is TypeScript, so it needs Node.js and the
+    # repository's dependencies too.
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      name: Install pnpm
+      with:
+        run_install: false
+        package_json_file: 'package.json'
+
+    - name: Use Node.js 24.x
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24.x
+        cache: 'pnpm'
+        cache-dependency-path: 'pnpm-lock.yaml'
+
+    - name: Install dependencies
+      working-directory: .
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    # Release mode, with the optimizations the published binary gets, so
+    # this checks what users will run.
+    - name: Build
+      run: cargo build --release --locked
+
+    - name: Run conformance cases
+      working-directory: .
+      run: pnpm test:conformance:rust

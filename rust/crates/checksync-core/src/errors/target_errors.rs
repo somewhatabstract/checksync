@@ -44,10 +44,6 @@ impl ErrorDetails {
     /// `target_path` is the target file, relative to the working folder, and
     /// `target_line` the 1-based line of the target's tag, where the error is
     /// located. The fix updates the checksum of the tag in `update`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "checking a run calls it in a later change")
-    )]
     #[must_use]
     pub(crate) fn mismatched_checksum_for_local_target(
         marker_id: &str,
@@ -78,10 +74,6 @@ impl ErrorDetails {
     ///
     /// `target_path` is the remote target as written in the tag. The error
     /// is located at the tag in `update`, and the fix updates its checksum.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "checking a run calls it in a later change")
-    )]
     #[must_use]
     pub(crate) fn mismatched_checksum_for_remote_target(
         marker_id: &str,
@@ -111,10 +103,6 @@ impl ErrorDetails {
     ///
     /// The error is located at `line`, the 1-based line of the tag, and its
     /// message names `target_path`, the target file.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "checking a run calls it in a later change")
-    )]
     #[must_use]
     pub(crate) fn no_return_tag(marker_id: &str, line: usize, target_path: &str) -> Self {
         Self {
@@ -132,10 +120,6 @@ impl ErrorDetails {
     /// and `migrated_target` what the migration changes it to. The error is
     /// located at the tag in `update`, and the fix migrates it and updates
     /// its checksum.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "checking a run calls it in a later change")
-    )]
     #[must_use]
     pub(crate) fn pending_migration_for_matching_tag(
         marker_id: &str,
@@ -167,10 +151,6 @@ impl ErrorDetails {
     /// what the migration changes the tag's target to. The error is located
     /// at the tag in `update`, and the fix migrates it and updates its
     /// checksum.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "checking a run calls it in a later change")
-    )]
     #[must_use]
     pub(crate) fn pending_migration_for_missing_target(
         marker_id: &str,

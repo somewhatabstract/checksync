@@ -11,6 +11,6 @@ mod format;
 mod logger;
 mod sink;
 
-pub(crate) use format::Format;
-pub(crate) use logger::{Log, Logger};
+pub use format::Format;
+pub use logger::{Log, Logger};
 pub(crate) use sink::{DifferentRootsError, OutputSink};

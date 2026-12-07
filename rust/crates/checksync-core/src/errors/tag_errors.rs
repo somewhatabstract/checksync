@@ -132,10 +132,6 @@ impl ErrorDetails {
     ///
     /// The message names `file` as given and gives `detail`, the reason it
     /// failed. The error belongs to no marker and has no location.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the marker cache reaches it in a later change")
-    )]
     #[must_use]
     pub(crate) fn could_not_parse(file: &str, detail: &str) -> Self {
         Self {
@@ -150,10 +146,6 @@ impl ErrorDetails {
     /// Creates the error for a marker id declared more than once in a file.
     ///
     /// The error is located at `line`, the 1-based line of the repeated tag.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the marker cache reaches it in a later change")
-    )]
     #[must_use]
     pub(crate) fn duplicate_marker(marker_id: &str, line: usize) -> Self {
         Self {
@@ -168,10 +160,6 @@ impl ErrorDetails {
     /// Creates the error for a tagged block with no content.
     ///
     /// The error is located at `line`, the 1-based line of the tag.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the marker cache reaches it in a later change")
-    )]
     #[must_use]
     pub(crate) fn empty_marker(marker_id: &str, line: usize) -> Self {
         Self {
@@ -186,10 +174,6 @@ impl ErrorDetails {
     /// Creates the error for a sync-start tag that names the file it's in.
     ///
     /// The error is located at `line`, the 1-based line of the tag.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the marker cache reaches it in a later change")
-    )]
     #[must_use]
     pub(crate) fn self_targeting(marker_id: &str, line: usize) -> Self {
         Self {

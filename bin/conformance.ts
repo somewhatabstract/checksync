@@ -7,10 +7,16 @@
  *
  * Usage:
  *   conformance [--update] [--launcher <executable>]
+ *               [--allowlist <file> [--all]]
  *
  * --update     Record the current output as the new golden files.
  * --launcher   Run this executable instead of the Node implementation, e.g.
  *              to check another implementation against the same goldens.
+ * --allowlist  Run only the cases this file lists, one id per line, for an
+ *              implementation that doesn't pass every case yet.
+ * --all        With --allowlist, run every case, but fail only for the
+ *              listed ones, and list the cases that match but aren't listed
+ *              yet.
  */
 
 import fs from "fs";
@@ -27,6 +33,7 @@ import checkGolden from "../src/conformance/check-golden";
 import getActualPath from "../src/conformance/get-actual-path";
 import {CLI_CASES} from "../src/conformance/constants";
 import createScratchRoot from "../src/conformance/create-scratch-root";
+import parseAllowlist from "../src/conformance/parse-allowlist";
 import snapshotFiles from "../src/conformance/snapshot-files";
 import formatFileChanges from "../src/conformance/format-file-changes";
 import {Launcher, NormalizeOptions, RunResult} from "../src/conformance/types";
@@ -35,7 +42,7 @@ const ROOT_DIR = path.join(__dirname, "..");
 const GOLDEN_DIR = path.join(ROOT_DIR, "__conformance__");
 
 /**
- * Check or record one golden file, reporting a failure.
+ * Check or record one golden file, reporting a failure when `report` is set.
  *
  * @returns Whether the check failed.
  */
@@ -43,10 +50,14 @@ const checkAndReport = (
     goldenPath: string,
     content: string,
     update: boolean,
+    report: boolean,
 ): boolean => {
     const outcome = checkGolden(goldenPath, content, update);
     if (outcome === "match" || outcome === "updated") {
         return false;
+    }
+    if (!report) {
+        return true;
     }
     console.error(`${outcome}: ${path.relative(ROOT_DIR, goldenPath)}`);
     if (outcome === "mismatch") {
@@ -79,13 +90,47 @@ const main = (argv: ReadonlyArray<string>): number => {
         pathSeparator: path.sep,
     });
 
-    let failures = 0;
-    for (const testCase of [
+    const allowlistIndex = argv.indexOf("--allowlist");
+    const allowlist =
+        allowlistIndex >= 0
+            ? parseAllowlist(
+                  fs.readFileSync(
+                      path.resolve(argv[allowlistIndex + 1]),
+                      "utf8",
+                  ),
+              )
+            : null;
+    const runAll = argv.includes("--all");
+    const allCases = [
         ...getConformanceCases(
             getExamples(path.join(ROOT_DIR, "__examples__")),
         ),
         ...CLI_CASES,
-    ]) {
+    ];
+    if (allowlist != null) {
+        // A listed id that isn't a case would otherwise pass unnoticed.
+        const ids = new Set(allCases.map((testCase) => testCase.id));
+        const unknown = [...allowlist].filter((id) => !ids.has(id));
+        if (unknown.length > 0) {
+            console.error(
+                `The allowlist names cases that don't exist:\n  ${unknown.join("\n  ")}`,
+            );
+            return 1;
+        }
+    }
+
+    let failures = 0;
+    let checked = 0;
+    let matched = 0;
+    const newlyMatching: Array<string> = [];
+    for (const testCase of allCases) {
+        const expected = allowlist == null || allowlist.has(testCase.id);
+        if (!expected && !runAll) {
+            continue;
+        }
+        checked++;
+        // Each golden file the case checks, with what it should hold.
+        const goldens: Array<[string, string]> = [];
         // A case that writes files runs in a scratch copy of its example, so
         // that the committed example is never changed.
         const scratchRoot =
@@ -127,15 +172,9 @@ const main = (argv: ReadonlyArray<string>): number => {
             stderr: normalizeOutput(result.stderr, normalizeOptions),
         });
         const goldenBase = path.join(GOLDEN_DIR, testCase.id);
-        if (checkAndReport(`${goldenBase}.txt`, transcript, update)) {
-            failures++;
-        }
-
-        if (
-            fileChanges != null &&
-            checkAndReport(`${goldenBase}.files.txt`, fileChanges, update)
-        ) {
-            failures++;
+        goldens.push([`${goldenBase}.txt`, transcript]);
+        if (fileChanges != null) {
+            goldens.push([`${goldenBase}.files.txt`, fileChanges]);
         }
 
         if (cachePath != null) {
@@ -145,22 +184,50 @@ const main = (argv: ReadonlyArray<string>): number => {
                       normalizeOptions,
                   )
                 : "No cache file was written.\n";
-            if (checkAndReport(`${goldenBase}.json`, cache, update)) {
-                failures++;
+            goldens.push([`${goldenBase}.json`, cache]);
+        }
+
+        // Every golden file is checked, so that each mismatch is shown.
+        const caseFailed = goldens
+            .map(([goldenPath, content]) =>
+                checkAndReport(goldenPath, content, update, expected),
+            )
+            .includes(true);
+        if (!caseFailed) {
+            matched++;
+            if (!expected) {
+                newlyMatching.push(testCase.id);
             }
+        } else if (expected) {
+            failures++;
         }
     }
 
+    if (allowlist != null) {
+        console.log(`${matched} of ${checked} case(s) match.`);
+    }
+    if (newlyMatching.length > 0) {
+        console.log(
+            "These cases match but aren't in the allowlist yet:\n  " +
+                newlyMatching.join("\n  "),
+        );
+    }
     if (failures > 0) {
         console.error(
-            `\n${failures} golden file(s) failed. Mismatched output was ` +
+            `\n${failures} case(s) failed. Mismatched output was ` +
                 "written next to each one with `.actual` before its " +
                 "extension. If the change is intended, run " +
                 "`pnpm test:conformance:update` to record it.",
         );
         return 1;
     }
-    console.log(update ? "Golden files updated." : "All cases match.");
+    console.log(
+        update
+            ? "Golden files updated."
+            : allowlist == null
+              ? "All cases match."
+              : "All listed cases match.",
+    );
     return 0;
 };
 

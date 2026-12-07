@@ -134,13 +134,6 @@ pub enum FixAction {
 
 impl FixAction {
     /// Returns the 1-based line the fix changes.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the command-line tool shows results in a later change"
-        )
-    )]
     #[must_use]
     pub(crate) fn line(&self) -> usize {
         match self {

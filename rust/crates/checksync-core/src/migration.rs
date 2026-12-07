@@ -16,10 +16,6 @@ pub(crate) enum MigrationMode {
 }
 
 /// The configured migration: which tags to change, and how.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the command line builds it in a later change")
-)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MigrationOptions {
     /// Which tags the migration applies to.
