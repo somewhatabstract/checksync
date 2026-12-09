@@ -2,30 +2,30 @@ args: ["--json","__examples__/ignore_files_at_different_depths/**"]
 exit code: 2
 --- stdout ---
 {
-    "version": "0.0.0",
-    "launchString": "checksync -u ",
     "files": {
         "__examples__/ignore_files_at_different_depths/ignorethesewhennotinsome/bad-sync-tags-never-parsed.js": [
             {
-                "markerID": "end_with_no_start",
-                "reason": "Sync-end for 'end_with_no_start' found, but there was no corresponding sync-start",
+                "code": "end-tag-without-start-tag",
                 "location": {
                     "line": 5
                 },
-                "code": "end-tag-without-start-tag"
+                "markerID": "end_with_no_start",
+                "reason": "Sync-end for 'end_with_no_start' found, but there was no corresponding sync-start"
             }
         ],
         "__examples__/ignore_files_at_different_depths/some/ignorethesewhennotinsome/bad-sync-tags-that-get-parsed.js": [
             {
-                "markerID": "end_with_no_start",
-                "reason": "Sync-end for 'end_with_no_start' found, but there was no corresponding sync-start",
+                "code": "end-tag-without-start-tag",
                 "location": {
                     "line": 5
                 },
-                "code": "end-tag-without-start-tag"
+                "markerID": "end_with_no_start",
+                "reason": "Sync-end for 'end_with_no_start' found, but there was no corresponding sync-start"
             }
         ]
-    }
+    },
+    "launchString": "checksync -u ",
+    "version": "0.0.0"
 }
 --- stderr ---
 Error    🛑  Unfixable errors found. Fix the errors and try again.

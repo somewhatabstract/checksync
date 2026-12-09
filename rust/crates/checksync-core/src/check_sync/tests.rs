@@ -18,6 +18,7 @@ fn options(include_globs: &[&str]) -> Options {
         allow_empty_tags: false,
         root_marker: None,
         migration: None,
+        json: false,
     }
 }
 

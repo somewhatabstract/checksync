@@ -65,4 +65,19 @@ describe("#removeIntentionalDifferences", () => {
         // Assert
         expect(removed).toEqual(result);
     });
+
+    it("should remove the platform field from JSON output", () => {
+        // Arrange
+        const result = {
+            exitCode: 0,
+            stdout: '{"version": "12.0.0", "platform": "linux-x64"}\n',
+            stderr: "",
+        };
+
+        // Act
+        const {stdout} = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(stdout).toBe('{\n    "version": "12.0.0"\n}\n');
+    });
 });

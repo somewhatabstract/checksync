@@ -2,28 +2,28 @@ args: ["--json","__examples__/missing_target/**"]
 exit code: 2
 --- stdout ---
 {
-    "version": "0.0.0",
-    "launchString": "checksync -u ",
     "files": {
         "__examples__/missing_target/example.js": [
             {
-                "markerID": "missing_target",
-                "reason": "Sync-start for 'missing_target' points to '__examples__/missing_target/missing_target.py', which does not exist or is a directory",
+                "code": "file-does-not-exist",
                 "location": {
                     "line": 3
                 },
-                "code": "file-does-not-exist"
+                "markerID": "missing_target",
+                "reason": "Sync-start for 'missing_target' points to '__examples__/missing_target/missing_target.py', which does not exist or is a directory"
             },
             {
-                "markerID": "missing_target",
-                "reason": "No return tag named 'missing_target' in '__examples__/missing_target/missing_target.py'",
                 "code": "no-return-tag",
                 "location": {
                     "line": 3
-                }
+                },
+                "markerID": "missing_target",
+                "reason": "No return tag named 'missing_target' in '__examples__/missing_target/missing_target.py'"
             }
         ]
-    }
+    },
+    "launchString": "checksync -u ",
+    "version": "0.0.0"
 }
 --- stderr ---
 Error    🛑  Unfixable errors found. Fix the errors and try again.

@@ -128,14 +128,14 @@ fn reports_unknown_options() {
     let (_dir, cwd) = root(&[IN_SYNC, B]);
 
     // Act
-    let result = run_in(&["checksync", "--json", "a.js"], Ok(cwd));
+    let result = run_in(&["checksync", "--cwd", "a.js"], Ok(cwd));
 
     // Assert
     assert_eq!(
         result,
         (
             String::new(),
-            format!("{}\nError    Unknown argument: json\n", version_line()),
+            format!("{}\nError    Unknown argument: cwd\n", version_line()),
             ExitCode::UnknownArgs
         )
     );
@@ -197,4 +197,28 @@ fn names_the_running_version_and_platform_first() {
 
     // Assert
     assert_eq!(err.lines().next(), Some(version_line().as_str()));
+}
+
+#[test]
+fn writes_json_when_asked() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--json", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(out.starts_with("{\n    \"version\": "));
+}
+
+#[test]
+fn does_not_annotate_json() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (out, _, _) = run_annotating(&["checksync", "--json", "a.js"], Ok(cwd.clone()), Some(cwd));
+
+    // Assert
+    assert!(!out.contains("::"));
 }

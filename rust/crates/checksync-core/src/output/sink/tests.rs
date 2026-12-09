@@ -10,6 +10,8 @@ use crate::options::Options;
 use crate::output::{Format, Logger};
 use crate::types::RootMarkerError;
 
+mod json;
+
 type TestLogger = Logger<Vec<u8>, Vec<u8>>;
 
 fn options() -> Options {
@@ -21,6 +23,7 @@ fn options() -> Options {
         allow_empty_tags: false,
         root_marker: None,
         migration: None,
+        json: false,
     }
 }
 
