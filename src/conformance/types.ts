@@ -110,3 +110,19 @@ export type NormalizeOptions = {
  * The outcome of checking a transcript against its golden file.
  */
 export type GoldenOutcome = "match" | "mismatch" | "missing" | "updated";
+
+/**
+ * A deliberate way that an implementation's output differs from the golden
+ * files, and how to remove it before comparing.
+ */
+export type IntentionalDifference = {
+    /**
+     * What differs and why, with the issue that decided it.
+     */
+    description: string;
+
+    /**
+     * Remove the difference from a run's result, leaving the rest as it was.
+     */
+    remove: (result: RunResult) => RunResult;
+};

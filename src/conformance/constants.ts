@@ -1,4 +1,4 @@
-import {ConformanceCase} from "./types";
+import {ConformanceCase, IntentionalDifference} from "./types";
 
 /**
  * The fixture folder, relative to the repository root, for configuration
@@ -278,5 +278,28 @@ export const CLI_CASES: ReadonlyArray<ConformanceCase> = [
             "__examples__/checksums_need_updating/unsymlinked/a.js",
         ],
         scratchExample: "checksums_need_updating",
+    },
+];
+
+/**
+ * The ways checksync 12 deliberately differs from the output that the golden
+ * files record, each removed from every run's result before it's compared.
+ *
+ * Each entry is a decision, so it names the issue that made it, and the
+ * implementation that differs has its own tests of what it does instead.
+ */
+export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
+    {
+        description:
+            "The Rust checksync starts stderr with the version and platform " +
+            "it runs as, such as `checksync 12.0.0 (linux-x64)`, so that a " +
+            "stale or wrong-platform binary is plain to see (#2626).",
+        remove: (result) => ({
+            ...result,
+            stderr: result.stderr.replace(
+                /^checksync \d+\.\d+\.\d+\S* \([^()\s]+\)\r?\n/,
+                "",
+            ),
+        }),
     },
 ];

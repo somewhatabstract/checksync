@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use checksync_core::ExitCode;
 use tempfile::TempDir;
 
+use super::platform::version_line;
 use super::run;
 
 /// Creates a checksync root holding `files`, and returns it with its links resolved.
@@ -75,7 +76,7 @@ fn checks_the_given_files() {
         result,
         (
             "🎉  Everything is in sync!\n".to_owned(),
-            String::new(),
+            format!("{}\n", version_line()),
             ExitCode::Success
         )
     );
@@ -153,7 +154,10 @@ fn reports_an_unreadable_working_folder() {
         result,
         (
             String::new(),
-            "Error    Could not read the working folder: gone\n".to_owned(),
+            format!(
+                "{}\nError    Could not read the working folder: gone\n",
+                version_line()
+            ),
             ExitCode::Catastrophic
         )
     );
@@ -181,4 +185,16 @@ fn does_not_annotate_without_a_workspace() {
 
     // Assert
     assert!(!out.contains("::"));
+}
+
+#[test]
+fn names_the_running_version_and_platform_first() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (_, err, _) = run_in(&["checksync", "a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(err.lines().next(), Some(version_line().as_str()));
 }
