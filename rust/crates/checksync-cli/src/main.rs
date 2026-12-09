@@ -48,8 +48,9 @@ fn main() -> std::process::ExitCode {
 /// file's path relative to that folder. A relative or empty folder is taken
 /// from the process's working folder, not from `cwd`.
 ///
-/// When the command line is valid, the running version and platform are
-/// written to `err` before anything else.
+/// The running version and platform are written to `err` before anything
+/// else, even when the command line is wrong, since a stale binary that
+/// doesn't know a newer option is when they matter most.
 fn run(
     args: impl IntoIterator<Item = OsString>,
     cwd: io::Result<PathBuf>,
@@ -60,18 +61,15 @@ fn run(
 ) -> ExitCode {
     let mut args = args.into_iter();
     let launched_as = PathBuf::from(args.next().unwrap_or_else(|| "checksync".into()));
-    let include_globs = parse_args(args.map(|arg| arg.to_string_lossy().into_owned()));
-    if include_globs.is_ok() {
-        // Like the logger, a line that can't be written is dropped.
-        let _ = writeln!(err, "{}", version_line());
-    }
+    // Like the logger, a line that can't be written is dropped.
+    let _ = writeln!(err, "{}", version_line());
     let mut log = Logger::new(out, err, Format::new(color), false);
     if let Some(workspace) = annotate_from {
         // Once `--json` is supported, it must leave annotations off: they're
         // written to the standard output, where they'd break the JSON.
         log = log.annotating(workspace);
     }
-    let include_globs = match include_globs {
+    let include_globs = match parse_args(args.map(|arg| arg.to_string_lossy().into_owned())) {
         Ok(globs) => globs,
         Err(error) => {
             log.error(&error.to_string());

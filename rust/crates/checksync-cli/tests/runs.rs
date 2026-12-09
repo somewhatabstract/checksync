@@ -71,12 +71,29 @@ fn writes_errors_to_standard_error() {
     let dir = root("102760893");
 
     // Act
-    let output = checksync(&dir, &["--json"]).output().unwrap();
+    let output = checksync(&dir, &["--bogus"]).output().unwrap();
 
     // Assert
-    assert_eq!(
-        String::from_utf8(output.stderr).unwrap(),
-        "Error    Unknown argument: json\n"
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .ends_with("\nError    Unknown argument: bogus\n")
+    );
+}
+
+#[test]
+fn starts_standard_error_with_the_running_version() {
+    // Arrange
+    let dir = root("102760893");
+
+    // Act
+    let output = checksync(&dir, &["*.js"]).output().unwrap();
+
+    // Assert
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .starts_with(concat!("checksync ", env!("CARGO_PKG_VERSION"), " ("))
     );
 }
 

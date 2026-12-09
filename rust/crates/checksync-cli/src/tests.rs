@@ -135,7 +135,7 @@ fn reports_unknown_options() {
         result,
         (
             String::new(),
-            "Error    Unknown argument: json\n".to_owned(),
+            format!("{}\nError    Unknown argument: json\n", version_line()),
             ExitCode::UnknownArgs
         )
     );

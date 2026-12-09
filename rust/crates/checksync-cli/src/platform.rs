@@ -22,12 +22,16 @@ fn platform(os: &str, arch: &str) -> String {
     let os = match os {
         "macos" => "darwin",
         "windows" => "win32",
+        "illumos" | "solaris" => "sunos",
         other => other,
     };
     let cpu = match arch {
         "x86_64" => "x64",
         "aarch64" => "arm64",
         "x86" => "ia32",
+        "powerpc" => "ppc",
+        "powerpc64" => "ppc64",
+        "loongarch64" => "loong64",
         other => other,
     };
     format!("{os}-{cpu}")
@@ -87,6 +91,42 @@ mod tests {
 
         // Assert
         assert_eq!(name, "win32-ia32");
+    }
+
+    #[test]
+    fn names_solaris_and_powerpc_as_node_does() {
+        // Arrange
+        let (os, arch) = ("illumos", "powerpc64");
+
+        // Act
+        let name = platform(os, arch);
+
+        // Assert
+        assert_eq!(name, "sunos-ppc64");
+    }
+
+    #[test]
+    fn names_loongarch_as_node_does() {
+        // Arrange
+        let (os, arch) = ("solaris", "loongarch64");
+
+        // Act
+        let name = platform(os, arch);
+
+        // Assert
+        assert_eq!(name, "sunos-loong64");
+    }
+
+    #[test]
+    fn names_32_bit_powerpc_as_node_does() {
+        // Arrange
+        let (os, arch) = ("linux", "powerpc");
+
+        // Act
+        let name = platform(os, arch);
+
+        // Assert
+        assert_eq!(name, "linux-ppc");
     }
 
     #[test]
