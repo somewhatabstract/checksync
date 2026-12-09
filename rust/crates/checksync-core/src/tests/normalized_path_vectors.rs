@@ -5,7 +5,8 @@
 use std::fs;
 use std::path::{MAIN_SEPARATOR_STR, Path};
 
-use checksync_core::{TargetType, get_normalized_path_info};
+use crate::get_normalized_path_info::get_normalized_path_info;
+use crate::types::TargetType;
 use serde::Deserialize;
 
 /// What a vector expects the target to resolve to.

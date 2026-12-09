@@ -19,7 +19,7 @@ pub struct Options {
     pub(crate) allow_empty_tags: bool,
     /// The name of the file that marks the root folder of sync-tag paths.
     ///
-    /// `None` uses the default, [`crate::DEFAULT_ROOT_MARKER`].
+    /// `None` uses the default, [`crate::relative_path::DEFAULT_ROOT_MARKER`].
     pub(crate) root_marker: Option<String>,
     /// The migration to suggest for tags whose targets it matches, if any.
     pub(crate) migration: Option<MigrationOptions>,

@@ -3,7 +3,7 @@
 //! The vectors are shared with the TypeScript implementation, so both read
 //! files into identical lines.
 
-use checksync_core::{decode_utf8, split_lines};
+use crate::lines::{decode_utf8, split_lines};
 use serde::Deserialize;
 
 /// One piece of a vector's bytes.

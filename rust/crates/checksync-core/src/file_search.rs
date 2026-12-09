@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 
 use crate::glob::{GlobOptions, HiddenNames};
 use crate::js::js_json_string_list;
-use crate::output::{Format, Log, Logger};
+use crate::output::Log;
 use crate::separators::{normalize_separators, os_separators};
 
 use ignore_files::{is_allowed_by_ignore_files, load_ignore_files};
@@ -54,9 +54,9 @@ const EXCLUDE_GLOB_OPTIONS: GlobOptions = GlobOptions {
     unicode: true,
 };
 
-/// Why [`get_files`] couldn't find files.
+/// Why [`get_files_with_log`] couldn't find files.
 #[derive(Debug)]
-pub enum GetFilesError {
+pub(crate) enum GetFilesError {
     /// A pattern is too long to expand its brace groups.
     PatternTooLong {
         /// The pattern.
@@ -99,17 +99,41 @@ impl std::error::Error for GetFilesError {
     }
 }
 
-/// Finds the files to check, as checksync's JavaScript implementation does.
+/// Finds the files to check, as [`get_files_with_log`] does, without writing any messages.
 ///
-/// Include patterns are globs relative to `cwd`, the absolute working folder,
-/// matched case-sensitively against regular files; links found while walking
-/// are neither followed nor listed. A folder named without a `*` stands for
-/// everything below it. Wildcards don't match names starting with `.`, so
-/// hidden files and folders are only found when a pattern names them.
-/// `{a,b}` groups are expanded, and an include pattern starting with `!`
-/// excludes instead. Files that an exclude pattern or an ignore file rules
-/// out are dropped. `ignore_file_globs` are paths or globs naming
-/// `.gitignore`-style files.
+/// # Errors
+///
+/// Returns the same errors as [`get_files_with_log`].
+#[cfg(test)]
+pub(crate) fn get_files(
+    include_globs: &[String],
+    exclude_globs: &[String],
+    ignore_file_globs: &[String],
+    cwd: &Path,
+) -> Result<Vec<PathBuf>, GetFilesError> {
+    use crate::output::{Format, Logger};
+
+    let mut log = Logger::new(io::sink(), io::sink(), Format::new(false), false);
+    get_files_with_log(
+        include_globs,
+        exclude_globs,
+        ignore_file_globs,
+        cwd,
+        &mut log,
+    )
+}
+
+/// Finds the files to check, and writes verbose messages about them to `log`.
+///
+/// This is the JavaScript `getFiles`. Include patterns are globs relative to
+/// `cwd`, the absolute working folder, matched case-sensitively against
+/// regular files; links found while walking are neither followed nor listed.
+/// A folder named without a `*` stands for everything below it. Wildcards
+/// don't match names starting with `.`, so hidden files and folders are only
+/// found when a pattern names them. `{a,b}` groups are expanded, and an
+/// include pattern starting with `!` excludes instead. Files that an exclude
+/// pattern or an ignore file rules out are dropped. `ignore_file_globs` are
+/// paths or globs naming `.gitignore`-style files.
 ///
 /// An exclude pattern removes a file whose path it matches, and a folder
 /// whose path it matches, with everything in it, wherever that folder is on
@@ -129,37 +153,16 @@ impl std::error::Error for GetFilesError {
 ///   aren't supported, and patterns otherwise follow git's glob rules where
 ///   fast-glob's differ.
 ///
-/// # Errors
-///
-/// Returns [`GetFilesError::PatternTooLong`] or
-/// [`GetFilesError::TooManyPatterns`] for a pattern whose braces can't be
-/// expanded, and [`GetFilesError::Io`] for any error reading a folder or an
-/// ignore file.
-pub fn get_files(
-    include_globs: &[String],
-    exclude_globs: &[String],
-    ignore_file_globs: &[String],
-    cwd: &Path,
-) -> Result<Vec<PathBuf>, GetFilesError> {
-    let mut log = Logger::new(io::sink(), io::sink(), Format::new(false), false);
-    get_files_with_log(
-        include_globs,
-        exclude_globs,
-        ignore_file_globs,
-        cwd,
-        &mut log,
-    )
-}
-
-/// Finds the files to check, as [`get_files`] does, writing verbose messages to `log`.
-///
 /// The messages are the ones the JavaScript `getFiles` writes, in the same
 /// order: the ignore files found, the include and exclude patterns, each
 /// ignore file's opinion on each file found, and the files that are left.
 ///
 /// # Errors
 ///
-/// Returns the same errors as [`get_files`].
+/// Returns [`GetFilesError::PatternTooLong`] or
+/// [`GetFilesError::TooManyPatterns`] for a pattern whose braces can't be
+/// expanded, and [`GetFilesError::Io`] for any error reading a folder or an
+/// ignore file.
 pub(crate) fn get_files_with_log(
     include_globs: &[String],
     exclude_globs: &[String],

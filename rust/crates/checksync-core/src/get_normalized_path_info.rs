@@ -19,7 +19,7 @@ use crate::types::{NormalizedPathInfo, TargetType};
 /// `root_path` is the absolute path of the root folder. The result holds the
 /// resolved path or URL, whether it exists, and whether it's local.
 #[must_use]
-pub fn get_normalized_path_info(root_path: &Path, target: &str) -> NormalizedPathInfo {
+pub(crate) fn get_normalized_path_info(root_path: &Path, target: &str) -> NormalizedPathInfo {
     if target.contains("://") {
         return NormalizedPathInfo {
             path: target.to_owned(),

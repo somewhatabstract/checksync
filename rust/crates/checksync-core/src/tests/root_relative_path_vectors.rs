@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::{MAIN_SEPARATOR_STR, Path};
 
-use checksync_core::root_relative_path;
+use crate::relative_path::root_relative_path;
 use serde::Deserialize;
 
 /// What a vector expects: a relative path, or an error message.

@@ -3,7 +3,7 @@
 //! The vectors are shared with the TypeScript implementation, so both
 //! produce identical checksums.
 
-use checksync_core::calc_checksum;
+use crate::calc_checksum::calc_checksum;
 use serde::Deserialize;
 
 /// One entry in the shared checksum vector table.

@@ -13,7 +13,7 @@ use std::{fs, io};
 /// of ASCII letters. A path inside an ignored folder stays ignored even if a later
 /// pattern negates the path itself.
 #[derive(Debug)]
-pub struct IgnoreFile {
+pub(crate) struct IgnoreFile {
     /// The folder the ignore file is in, which it governs.
     folder: PathBuf,
     /// The ignore file's patterns, in order.
@@ -33,7 +33,7 @@ impl IgnoreFile {
     /// # Errors
     ///
     /// Returns any error from reading the file.
-    pub fn load(path: &Path) -> io::Result<Self> {
+    pub(crate) fn load(path: &Path) -> io::Result<Self> {
         let contents = fs::read(path)?;
         Ok(Self {
             folder: path.parent().map(Path::to_path_buf).unwrap_or_default(),
@@ -50,7 +50,7 @@ impl IgnoreFile {
     /// negates the file itself, as in git. Otherwise the last pattern that matches
     /// the file decides.
     #[must_use]
-    pub fn decide(&self, file_path: &Path) -> IgnoreDecision {
+    pub(crate) fn decide(&self, file_path: &Path) -> IgnoreDecision {
         relative_path(&self.folder, file_path).map_or(IgnoreDecision::NoOpinion, |relative| {
             decide_path(&self.patterns, &relative)
         })

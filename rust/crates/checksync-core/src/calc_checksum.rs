@@ -12,7 +12,7 @@
 /// Each line should end in `\n`, except that a self checksum ends with a
 /// file path that has no line ending. The checksum is returned as a string
 /// of decimal digits.
-pub fn calc_checksum<S: AsRef<str>>(lines: &[S]) -> String {
+pub(crate) fn calc_checksum<S: AsRef<str>>(lines: &[S]) -> String {
     let mut adler = adler2::Adler32::new();
     adler.write_slice(b"\n");
     for line in lines {

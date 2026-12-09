@@ -32,9 +32,9 @@ struct TrackedMarker {
 ///
 /// It matches checksync's JavaScript parser, including where JavaScript's
 /// regular expressions differ from Rust's: whitespace is JavaScript's (see
-/// [`crate::is_js_whitespace()`]), word characters and digits are ASCII-only,
+/// [`crate::js::is_js_whitespace()`]), word characters and digits are ASCII-only,
 /// and a tag line can't contain U+2028 or U+2029 except at its ends.
-pub struct MarkerParser<F>
+pub(crate) struct MarkerParser<F>
 where
     F: FnMut(&str) -> NormalizedPathInfo,
 {
@@ -63,7 +63,7 @@ where
     /// Never in practice: the patterns are built from escaped comment styles
     /// around fixed expressions that are known to compile.
     #[must_use]
-    pub fn new<S: AsRef<str>>(comments: &[S], normalize_path: F) -> Self {
+    pub(crate) fn new<S: AsRef<str>>(comments: &[S], normalize_path: F) -> Self {
         let comments = comments
             .iter()
             .map(|comment| format!("(?:{})", regex::escape(comment.as_ref())))
@@ -92,7 +92,7 @@ where
     /// Parses the file's next line.
     ///
     /// `content` is the line's text, without its line ending.
-    pub fn parse_line(&mut self, content: &str) {
+    pub(crate) fn parse_line(&mut self, content: &str) {
         let line_number = self.line_number;
         self.line_number += 1;
         let tag_search = js_trim(content);
@@ -143,7 +143,7 @@ where
     /// first target only, as in checksync's JavaScript parser. The result is
     /// every marker and error reported while parsing, in order.
     #[must_use]
-    pub fn finish(mut self) -> Vec<ParseEvent> {
+    pub(crate) fn finish(mut self) -> Vec<ParseEvent> {
         let open_markers = std::mem::take(&mut self.open_markers);
         for id in js_object_keys(&open_markers) {
             let marker = &open_markers[id];

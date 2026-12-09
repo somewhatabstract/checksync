@@ -1,9 +1,12 @@
 //! Checks that the Rust error codes match checksync's JavaScript ones.
 
-use checksync_core::ErrorCode;
+use crate::errors::ErrorCode;
 
 /// The JavaScript `ErrorCode` enum, which the published output uses.
-const JS_ERROR_CODES: &str = include_str!("../../../../src/error-codes.ts");
+const JS_ERROR_CODES: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../src/error-codes.ts"
+));
 
 /// Pulls the string value out of each `name = "value",` line of the enum.
 fn js_codes() -> Vec<&'static str> {

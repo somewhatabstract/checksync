@@ -9,4 +9,4 @@ mod decide;
 mod ignore_file;
 mod pattern;
 
-pub use ignore_file::IgnoreFile;
+pub(crate) use ignore_file::IgnoreFile;
