@@ -797,6 +797,41 @@ describe("OutputSink", () => {
             });
         });
 
+        it("should say it is applying the auto-fix when verbose", async () => {
+            // Arrange
+            const options = {...defaultOptions, autoFix: true} as const;
+            const dummyFileLogger: any = {
+                file: "foo.js",
+                verbose: jest.fn<any, any>(),
+            } as const;
+            jest.spyOn(FileReferenceLogger, "default").mockImplementation(
+                () => dummyFileLogger,
+            );
+            jest.spyOn(FixFile, "default").mockResolvedValue();
+            const outputSink = new OutputSink(options, new Logger());
+            outputSink.startFile("foo.js");
+            outputSink.processError({
+                markerID: "MARKER_ID",
+                reason: "REASON",
+                code: ErrorCode.duplicateTarget,
+                fix: {
+                    type: "replace",
+                    line: 1,
+                    text: "TEXT",
+                    description: "DESCRIPTION",
+                    declaration: "DECLARATION",
+                },
+            });
+            await outputSink.endFile();
+            const buildMessage = dummyFileLogger.verbose.mock.calls[0][0];
+
+            // Act
+            const result = buildMessage();
+
+            // Assert
+            expect(result).toBe("File has errors; applying auto-fix");
+        });
+
         it("should not call fixFile when autoFix is true and there are unfixable errors", async () => {
             // Arrange
             const NullLogger = new Logger();
