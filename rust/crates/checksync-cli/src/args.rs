@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::fmt::Write as _;
+use std::iter::Peekable;
 
 use indexmap::IndexSet;
 
@@ -54,6 +55,57 @@ pub(crate) enum Migrate {
     Missing,
 }
 
+/// A boolean option.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Flag {
+    Json,
+    UpdateTags,
+    DryRun,
+}
+
+impl Flag {
+    /// Each boolean option, with its long names and its letter.
+    const ALL: [(Self, &'static [&'static str], char); 3] = [
+        (Self::Json, &["json"], 'j'),
+        (Self::UpdateTags, &["update-tags", "updateTags"], 'u'),
+        (Self::DryRun, &["dry-run", "dryRun"], 'n'),
+    ];
+
+    /// Returns the option with a long name, if one has it.
+    ///
+    /// As in yargs, an option's letter is a long name too, so `--u` is
+    /// `--update-tags`.
+    fn named(name: &str) -> Option<Self> {
+        let mut letters = name.chars();
+        match (letters.next(), letters.next()) {
+            (Some(letter), None) => Self::lettered(letter),
+            _ => Self::ALL
+                .iter()
+                .find(|(_, names, _)| names.contains(&name))
+                .map(|&(flag, _, _)| flag),
+        }
+    }
+
+    /// Returns the option with a letter, if one has it.
+    fn lettered(letter: char) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|&&(_, _, short)| short == letter)
+            .map(|&(flag, _, _)| flag)
+    }
+}
+
+impl Args {
+    /// Sets a boolean option.
+    fn set(&mut self, flag: Flag, value: bool) {
+        match flag {
+            Flag::Json => self.json = value,
+            Flag::UpdateTags => self.update_tags = value,
+            Flag::DryRun => self.dry_run = value,
+        }
+    }
+}
+
 /// What a command line asks checksync to do.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct Args {
@@ -61,6 +113,12 @@ pub(crate) struct Args {
     pub(crate) globs: Vec<String>,
     /// Whether to write the problems found as JSON, as `--json` or `-j` asks.
     pub(crate) json: bool,
+    /// Whether to fix the tags of files whose problems can all be fixed, as
+    /// `--update-tags` or `-u` asks.
+    pub(crate) update_tags: bool,
+    /// Whether to only report the fixes that would be made, as `--dry-run`
+    /// or `-n` asks.
+    pub(crate) dry_run: bool,
     /// The tags to migrate, as `--migrate` asks.
     ///
     /// A migration needs the mappings that a configuration file gives, so
@@ -73,11 +131,20 @@ pub(crate) struct Args {
 ///
 /// `args` are the arguments after the program's own path. Every argument
 /// that doesn't start with `-` is a glob, as is every argument after `--`
-/// and a lone `-`. The only options recognized so far are `--json`, or
-/// `-j`, and `--migrate`. `--json` takes `true` or `false` as yargs takes a
-/// boolean: after `=`, or as the next argument, and `--no-json` turns it
-/// off. The value of `--migrate` is either after `=` or the next argument,
-/// unless that's an option rather than a negative number.
+/// and a lone `-`. The only options recognized so far are the booleans
+/// `--json` (`-j`), `--update-tags` (`-u`) and `--dry-run` (`-n`), and
+/// `--migrate`. A boolean option takes `true` or `false` as yargs takes it:
+/// after `=`, or as the next argument, and `--no-` before its name turns it
+/// off. Dashed names also have their camel case alias, such as
+/// `--updateTags`, and a letter works as a long name, such as `--u`. A
+/// group of letters, such as `-un`, is read as yargs reads it: only the last
+/// letter takes the next argument as its value, as in `-un false`, and a
+/// letter followed by `=`, a number or a symbol takes the rest of the group,
+/// as in `-un=false` or `-u5`. A letter followed by a dot, as in `-u.x`,
+/// turns its option on, as yargs makes it an object, which the JavaScript
+/// takes as on. A negative number, such as `-5`, is a glob.
+/// The value of `--migrate` is either after `=` or the next argument, unless
+/// that's an option rather than a negative number.
 ///
 /// When `--migrate` is given more than once with valid values, the last one
 /// is used. yargs passes the JavaScript all of them, which it can't use as a
@@ -89,23 +156,19 @@ pub(crate) struct Args {
 /// [`ArgsError::InvalidMigrate`] naming every value of `--migrate` that
 /// isn't `all` or `missing`, with `--no-migrate` as the value `false`.
 pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, ArgsError> {
+    let mut parsed = Args::default();
     let mut globs = IndexSet::new();
     let mut names = IndexSet::new();
-    let mut json = false;
     let mut migrate = None;
     let mut invalid_migrate = Vec::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
             globs.extend(args.by_ref());
-        } else if arg == "--json" {
-            json = args
-                .next_if(|next| next == "true" || next == "false")
-                .is_none_or(|value| value == "true");
-        } else if let Some(value) = arg.strip_prefix("--json=") {
-            json = value != "false";
-        } else if arg == "--no-json" {
-            json = false;
+        } else if let Some((flag, value)) = long_flag(&arg) {
+            parsed.set(flag, flag_value(value, &mut args));
+        } else if let Some(flag) = arg.strip_prefix("--no-").and_then(Flag::named) {
+            parsed.set(flag, false);
         } else if arg == "--migrate" || arg.starts_with("--migrate=") {
             let given = match arg.split_once('=') {
                 Some((_, value)) => value.to_owned(),
@@ -126,14 +189,14 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             if name.contains('-') {
                 names.insert(camel_case(name));
             }
-        } else if let Some(short) = arg.strip_prefix('-').filter(|short| !short.is_empty()) {
-            for letter in short.chars() {
-                if letter == 'j' {
-                    json = true;
-                } else {
-                    names.insert(letter.to_string());
-                }
-            }
+        } else if let Some(flag) = dotted_flag(&arg) {
+            // yargs makes the option an object, which the JavaScript takes as on.
+            parsed.set(flag, true);
+        } else if let Some(group) = arg
+            .strip_prefix('-')
+            .filter(|group| !group.is_empty() && !is_negative_number(&arg))
+        {
+            short_group(group, &mut args, &mut parsed, &mut names);
         } else {
             globs.insert(arg);
         }
@@ -148,18 +211,131 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             given: invalid_migrate,
         });
     }
-    Ok(Args {
-        globs: globs.into_iter().collect(),
-        json,
-        migrate,
-    })
+    parsed.globs = globs.into_iter().collect();
+    parsed.migrate = migrate;
+    Ok(parsed)
 }
 
-/// Returns whether an argument is a negative number, which yargs takes as an option's value.
+/// Returns the boolean option whose letter starts a dotted argument, such
+/// as `-u.x` or `-u.x=false`, which yargs reads as a path into an object.
+fn dotted_flag(arg: &str) -> Option<Flag> {
+    let mut chars = arg.strip_prefix('-')?.chars();
+    let letter = chars.next()?;
+    let path = chars.as_str().strip_prefix('.')?;
+    if path.is_empty() || is_negative_number(arg) {
+        return None;
+    }
+    Flag::lettered(letter)
+}
+
+/// Reads a group of letters, such as `un` from `-un`, as yargs reads it.
+///
+/// Each letter but the last is on, unless what follows it is its value:
+/// `=` and the rest, `-` alone, a number after a letter, or the rest after
+/// any character other than a letter, digit or `_`. A letter that takes a
+/// value ends the group. The last letter takes a value as `--update-tags`
+/// does, from the next argument, unless it's `-`. Letters that aren't
+/// options, `=` among them, go in `names`.
+fn short_group(
+    group: &str,
+    args: &mut Peekable<impl Iterator<Item = String>>,
+    parsed: &mut Args,
+    names: &mut IndexSet<String>,
+) {
+    let letters: Vec<char> = group.chars().collect();
+    let mut set = |letter: char, value: Option<&str>| match Flag::lettered(letter) {
+        Some(flag) => parsed.set(flag, value.is_none_or(|value| value == "true")),
+        None => {
+            names.insert(letter.to_string());
+        }
+    };
+    // An empty group reads as a lone `-` after the letters, which sets nothing.
+    let (&last, init) = letters.split_last().unwrap_or((&'-', &[]));
+    for (index, &letter) in init.iter().enumerate() {
+        let following = init.get(index + 1).copied();
+        let rest: String = letters[index + 1..].iter().collect();
+        if following == Some('=') {
+            let value: String = letters[index + 2..].iter().collect();
+            set(letter, Some(&value));
+            return;
+        }
+        if rest == "-" {
+            set(letter, Some(&rest));
+            continue;
+        }
+        let takes_rest = (letter.is_ascii_alphabetic() && is_number(&rest))
+            || following.is_some_and(|c| !c.is_ascii_alphanumeric() && c != '_');
+        if takes_rest {
+            set(letter, Some(&rest));
+            return;
+        }
+        set(letter, None);
+    }
+    if last != '-' {
+        match Flag::lettered(last) {
+            Some(flag) => parsed.set(flag, flag_value(None, args)),
+            None => set(last, None),
+        }
+    }
+}
+
+/// Returns whether text is a number as yargs spots one after a letter,
+/// such as `5`, `-1.5` or `1e3`.
+fn is_number(text: &str) -> bool {
+    let digits =
+        |text: &str| text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let text = text.strip_prefix('-').unwrap_or(text);
+    let whole = digits(text);
+    if whole == 0 {
+        return false;
+    }
+    let mut rest = &text[whole..];
+    if let Some(fraction) = rest.strip_prefix('.') {
+        rest = &fraction[digits(fraction)..];
+    }
+    if let Some(exponent) = rest.strip_prefix('e') {
+        let exponent = exponent.strip_prefix('-').unwrap_or(exponent);
+        let count = digits(exponent);
+        return count > 0 && count == exponent.len();
+    }
+    rest.is_empty()
+}
+
+/// Returns the value of a boolean option, as yargs takes it.
+///
+/// `inline` is the value after `=`, if there is one, which is `true` only
+/// when it's exactly `true`. Without one, the next argument is the value
+/// when it's `true` or `false`, and otherwise the option is on.
+fn flag_value(inline: Option<&str>, args: &mut Peekable<impl Iterator<Item = String>>) -> bool {
+    match inline {
+        Some(value) => value == "true",
+        None => args
+            .next_if(|next| next == "true" || next == "false")
+            .is_none_or(|value| value == "true"),
+    }
+}
+
+/// Returns the boolean option a long argument names, and its value after `=`, if it has one.
+fn long_flag(arg: &str) -> Option<(Flag, Option<&str>)> {
+    let long = arg.strip_prefix("--")?;
+    let (name, value) = match long.split_once('=') {
+        Some((name, value)) => (name, Some(value)),
+        None => (long, None),
+    };
+    Flag::named(name).map(|flag| (flag, value))
+}
+
+/// Returns whether an argument is a negative number as yargs spots one,
+/// such as `-5`, `-1.5` or `-.5`, which it doesn't take as an option.
 fn is_negative_number(arg: &str) -> bool {
+    let is_digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     arg.strip_prefix('-')
-        .is_some_and(|number| number.starts_with(|c: char| c.is_ascii_digit()))
-        && arg.parse::<f64>().is_ok()
+        .is_some_and(|number| match number.split_once('.') {
+            Some((whole, fraction)) => {
+                (whole.is_empty() || is_digits(whole)) && is_digits(fraction)
+            }
+            None => is_digits(number),
+        })
 }
 
 /// Returns `value` as a JSON string, as JavaScript's `JSON.stringify` writes it.

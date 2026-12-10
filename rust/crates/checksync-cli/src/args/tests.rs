@@ -1,4 +1,4 @@
-use super::{Args, ArgsError, Migrate, parse_args};
+use super::{Args, ArgsError, Migrate, is_negative_number, is_number, parse_args};
 
 /// Parses `args` as given after the program's path.
 fn parse(args: &[&str]) -> Result<Args, ArgsError> {
@@ -117,37 +117,37 @@ fn names_an_option_without_its_value() {
 #[test]
 fn names_each_letter_of_short_options() {
     // Arrange
-    let args = ["-uv"];
+    let args = ["-xv"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown arguments: u, v");
+    assert_eq!(result, "Unknown arguments: x, v");
 }
 
 #[test]
 fn names_every_unknown_option_in_order() {
     // Arrange
-    let args = ["--cwd", "a.js", "-u"];
+    let args = ["--cwd", "a.js", "-x"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown arguments: cwd, u");
+    assert_eq!(result, "Unknown arguments: cwd, x");
 }
 
 #[test]
 fn names_a_repeated_option_once() {
     // Arrange
-    let args = ["--foo", "--foo=1", "-uu"];
+    let args = ["--foo", "--foo=1", "-xx"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown arguments: foo, u");
+    assert_eq!(result, "Unknown arguments: foo, x");
 }
 
 #[test]
@@ -189,6 +189,7 @@ fn writes_json_for_the_long_option() {
             globs: vec!["a.js".to_owned()],
             json: true,
             migrate: None,
+            ..Args::default()
         })
     );
 }
@@ -208,13 +209,13 @@ fn writes_json_for_the_short_option() {
 #[test]
 fn names_the_other_letters_beside_the_short_json_option() {
     // Arrange
-    let args = ["-ju"];
+    let args = ["-jx"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown argument: u");
+    assert_eq!(result, "Unknown argument: x");
 }
 
 #[test]
@@ -244,6 +245,7 @@ fn migrates_all_tags_with_the_next_argument() {
             globs: vec!["a.js".to_owned()],
             json: false,
             migrate: Some(Migrate::All),
+            ..Args::default()
         })
     );
 }
@@ -402,13 +404,13 @@ fn writes_an_invalid_migrate_value_as_javascript_writes_a_json_string() {
 #[test]
 fn reports_unknown_options_before_an_invalid_migrate_value() {
     // Arrange
-    let args = ["--migrate=bogus", "-u"];
+    let args = ["--migrate=bogus", "-x"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown argument: u");
+    assert_eq!(result, "Unknown argument: x");
 }
 
 #[test]
@@ -475,4 +477,304 @@ fn checks_without_json_for_the_negated_option() {
 
     // Assert
     assert_eq!(result.map(|args| args.json), Ok(false));
+}
+
+#[test]
+fn checks_without_updating_tags_by_default() {
+    // Arrange
+    let args = ["a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.update_tags, args.dry_run)),
+        Ok((false, false))
+    );
+}
+
+#[test]
+fn updates_tags_for_each_name_of_the_option() {
+    for arg in ["--update-tags", "--updateTags", "-u"] {
+        // Arrange
+        let args = [arg, "a.js"];
+
+        // Act
+        let result = parse(&args);
+
+        // Assert
+        assert_eq!(result.map(|args| args.update_tags), Ok(true), "{arg}");
+    }
+}
+
+#[test]
+fn does_a_dry_run_for_each_name_of_the_option() {
+    for arg in ["--dry-run", "--dryRun", "-n"] {
+        // Arrange
+        let args = [arg, "a.js"];
+
+        // Act
+        let result = parse(&args);
+
+        // Assert
+        assert_eq!(result.map(|args| args.dry_run), Ok(true), "{arg}");
+    }
+}
+
+#[test]
+fn takes_the_values_of_boolean_options_as_yargs_does() {
+    for (args, expected) in [
+        (&["--update-tags=false"][..], false),
+        (&["--update-tags", "false"][..], false),
+        (&["-u", "--no-update-tags"][..], false),
+        (&["-u", "--no-updateTags"][..], false),
+        (&["--update-tags=true"][..], true),
+    ] {
+        // Act
+        let result = parse(args);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.update_tags),
+            Ok(expected),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn takes_combined_short_options() {
+    // Arrange
+    let args = ["-un"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.update_tags, args.dry_run)),
+        Ok((true, true))
+    );
+}
+
+#[test]
+fn takes_only_true_as_an_inline_value_of_a_boolean_option() {
+    for (arg, expected) in [
+        ("--update-tags=true", true),
+        ("--update-tags=1", false),
+        ("--update-tags=", false),
+        ("--json=yes", false),
+    ] {
+        // Act
+        let result = parse(&[arg]);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.update_tags || args.json),
+            Ok(expected),
+            "{arg}"
+        );
+    }
+}
+
+#[test]
+fn takes_a_following_value_for_a_short_boolean_option() {
+    // Arrange
+    let args = ["-u", "false", "a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.update_tags, args.globs)),
+        Ok((false, vec!["a.js".to_owned()]))
+    );
+}
+
+#[test]
+fn gives_a_following_value_to_the_last_of_a_group_of_letters() {
+    // Arrange
+    let args = ["-un", "false"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.update_tags, args.dry_run)),
+        Ok((true, false))
+    );
+}
+
+#[test]
+fn takes_an_inline_value_for_a_short_boolean_option() {
+    for (arg, expected) in [("-u=false", false), ("-u=true", true), ("-nu=false", false)] {
+        // Act
+        let result = parse(&[arg]);
+
+        // Assert
+        assert_eq!(result.map(|args| args.update_tags), Ok(expected), "{arg}");
+    }
+}
+
+#[test]
+fn names_an_unknown_letter_with_an_inline_value() {
+    // Arrange
+    let args = ["-x=1"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown argument: x");
+}
+
+#[test]
+fn takes_a_letter_as_a_long_name() {
+    for (args, expected) in [(&["--u"][..], true), (&["-u", "--no-u"][..], false)] {
+        // Act
+        let result = parse(args);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.update_tags),
+            Ok(expected),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn gives_a_letter_the_rest_of_the_group_as_its_value_as_yargs_does() {
+    for (arg, expected) in [
+        ("-u5", false),
+        ("-u-", false),
+        ("-u-x", false),
+        ("-u-5", false),
+        ("-u1e3", false),
+        ("-uu5", false),
+        ("-u=5=6", false),
+        ("-nu=true", true),
+        ("-un5", true),
+    ] {
+        // Act
+        let result = parse(&[arg]);
+
+        // Assert
+        assert_eq!(result.map(|args| args.update_tags), Ok(expected), "{arg}");
+    }
+}
+
+#[test]
+fn names_the_unknown_letters_of_a_group_as_yargs_does() {
+    for (arg, expected) in [
+        ("-u=", "Unknown argument: ="),
+        ("-=", "Unknown argument: ="),
+        ("-=fx", "Unknown arguments: =, f, x"),
+        ("-u1.5x", "Unknown argument: 1"),
+        ("-1e3", "Unknown arguments: 1, e"),
+    ] {
+        // Act
+        let result = message(&[arg]);
+
+        // Assert
+        assert_eq!(result, expected, "{arg}");
+    }
+}
+
+#[test]
+fn takes_a_negative_number_as_a_glob() {
+    // Arrange
+    let args = ["-5", "-.5", "-1.5"];
+
+    // Act
+    let result = globs(&args);
+
+    // Assert
+    assert_eq!(result, vec!["-5", "-.5", "-1.5"]);
+}
+
+#[test]
+fn spots_numbers_after_a_letter_as_yargs_does() {
+    for (text, expected) in [
+        ("5", true),
+        ("-15", true),
+        ("1.", true),
+        ("1.5", true),
+        ("1e3", true),
+        ("1.5e-3", true),
+        ("", false),
+        ("-", false),
+        (".5", false),
+        ("1x", false),
+        ("1.5x", false),
+        ("1e", false),
+        ("1e-", false),
+        ("1e3x", false),
+    ] {
+        // Act
+        let result = is_number(text);
+
+        // Assert
+        assert_eq!(result, expected, "{text:?}");
+    }
+}
+
+#[test]
+fn spots_negative_numbers_as_yargs_does() {
+    for (arg, expected) in [
+        ("-5", true),
+        ("-1.5", true),
+        ("-.5", true),
+        ("5", false),
+        ("-", false),
+        ("-.", false),
+        ("-1.", false),
+        ("-1e3", false),
+        ("-x", false),
+        ("-1.5.5", false),
+    ] {
+        // Act
+        let result = is_negative_number(arg);
+
+        // Assert
+        assert_eq!(result, expected, "{arg:?}");
+    }
+}
+
+#[test]
+fn turns_on_an_option_whose_letter_starts_a_dotted_argument() {
+    for arg in ["-u.x", "-u.5", "-u.x=false"] {
+        // Act
+        let result = parse(&[arg]);
+
+        // Assert
+        assert_eq!(result.map(|args| args.update_tags), Ok(true), "{arg}");
+    }
+}
+
+#[test]
+fn names_the_letter_of_another_dotted_argument() {
+    // Arrange
+    let args = ["-a.b"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown argument: a");
+}
+
+#[test]
+fn refuses_a_letter_and_a_dot_with_nothing_after() {
+    // Arrange
+    let args = ["-u."];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert!(result.is_err());
 }

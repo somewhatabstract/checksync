@@ -30,13 +30,6 @@ pub struct Options {
 }
 
 /// Whether a run fixes the tags of files whose problems can all be fixed.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the command line asks for fixes in a later change"
-    )
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AutoFix {
     /// Problems are reported, and nothing is fixed.
@@ -79,6 +72,21 @@ impl Options {
     #[must_use]
     pub fn with_json(self, json: bool) -> Self {
         Self { json, ..self }
+    }
+
+    /// Returns these settings, fixing tags when `update_tags` is `true`.
+    ///
+    /// With `dry_run` as well, the fixes that would be made are reported but
+    /// no file is changed. Without `update_tags`, `dry_run` changes nothing,
+    /// as in the JavaScript.
+    #[must_use]
+    pub fn with_update_tags(self, update_tags: bool, dry_run: bool) -> Self {
+        let auto_fix = match (update_tags, dry_run) {
+            (false, _) => AutoFix::Off,
+            (true, false) => AutoFix::On,
+            (true, true) => AutoFix::DryRun,
+        };
+        Self { auto_fix, ..self }
     }
 }
 
@@ -145,5 +153,24 @@ mod tests {
 
         // Assert
         assert!(options.json);
+    }
+
+    #[test]
+    fn takes_the_fix_mode_from_update_tags_and_dry_run() {
+        for (update_tags, dry_run, expected) in [
+            (false, false, AutoFix::Off),
+            (false, true, AutoFix::Off),
+            (true, false, AutoFix::On),
+            (true, true, AutoFix::DryRun),
+        ] {
+            // Arrange
+            let options = Options::new(Vec::new());
+
+            // Act
+            let options = options.with_update_tags(update_tags, dry_run);
+
+            // Assert
+            assert_eq!(options.auto_fix, expected, "{update_tags} {dry_run}");
+        }
     }
 }
