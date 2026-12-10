@@ -140,7 +140,9 @@ pub(crate) struct Args {
 /// group of letters, such as `-un`, is read as yargs reads it: only the last
 /// letter takes the next argument as its value, as in `-un false`, and a
 /// letter followed by `=`, a number or a symbol takes the rest of the group,
-/// as in `-un=false` or `-u5`. A negative number, such as `-5`, is a glob.
+/// as in `-un=false` or `-u5`. A letter followed by a dot, as in `-u.x`,
+/// turns its option on, as yargs makes it an object, which the JavaScript
+/// takes as on. A negative number, such as `-5`, is a glob.
 /// The value of `--migrate` is either after `=` or the next argument, unless
 /// that's an option rather than a negative number.
 ///
@@ -187,6 +189,9 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             if name.contains('-') {
                 names.insert(camel_case(name));
             }
+        } else if let Some(flag) = dotted_flag(&arg) {
+            // yargs makes the option an object, which the JavaScript takes as on.
+            parsed.set(flag, true);
         } else if let Some(group) = arg
             .strip_prefix('-')
             .filter(|group| !group.is_empty() && !is_negative_number(&arg))
@@ -209,6 +214,18 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
     parsed.globs = globs.into_iter().collect();
     parsed.migrate = migrate;
     Ok(parsed)
+}
+
+/// Returns the boolean option whose letter starts a dotted argument, such
+/// as `-u.x` or `-u.x=false`, which yargs reads as a path into an object.
+fn dotted_flag(arg: &str) -> Option<Flag> {
+    let mut chars = arg.strip_prefix('-')?.chars();
+    let letter = chars.next()?;
+    let path = chars.as_str().strip_prefix('.')?;
+    if path.is_empty() || is_negative_number(arg) {
+        return None;
+    }
+    Flag::lettered(letter)
 }
 
 /// Reads a group of letters, such as `un` from `-un`, as yargs reads it.

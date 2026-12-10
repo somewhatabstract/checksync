@@ -743,3 +743,38 @@ fn spots_negative_numbers_as_yargs_does() {
         assert_eq!(result, expected, "{arg:?}");
     }
 }
+
+#[test]
+fn turns_on_an_option_whose_letter_starts_a_dotted_argument() {
+    for arg in ["-u.x", "-u.5", "-u.x=false"] {
+        // Act
+        let result = parse(&[arg]);
+
+        // Assert
+        assert_eq!(result.map(|args| args.update_tags), Ok(true), "{arg}");
+    }
+}
+
+#[test]
+fn names_the_letter_of_another_dotted_argument() {
+    // Arrange
+    let args = ["-a.b"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown argument: a");
+}
+
+#[test]
+fn refuses_a_letter_and_a_dot_with_nothing_after() {
+    // Arrange
+    let args = ["-u."];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert!(result.is_err());
+}
