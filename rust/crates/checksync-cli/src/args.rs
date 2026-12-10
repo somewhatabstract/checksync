@@ -1,5 +1,6 @@
 //! Reading checksync's command-line arguments.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::fmt::Write as _;
 use std::iter::Peekable;
@@ -13,6 +14,11 @@ pub(crate) enum ArgsError {
     Unknown {
         /// The options' names, without their dashes, each once, as yargs lists them.
         names: Vec<String>,
+    },
+    /// `--output-cache` was given with an option it can't be used with.
+    Conflict {
+        /// The yargs name of the option it can't be used with, such as `updateTags`.
+        with: &'static str,
     },
     /// `--migrate` was given something other than `all` or `missing`.
     InvalidMigrate {
@@ -33,6 +39,9 @@ impl fmt::Display for ArgsError {
                     "arguments"
                 };
                 write!(f, "Unknown {noun}: {}", names.join(", "))
+            }
+            Self::Conflict { with } => {
+                write!(f, "Arguments outputCache and {with} are mutually exclusive")
             }
             Self::InvalidMigrate { given } => write!(
                 f,
@@ -56,7 +65,7 @@ pub(crate) enum Migrate {
 }
 
 /// A boolean option.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Flag {
     Json,
     UpdateTags,
@@ -119,6 +128,9 @@ pub(crate) struct Args {
     /// Whether to only report the fixes that would be made, as `--dry-run`
     /// or `-n` asks.
     pub(crate) dry_run: bool,
+    /// The file to write the marker cache to, as `--output-cache` or `-o`
+    /// asks, which is empty when the option has no value.
+    pub(crate) output_cache: Option<String>,
     /// The tags to migrate, as `--migrate` asks.
     ///
     /// A migration needs the mappings that a configuration file gives, so
@@ -132,10 +144,10 @@ pub(crate) struct Args {
 /// `args` are the arguments after the program's own path. Every argument
 /// that doesn't start with `-` is a glob, as is every argument after `--`
 /// and a lone `-`. The only options recognized so far are the booleans
-/// `--json` (`-j`), `--update-tags` (`-u`) and `--dry-run` (`-n`), and
-/// `--migrate`. A boolean option takes `true` or `false` as yargs takes it:
-/// after `=`, or as the next argument, and `--no-` before its name turns it
-/// off. Dashed names also have their camel case alias, such as
+/// `--json` (`-j`), `--update-tags` (`-u`) and `--dry-run` (`-n`), and the
+/// strings `--output-cache` (`-o`) and `--migrate`. A boolean option takes
+/// `true` or `false` as yargs takes it: after `=`, or as the next argument,
+/// and `--no-` before its name turns it off. Dashed names also have their camel case alias, such as
 /// `--updateTags`, and a letter works as a long name, such as `--u`. A
 /// group of letters, such as `-un`, is read as yargs reads it: only the last
 /// letter takes the next argument as its value, as in `-un false`, and a
@@ -143,8 +155,14 @@ pub(crate) struct Args {
 /// as in `-un=false` or `-u5`. A letter followed by a dot, as in `-u.x`,
 /// turns its option on, as yargs makes it an object, which the JavaScript
 /// takes as on. A negative number, such as `-5`, is a glob.
-/// The value of `--migrate` is either after `=` or the next argument, unless
-/// that's an option rather than a negative number.
+/// A string option's value is either after `=` or the next argument, unless
+/// that's an option rather than a negative number, and is empty otherwise.
+///
+/// `--no-output-cache` writes the cache to the default path, as the
+/// JavaScript does with yargs' `false`. When `--output-cache` is given more
+/// than once, the last path is used; yargs passes the JavaScript all of
+/// them, which it can't use as a path. `-o.x` uses `.x` as the path, where
+/// yargs makes an object of it.
 ///
 /// When `--migrate` is given more than once with valid values, the last one
 /// is used. yargs passes the JavaScript all of them, which it can't use as a
@@ -154,33 +172,43 @@ pub(crate) struct Args {
 ///
 /// Returns [`ArgsError::Unknown`] naming every other option given, or else
 /// [`ArgsError::InvalidMigrate`] naming every value of `--migrate` that
-/// isn't `all` or `missing`, with `--no-migrate` as the value `false`.
+/// isn't `all` or `missing`, with `--no-migrate` as the value `false`, or
+/// else [`ArgsError::Conflict`] when `--output-cache` is given with
+/// `--update-tags` or `--dry-run`, on or off, naming `--update-tags` when
+/// both are, as yargs checks them in that order.
 pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, ArgsError> {
     let mut parsed = Args::default();
     let mut globs = IndexSet::new();
     let mut names = IndexSet::new();
     let mut migrate = None;
     let mut invalid_migrate = Vec::new();
+    // Every boolean option given, on or off.
+    let mut flags_given = HashSet::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
             globs.extend(args.by_ref());
         } else if let Some((flag, value)) = long_flag(&arg) {
             parsed.set(flag, flag_value(value, &mut args));
+            flags_given.insert(flag);
         } else if let Some(flag) = arg.strip_prefix("--no-").and_then(Flag::named) {
             parsed.set(flag, false);
+            flags_given.insert(flag);
+        } else if let Some(value) = long_output_cache(&arg, &mut args) {
+            parsed.output_cache = Some(value);
         } else if arg == "--migrate" || arg.starts_with("--migrate=") {
-            let given = match arg.split_once('=') {
-                Some((_, value)) => value.to_owned(),
-                None => args
-                    .next_if(|next| !next.starts_with('-') || is_negative_number(next))
-                    .unwrap_or_default(),
-            };
+            let given = string_value(arg.split_once('=').map(|(_, value)| value), &mut args);
             match given.as_str() {
                 "all" => migrate = Some(Migrate::All),
                 "missing" => migrate = Some(Migrate::Missing),
                 _ => invalid_migrate.push(json_string(&given)),
             }
+        } else if arg
+            .strip_prefix("--no-")
+            .is_some_and(|name| OUTPUT_CACHE_NAMES.contains(&name))
+        {
+            // yargs makes it `false`, which the JavaScript takes as no path.
+            parsed.output_cache = Some(String::new());
         } else if arg == "--no-migrate" {
             invalid_migrate.push("false".to_owned());
         } else if let Some(long) = arg.strip_prefix("--") {
@@ -192,11 +220,12 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
         } else if let Some(flag) = dotted_flag(&arg) {
             // yargs makes the option an object, which the JavaScript takes as on.
             parsed.set(flag, true);
+            flags_given.insert(flag);
         } else if let Some(group) = arg
             .strip_prefix('-')
             .filter(|group| !group.is_empty() && !is_negative_number(&arg))
         {
-            short_group(group, &mut args, &mut parsed, &mut names);
+            short_group(group, &mut args, &mut parsed, &mut names, &mut flags_given);
         } else {
             globs.insert(arg);
         }
@@ -210,6 +239,14 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
         return Err(ArgsError::InvalidMigrate {
             given: invalid_migrate,
         });
+    }
+    // yargs checks `--output-cache`'s conflicts in the order it declares them.
+    if parsed.output_cache.is_some()
+        && let Some(with) = [(Flag::UpdateTags, "updateTags"), (Flag::DryRun, "dryRun")]
+            .into_iter()
+            .find_map(|(flag, name)| flags_given.contains(&flag).then_some(name))
+    {
+        return Err(ArgsError::Conflict { with });
     }
     parsed.globs = globs.into_iter().collect();
     parsed.migrate = migrate;
@@ -230,25 +267,41 @@ fn dotted_flag(arg: &str) -> Option<Flag> {
 
 /// Reads a group of letters, such as `un` from `-un`, as yargs reads it.
 ///
-/// Each letter but the last is on, unless what follows it is its value:
-/// `=` and the rest, `-` alone, a number after a letter, or the rest after
-/// any character other than a letter, digit or `_`. A letter that takes a
-/// value ends the group. The last letter takes a value as `--update-tags`
-/// does, from the next argument, unless it's `-`. Letters that aren't
-/// options, `=` among them, go in `names`.
+/// Each letter but the last is on, or empty for `-o`, unless what follows
+/// it is its value: `=` and the rest, `-` alone, a number after a letter, or
+/// the rest after any character other than a letter, digit or `_`. A letter
+/// that takes a value ends the group. The last letter takes its value from
+/// the next argument, unless it's `-`. Letters that aren't options, `=`
+/// among them, go in `names`, and boolean options in `flags_given`.
 fn short_group(
     group: &str,
     args: &mut Peekable<impl Iterator<Item = String>>,
     parsed: &mut Args,
     names: &mut IndexSet<String>,
+    flags_given: &mut HashSet<Flag>,
 ) {
-    let letters: Vec<char> = group.chars().collect();
-    let mut set = |letter: char, value: Option<&str>| match Flag::lettered(letter) {
-        Some(flag) => parsed.set(flag, value.is_none_or(|value| value == "true")),
-        None => {
+    let mut set = |letter: char, value: LetterValue<'_>| {
+        if letter == 'o' {
+            parsed.output_cache = Some(match value {
+                LetterValue::Default => String::new(),
+                LetterValue::Rest(value) => value.to_owned(),
+                LetterValue::Next => args
+                    .next_if(|next| !is_short_option(next) || is_negative_number(next))
+                    .unwrap_or_default(),
+            });
+        } else if let Some(flag) = Flag::lettered(letter) {
+            let value = match value {
+                LetterValue::Default => true,
+                LetterValue::Rest(value) => value == "true",
+                LetterValue::Next => flag_value(None, args),
+            };
+            parsed.set(flag, value);
+            flags_given.insert(flag);
+        } else {
             names.insert(letter.to_string());
         }
     };
+    let letters: Vec<char> = group.chars().collect();
     // An empty group reads as a lone `-` after the letters, which sets nothing.
     let (&last, init) = letters.split_last().unwrap_or((&'-', &[]));
     for (index, &letter) in init.iter().enumerate() {
@@ -256,27 +309,43 @@ fn short_group(
         let rest: String = letters[index + 1..].iter().collect();
         if following == Some('=') {
             let value: String = letters[index + 2..].iter().collect();
-            set(letter, Some(&value));
+            set(letter, LetterValue::Rest(&value));
             return;
         }
         if rest == "-" {
-            set(letter, Some(&rest));
+            set(letter, LetterValue::Rest(&rest));
             continue;
         }
         let takes_rest = (letter.is_ascii_alphabetic() && is_number(&rest))
             || following.is_some_and(|c| !c.is_ascii_alphanumeric() && c != '_');
         if takes_rest {
-            set(letter, Some(&rest));
+            set(letter, LetterValue::Rest(&rest));
             return;
         }
-        set(letter, None);
+        set(letter, LetterValue::Default);
     }
     if last != '-' {
-        match Flag::lettered(last) {
-            Some(flag) => parsed.set(flag, flag_value(None, args)),
-            None => set(last, None),
-        }
+        set(last, LetterValue::Next);
     }
+}
+
+/// Where a letter in a group gets its value.
+enum LetterValue<'a> {
+    /// Nowhere: a boolean option is on, and `-o` is empty.
+    Default,
+    /// From the rest of the group.
+    Rest(&'a str),
+    /// From the next argument, if it can be a value.
+    Next,
+}
+
+/// Returns whether an argument is an option that yargs won't take as the
+/// value of the last letter of a group: a dash or two and then a character
+/// other than a dash.
+fn is_short_option(arg: &str) -> bool {
+    let starts_name =
+        |rest: Option<&str>| rest.is_some_and(|rest| !rest.is_empty() && !rest.starts_with('-'));
+    starts_name(arg.strip_prefix('-')) || starts_name(arg.strip_prefix("--"))
 }
 
 /// Returns whether text is a number as yargs spots one after a letter,
@@ -313,6 +382,39 @@ fn flag_value(inline: Option<&str>, args: &mut Peekable<impl Iterator<Item = Str
             .next_if(|next| next == "true" || next == "false")
             .is_none_or(|value| value == "true"),
     }
+}
+
+/// Returns the value of a string option, as yargs takes it.
+///
+/// `inline` is the value after `=`, if there is one. Without one, the next
+/// argument is the value, unless it's an option rather than a negative
+/// number, and otherwise the value is empty.
+fn string_value(inline: Option<&str>, args: &mut Peekable<impl Iterator<Item = String>>) -> String {
+    match inline {
+        Some(value) => value.to_owned(),
+        None => args
+            .next_if(|next| !next.starts_with('-') || is_negative_number(next))
+            .unwrap_or_default(),
+    }
+}
+
+/// The long names of `--output-cache`.
+const OUTPUT_CACHE_NAMES: [&str; 3] = ["output-cache", "outputCache", "o"];
+
+/// Returns the value of `--output-cache` when a long argument names it, as
+/// [`string_value`] takes it.
+fn long_output_cache(
+    arg: &str,
+    args: &mut Peekable<impl Iterator<Item = String>>,
+) -> Option<String> {
+    let long = arg.strip_prefix("--")?;
+    let (name, value) = match long.split_once('=') {
+        Some((name, value)) => (name, Some(value)),
+        None => (long, None),
+    };
+    OUTPUT_CACHE_NAMES
+        .contains(&name)
+        .then(|| string_value(value, args))
 }
 
 /// Returns the boolean option a long argument names, and its value after `=`, if it has one.
