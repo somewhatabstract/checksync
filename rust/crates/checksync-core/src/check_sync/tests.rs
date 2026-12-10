@@ -195,7 +195,11 @@ fn gives_the_command_that_fixes_tags_relative_to_the_working_folder() {
 #[test]
 fn writes_only_the_report_for_a_dry_run_with_json() {
     // Arrange
-    let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", "no tags\n")]);
+    let (_dir, cwd) = folder(&[
+        ("package.json", "{}"),
+        ("a.js", "// sync-start:x 1 b.js\na\n// sync-end:x\n"),
+        ("b.js", "// sync-start:x 2 a.js\nb\n// sync-end:x\n"),
+    ]);
     let options = Options {
         auto_fix: AutoFix::DryRun,
         json: true,
