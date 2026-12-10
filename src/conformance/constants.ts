@@ -117,6 +117,7 @@ export const CLI_CASES: ReadonlyArray<ConformanceCase> = [
     {
         id: "cli/no-matching-files-json",
         args: ["--json", "__examples__/does_not_exist/**"],
+        jsonOutput: true,
     },
     {
         id: "cli/bad-config-malformed-json",

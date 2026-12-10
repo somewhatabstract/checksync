@@ -2,20 +2,20 @@ args: ["--json","__examples__/end_with_no_start/**"]
 exit code: 2
 --- stdout ---
 {
-    "version": "0.0.0",
-    "launchString": "checksync -u ",
     "files": {
         "__examples__/end_with_no_start/example.js": [
             {
-                "markerID": "end_with_no_start",
-                "reason": "Sync-end for 'end_with_no_start' found, but there was no corresponding sync-start",
+                "code": "end-tag-without-start-tag",
                 "location": {
                     "line": 5
                 },
-                "code": "end-tag-without-start-tag"
+                "markerID": "end_with_no_start",
+                "reason": "Sync-end for 'end_with_no_start' found, but there was no corresponding sync-start"
             }
         ]
-    }
+    },
+    "launchString": "checksync -u ",
+    "version": "0.0.0"
 }
 --- stderr ---
 Error    🛑  Unfixable errors found. Fix the errors and try again.
