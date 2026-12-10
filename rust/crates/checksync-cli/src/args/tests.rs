@@ -117,37 +117,37 @@ fn names_an_option_without_its_value() {
 #[test]
 fn names_each_letter_of_short_options() {
     // Arrange
-    let args = ["-uv"];
+    let args = ["-xv"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown arguments: u, v");
+    assert_eq!(result, "Unknown arguments: x, v");
 }
 
 #[test]
 fn names_every_unknown_option_in_order() {
     // Arrange
-    let args = ["--cwd", "a.js", "-u"];
+    let args = ["--cwd", "a.js", "-x"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown arguments: cwd, u");
+    assert_eq!(result, "Unknown arguments: cwd, x");
 }
 
 #[test]
 fn names_a_repeated_option_once() {
     // Arrange
-    let args = ["--foo", "--foo=1", "-uu"];
+    let args = ["--foo", "--foo=1", "-xx"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown arguments: foo, u");
+    assert_eq!(result, "Unknown arguments: foo, x");
 }
 
 #[test]
@@ -189,6 +189,7 @@ fn writes_json_for_the_long_option() {
             globs: vec!["a.js".to_owned()],
             json: true,
             migrate: None,
+            ..Args::default()
         })
     );
 }
@@ -208,13 +209,13 @@ fn writes_json_for_the_short_option() {
 #[test]
 fn names_the_other_letters_beside_the_short_json_option() {
     // Arrange
-    let args = ["-ju"];
+    let args = ["-jx"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown argument: u");
+    assert_eq!(result, "Unknown argument: x");
 }
 
 #[test]
@@ -244,6 +245,7 @@ fn migrates_all_tags_with_the_next_argument() {
             globs: vec!["a.js".to_owned()],
             json: false,
             migrate: Some(Migrate::All),
+            ..Args::default()
         })
     );
 }
@@ -402,13 +404,13 @@ fn writes_an_invalid_migrate_value_as_javascript_writes_a_json_string() {
 #[test]
 fn reports_unknown_options_before_an_invalid_migrate_value() {
     // Arrange
-    let args = ["--migrate=bogus", "-u"];
+    let args = ["--migrate=bogus", "-x"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown argument: u");
+    assert_eq!(result, "Unknown argument: x");
 }
 
 #[test]
@@ -475,4 +477,83 @@ fn checks_without_json_for_the_negated_option() {
 
     // Assert
     assert_eq!(result.map(|args| args.json), Ok(false));
+}
+
+#[test]
+fn checks_without_updating_tags_by_default() {
+    // Arrange
+    let args = ["a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.update_tags, args.dry_run)),
+        Ok((false, false))
+    );
+}
+
+#[test]
+fn updates_tags_for_each_name_of_the_option() {
+    for arg in ["--update-tags", "--updateTags", "-u"] {
+        // Arrange
+        let args = [arg, "a.js"];
+
+        // Act
+        let result = parse(&args);
+
+        // Assert
+        assert_eq!(result.map(|args| args.update_tags), Ok(true), "{arg}");
+    }
+}
+
+#[test]
+fn does_a_dry_run_for_each_name_of_the_option() {
+    for arg in ["--dry-run", "--dryRun", "-n"] {
+        // Arrange
+        let args = [arg, "a.js"];
+
+        // Act
+        let result = parse(&args);
+
+        // Assert
+        assert_eq!(result.map(|args| args.dry_run), Ok(true), "{arg}");
+    }
+}
+
+#[test]
+fn takes_the_values_of_boolean_options_as_yargs_does() {
+    for (args, expected) in [
+        (&["--update-tags=false"][..], false),
+        (&["--update-tags", "false"][..], false),
+        (&["-u", "--no-update-tags"][..], false),
+        (&["-u", "--no-updateTags"][..], false),
+        (&["--update-tags=true"][..], true),
+    ] {
+        // Act
+        let result = parse(args);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.update_tags),
+            Ok(expected),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn takes_combined_short_options() {
+    // Arrange
+    let args = ["-un"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.update_tags, args.dry_run)),
+        Ok((true, true))
+    );
 }

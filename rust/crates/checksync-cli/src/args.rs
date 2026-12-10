@@ -54,6 +54,50 @@ pub(crate) enum Migrate {
     Missing,
 }
 
+/// A boolean option.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Flag {
+    Json,
+    UpdateTags,
+    DryRun,
+}
+
+impl Flag {
+    /// Each boolean option, with its long names and its letter.
+    const ALL: [(Self, &'static [&'static str], char); 3] = [
+        (Self::Json, &["json"], 'j'),
+        (Self::UpdateTags, &["update-tags", "updateTags"], 'u'),
+        (Self::DryRun, &["dry-run", "dryRun"], 'n'),
+    ];
+
+    /// Returns the option with a long name, if one has it.
+    fn named(name: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|(_, names, _)| names.contains(&name))
+            .map(|&(flag, _, _)| flag)
+    }
+
+    /// Returns the option with a letter, if one has it.
+    fn lettered(letter: char) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|&&(_, _, short)| short == letter)
+            .map(|&(flag, _, _)| flag)
+    }
+}
+
+impl Args {
+    /// Sets a boolean option.
+    fn set(&mut self, flag: Flag, value: bool) {
+        match flag {
+            Flag::Json => self.json = value,
+            Flag::UpdateTags => self.update_tags = value,
+            Flag::DryRun => self.dry_run = value,
+        }
+    }
+}
+
 /// What a command line asks checksync to do.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct Args {
@@ -61,6 +105,12 @@ pub(crate) struct Args {
     pub(crate) globs: Vec<String>,
     /// Whether to write the problems found as JSON, as `--json` or `-j` asks.
     pub(crate) json: bool,
+    /// Whether to fix the tags of files whose problems can all be fixed, as
+    /// `--update-tags` or `-u` asks.
+    pub(crate) update_tags: bool,
+    /// Whether to only report the fixes that would be made, as `--dry-run`
+    /// or `-n` asks.
+    pub(crate) dry_run: bool,
     /// The tags to migrate, as `--migrate` asks.
     ///
     /// A migration needs the mappings that a configuration file gives, so
@@ -73,11 +123,13 @@ pub(crate) struct Args {
 ///
 /// `args` are the arguments after the program's own path. Every argument
 /// that doesn't start with `-` is a glob, as is every argument after `--`
-/// and a lone `-`. The only options recognized so far are `--json`, or
-/// `-j`, and `--migrate`. `--json` takes `true` or `false` as yargs takes a
-/// boolean: after `=`, or as the next argument, and `--no-json` turns it
-/// off. The value of `--migrate` is either after `=` or the next argument,
-/// unless that's an option rather than a negative number.
+/// and a lone `-`. The only options recognized so far are the booleans
+/// `--json` (`-j`), `--update-tags` (`-u`) and `--dry-run` (`-n`), and
+/// `--migrate`. A boolean option takes `true` or `false` as yargs takes it:
+/// after `=`, or as the next argument, and `--no-` before its name turns it
+/// off. Dashed names also have their camel case alias, such as
+/// `--updateTags`. The value of `--migrate` is either after `=` or the next
+/// argument, unless that's an option rather than a negative number.
 ///
 /// When `--migrate` is given more than once with valid values, the last one
 /// is used. yargs passes the JavaScript all of them, which it can't use as a
@@ -89,23 +141,25 @@ pub(crate) struct Args {
 /// [`ArgsError::InvalidMigrate`] naming every value of `--migrate` that
 /// isn't `all` or `missing`, with `--no-migrate` as the value `false`.
 pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, ArgsError> {
+    let mut parsed = Args::default();
     let mut globs = IndexSet::new();
     let mut names = IndexSet::new();
-    let mut json = false;
     let mut migrate = None;
     let mut invalid_migrate = Vec::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
             globs.extend(args.by_ref());
-        } else if arg == "--json" {
-            json = args
-                .next_if(|next| next == "true" || next == "false")
-                .is_none_or(|value| value == "true");
-        } else if let Some(value) = arg.strip_prefix("--json=") {
-            json = value != "false";
-        } else if arg == "--no-json" {
-            json = false;
+        } else if let Some((flag, value)) = long_flag(&arg) {
+            let value = match value {
+                Some(value) => value != "false",
+                None => args
+                    .next_if(|next| next == "true" || next == "false")
+                    .is_none_or(|value| value == "true"),
+            };
+            parsed.set(flag, value);
+        } else if let Some(flag) = arg.strip_prefix("--no-").and_then(Flag::named) {
+            parsed.set(flag, false);
         } else if arg == "--migrate" || arg.starts_with("--migrate=") {
             let given = match arg.split_once('=') {
                 Some((_, value)) => value.to_owned(),
@@ -128,10 +182,11 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             }
         } else if let Some(short) = arg.strip_prefix('-').filter(|short| !short.is_empty()) {
             for letter in short.chars() {
-                if letter == 'j' {
-                    json = true;
-                } else {
-                    names.insert(letter.to_string());
+                match Flag::lettered(letter) {
+                    Some(flag) => parsed.set(flag, true),
+                    None => {
+                        names.insert(letter.to_string());
+                    }
                 }
             }
         } else {
@@ -148,11 +203,19 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             given: invalid_migrate,
         });
     }
-    Ok(Args {
-        globs: globs.into_iter().collect(),
-        json,
-        migrate,
-    })
+    parsed.globs = globs.into_iter().collect();
+    parsed.migrate = migrate;
+    Ok(parsed)
+}
+
+/// Returns the boolean option a long argument names, and its value after `=`, if it has one.
+fn long_flag(arg: &str) -> Option<(Flag, Option<&str>)> {
+    let long = arg.strip_prefix("--")?;
+    let (name, value) = match long.split_once('=') {
+        Some((name, value)) => (name, Some(value)),
+        None => (long, None),
+    };
+    Flag::named(name).map(|flag| (flag, value))
 }
 
 /// Returns whether an argument is a negative number, which yargs takes as an option's value.
