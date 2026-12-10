@@ -9,7 +9,13 @@ import fixFile from "./fix-file";
 import {ErrorCode} from "./error-codes";
 import rootRelativePath from "./root-relative-path";
 
-import {ErrorDetails, Options, ILog, ErrorDetailsByDeclaration} from "./types";
+import {
+    ErrorDetails,
+    Options,
+    ILog,
+    IPositionLog,
+    ErrorDetailsByDeclaration,
+} from "./types";
 
 type ErrorsByFile = {
     [key: string]: Array<ErrorDetails>;
@@ -131,7 +137,11 @@ export default class OutputSink {
                 this._options.autoFix &&
                 !this._filesWithUnfixableErrors.has(fileLog.file)
             ) {
-                fileLog.verbose(() => "File has errors; skipping auto-fix");
+                // With --json, stdout must hold only the JSON report, so
+                // nothing else about the fix is written.
+                if (!this._options.json) {
+                    fileLog.verbose(() => "File has errors; skipping auto-fix");
+                }
                 const errorsForThisFile = this._getErrorsForFile(fileLog.file);
                 const fixes =
                     errorsForThisFile.reduce<ErrorDetailsByDeclaration>(
@@ -150,7 +160,10 @@ export default class OutputSink {
 
                 // We need to apply fixes, unless it's a dry-run.
                 // We can hand this over to a different
-                await fixFile(this._options, fileLog.file, fileLog, fixes);
+                const fixLog: IPositionLog = this._options.json
+                    ? Object.assign(Object.create(fileLog), {fix: () => {}})
+                    : fileLog;
+                await fixFile(this._options, fileLog.file, fixLog, fixes);
             }
         } finally {
             this._fileLog = null;
