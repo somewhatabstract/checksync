@@ -96,6 +96,9 @@ pub(crate) struct OutputSink<'a> {
     /// The problems in each file that has any, by its path from its root,
     /// kept only for a JSON report.
     errors_by_file: IndexMap<String, Vec<ErrorDetails>>,
+    /// The files rewritten, by their paths from their root, in the order
+    /// fixed, kept only for a JSON report.
+    fixed_files: Vec<String>,
 }
 
 impl<'a> OutputSink<'a> {
@@ -120,6 +123,7 @@ impl<'a> OutputSink<'a> {
             fixable_files: IndexSet::new(),
             unfixable_files: IndexSet::new(),
             errors_by_file: IndexMap::new(),
+            fixed_files: Vec::new(),
         }
     }
 
@@ -179,13 +183,16 @@ impl<'a> OutputSink<'a> {
                 message: &message,
             });
         }
-        self.fix(file, errors).map_err(SinkError::Fix)?;
+        let fixed = self.fix(file, errors).map_err(SinkError::Fix)?;
         // A file without problems isn't remembered, so a file with the same
         // path from another root can still be reported.
         if !errors.is_empty() {
             if self.options.json {
-                self.errors_by_file
-                    .insert(key.to_string_lossy().into_owned(), errors.to_vec());
+                let name = key.to_string_lossy().into_owned();
+                if fixed {
+                    self.fixed_files.push(name.clone());
+                }
+                self.errors_by_file.insert(name, errors.to_vec());
             }
             self.files_by_key.insert(key, file.to_path_buf());
         }
@@ -206,6 +213,7 @@ impl<'a> OutputSink<'a> {
     ///
     /// When the options ask for JSON, the summary is the JSON report instead,
     /// written as a message, after an error if any problem can't be fixed.
+    /// When fixing, but not for a dry run, the report lists the files fixed.
     #[must_use]
     pub(crate) fn end(mut self) -> ExitCode {
         if self.options.json {
@@ -278,7 +286,9 @@ impl<'a> OutputSink<'a> {
                  again."
             });
         }
-        let report = JsonReport::new(self.full_launch_string(), &self.errors_by_file);
+        // Only files that were rewritten, so it's left out when nothing could be.
+        let fixed = (self.options.auto_fix == AutoFix::On).then_some(&self.fixed_files[..]);
+        let report = JsonReport::new(self.full_launch_string(), &self.errors_by_file, fixed);
         self.log.log(&report.to_json());
         self.exit_code()
     }

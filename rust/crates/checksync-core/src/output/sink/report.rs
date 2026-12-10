@@ -12,8 +12,8 @@ use crate::release::{VERSION, platform};
 ///
 /// It names the version and platform that ran, then gives the command that
 /// fixes the fixable problems, and then each file's problems, by its path
-/// from its root. The JavaScript has no platform, since it runs on Node.js
-/// anywhere.
+/// from its root, and then the files fixed, if tags were fixed. The
+/// JavaScript has no platform, since it runs on Node.js anywhere.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct JsonReport<'a> {
@@ -21,21 +21,26 @@ pub(super) struct JsonReport<'a> {
     platform: String,
     launch_string: String,
     files: JsFiles<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fixed: Option<&'a [String]>,
 }
 
 impl<'a> JsonReport<'a> {
     /// Creates the report of `files`' problems.
     ///
-    /// `launch_string` is the command that fixes the fixable ones.
+    /// `launch_string` is the command that fixes the fixable ones, and
+    /// `fixed` names the files whose tags were fixed, when tags were fixed.
     pub(super) fn new(
         launch_string: String,
         files: &'a IndexMap<String, Vec<ErrorDetails>>,
+        fixed: Option<&'a [String]>,
     ) -> Self {
         Self {
             version: VERSION,
             platform: platform(),
             launch_string,
             files: JsFiles(files),
+            fixed,
         }
     }
 
@@ -78,7 +83,7 @@ mod tests {
     use crate::release::{VERSION, platform};
 
     fn report_json(files: &IndexMap<String, Vec<ErrorDetails>>) -> String {
-        JsonReport::new("checksync -u a.js".to_owned(), files).to_json()
+        JsonReport::new("checksync -u a.js".to_owned(), files, None).to_json()
     }
 
     fn mismatch() -> ErrorDetails {
@@ -127,6 +132,22 @@ mod tests {
                     }],
                 },
             })
+        );
+    }
+
+    #[test]
+    fn writes_the_files_fixed_after_the_files() {
+        // Arrange
+        let files = IndexMap::from([("a.js".to_owned(), vec![mismatch()])]);
+        let fixed = ["a.js".to_owned()];
+
+        // Act
+        let json = JsonReport::new("checksync".to_owned(), &files, Some(&fixed)).to_json();
+
+        // Assert
+        assert!(
+            json.ends_with("    },\n    \"fixed\": [\n        \"a.js\"\n    ]\n}"),
+            "{json}"
         );
     }
 

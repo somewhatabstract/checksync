@@ -30,7 +30,8 @@ pub fn run(options: &Options, cwd: &Path, launched_as: &Path, log: &mut dyn Log)
 /// tags being checked.
 /// `launch_string` is the command that ran checksync. When the options ask
 /// to fix tags, the files whose problems can all be fixed are fixed; a dry
-/// run first says that no file will be changed.
+/// run first says that no file will be changed, unless the options ask for
+/// JSON.
 ///
 /// When no file matches, it writes `No matching files` and returns
 /// [`ExitCode::NoFiles`]. When finding the files fails, two files have the
@@ -42,7 +43,8 @@ pub(crate) fn check_sync(
     launch_string: &str,
     log: &mut dyn Log,
 ) -> ExitCode {
-    if options.auto_fix == AutoFix::DryRun && options.output_cache.is_none() {
+    // With JSON, the report is all that goes to the output.
+    if options.auto_fix == AutoFix::DryRun && options.output_cache.is_none() && !options.json {
         log.info("DRY-RUN: Files will not be modified");
     }
     let cache = match MarkerCache::build(options, cwd, log) {
