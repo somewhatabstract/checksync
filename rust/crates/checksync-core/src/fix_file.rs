@@ -36,8 +36,7 @@ impl Rewritable for File {
 ///
 /// Unlike the JavaScript, which writes every line back with a `\n` ending,
 /// line endings are kept: every line no fix applies to is written back
-/// byte for byte, a replaced line keeps its ending, and a file without a
-/// final line break still has none afterwards (#665).
+/// byte for byte, and a replaced line keeps its ending (#665).
 ///
 /// The file is opened for writing even for a dry run, as in the JavaScript,
 /// so a file that can't be written fails either way. With no fixes, the file
@@ -81,15 +80,17 @@ fn fix_handle<'a>(
 /// Lines end at `\r\n`, `\n` or a lone `\r`, as checksync reads them. A
 /// line no fix applies to is copied byte for byte, with its own ending. A
 /// replaced line keeps the ending of the line it replaces, and a deleted line
-/// takes its ending with it. When the deleted line is the last one and has
-/// no ending, the line before it loses its ending instead, so a file that
-/// didn't end with a line break still doesn't.
+/// takes its ending with it. So a file without a final line break still has
+/// none, unless its last line is deleted, leaving the line before it last.
+///
+/// There's one exception, so that no lines run together: when a deleted line
+/// sat between a line ending in a lone `\r` and an empty line ending in
+/// `\n`, the `\r` becomes `\r\n`, since `\r` then `\n` would read as one
+/// ending.
 fn fixed_contents<'a>(bytes: &[u8], fixes: &[&'a FixAction]) -> (Vec<u8>, Vec<&'a FixAction>) {
     let mut contents = Vec::with_capacity(bytes.len());
     let mut applied = Vec::new();
-    // The length of the last ending written, to remove when the last line
-    // goes and had none.
-    let mut last_ending = 0;
+    let mut last_ending = LineEnding::None;
     for (index, (line, ending)) in split_line_bytes(bytes).into_iter().enumerate() {
         let number = index + 1;
         let text = line_text(line, ending);
@@ -97,22 +98,20 @@ fn fixed_contents<'a>(bytes: &[u8], fixes: &[&'a FixAction]) -> (Vec<u8>, Vec<&'
             .iter()
             .copied()
             .find(|fix| fix.line() == number && fix.declaration() == text);
-        let kept = match fix {
-            Some(FixAction::Delete { .. }) => {
-                if ending == LineEnding::None {
-                    contents.truncate(contents.len() - last_ending);
-                }
-                None
-            }
-            Some(FixAction::Replace { text, .. }) => Some(text.as_bytes()),
-            None => Some(line),
-        };
-        if let Some(kept) = kept {
-            contents.extend_from_slice(kept);
-            contents.extend_from_slice(ending.as_str().as_bytes());
-            last_ending = ending.as_str().len();
-        }
         applied.extend(fix);
+        let kept = match fix {
+            Some(FixAction::Delete { .. }) => continue,
+            Some(FixAction::Replace { text, .. }) => text.as_bytes(),
+            None => line,
+        };
+        let ending_bytes = ending.as_str().as_bytes();
+        let starts_with_lf = kept.first().or(ending_bytes.first()) == Some(&b'\n');
+        if last_ending == LineEnding::Cr && starts_with_lf {
+            contents.push(b'\n');
+        }
+        contents.extend_from_slice(kept);
+        contents.extend_from_slice(ending_bytes);
+        last_ending = ending;
     }
     (contents, applied)
 }

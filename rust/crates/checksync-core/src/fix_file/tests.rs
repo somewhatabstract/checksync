@@ -186,16 +186,56 @@ fn keeps_a_missing_final_line_break_on_a_replaced_line() {
 }
 
 #[test]
-fn removes_the_line_break_before_a_deleted_last_line_without_one() {
+fn leaves_the_line_before_a_deleted_last_line_as_it_was() {
     // Arrange
-    let (_dir, file) = file_with("a\r\n// old");
+    let (_dir, file) = file_with("a\n\n// old");
+    let fix = delete(3, "// old");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\n\n");
+}
+
+#[test]
+fn keeps_an_empty_line_after_a_lone_carriage_return_apart() {
+    // Arrange
+    let (_dir, file) = file_with("a\r// old\n\nb");
     let fix = delete(2, "// old");
 
     // Act
     fix_file(&file, &[&fix], false).unwrap();
 
     // Assert
-    assert_eq!(fs::read(&file).unwrap(), b"a");
+    assert_eq!(fs::read(&file).unwrap(), b"a\r\n\nb");
+}
+
+#[test]
+fn keeps_an_empty_replacement_after_a_lone_carriage_return_apart() {
+    // Arrange
+    let (_dir, file) = file_with("a\r// x\n// old\n");
+    let delete_fix = delete(2, "// x");
+    let replace_fix = replace(3, "// old", "");
+
+    // Act
+    fix_file(&file, &[&delete_fix, &replace_fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\r\n\n");
+}
+
+#[test]
+fn leaves_a_line_after_a_lone_carriage_return_as_it_was() {
+    // Arrange
+    let (_dir, file) = file_with("a\r// old\nb\n");
+    let fix = delete(2, "// old");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\rb\n");
 }
 
 #[test]
