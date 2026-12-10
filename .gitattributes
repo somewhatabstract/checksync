@@ -1,6 +1,10 @@
 # Golden transcripts are compared byte-for-byte, so keep their line endings.
 __conformance__/** -text
 
+# Autofix keeps each line's ending, so the examples must be checked out with
+# the line endings the goldens were recorded from, on every platform.
+__examples__/** text eol=lf
+
 # This example tests that line endings don't change checksums, so git must
 # never convert them.
 __examples__/line_endings/** -text
