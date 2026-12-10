@@ -20,6 +20,7 @@ fn options(include_globs: &[&str]) -> Options {
         migration: None,
         json: false,
         auto_fix: AutoFix::Off,
+        output_cache: None,
     }
 }
 
@@ -233,6 +234,130 @@ fn fixes_the_tags_of_the_files_checked() {
         (
             ("🎉  Everything is in sync!\n".to_owned(), String::new()),
             ExitCode::Success
+        )
+    );
+}
+
+#[test]
+fn writes_the_cache_to_the_file_named() {
+    // Arrange
+    let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", "no tags\n")]);
+    let options = Options {
+        output_cache: Some(PathBuf::from("out").join("..").join("cache.json")),
+        ..options(&["*.js"])
+    };
+    run(&options, &cwd);
+
+    // Act
+    let written = fs::read_to_string(cwd.join("cache.json")).unwrap();
+
+    // Assert
+    assert!(written.contains("\"lineCount\":1"));
+}
+
+#[test]
+fn says_where_it_wrote_the_cache() {
+    // Arrange
+    let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", "no tags\n")]);
+    let options = Options {
+        output_cache: Some(cwd.join("cache.json")),
+        ..options(&["*.js"])
+    };
+
+    // Act
+    let result = run(&options, &cwd);
+
+    // Assert
+    assert_eq!(
+        result,
+        (
+            (
+                format!(
+                    "Info     Cache written to {}\n",
+                    cwd.join("cache.json").display()
+                ),
+                String::new()
+            ),
+            ExitCode::Success
+        )
+    );
+}
+
+#[test]
+fn writes_the_cache_instead_of_checking_tags() {
+    // Arrange
+    let (_dir, cwd) = folder(&[
+        ("package.json", "{}"),
+        ("a.js", "// sync-start:x 1 b.js\na\n// sync-end:x\n"),
+        ("b.js", "no tags\n"),
+    ]);
+    let options = Options {
+        output_cache: Some(PathBuf::from("cache.json")),
+        auto_fix: AutoFix::DryRun,
+        ..options(&["a.js"])
+    };
+
+    // Act
+    let result = run(&options, &cwd);
+
+    // Assert
+    assert_eq!(
+        result,
+        (
+            (
+                format!(
+                    "Info     Cache written to {}\n",
+                    cwd.join("cache.json").display()
+                ),
+                String::new()
+            ),
+            ExitCode::Success
+        )
+    );
+}
+
+#[test]
+fn writes_the_cache_as_a_message_with_json() {
+    // Arrange
+    let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", "no tags\n")]);
+    let options = Options {
+        output_cache: Some(PathBuf::from("cache.json")),
+        json: true,
+        ..options(&["*.js"])
+    };
+
+    // Act
+    let ((out, _), _) = run(&options, &cwd);
+
+    // Assert
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        json[cwd.join("a.js").to_string_lossy().as_ref()]["lineCount"],
+        1
+    );
+}
+
+#[test]
+fn fails_when_the_cache_cannot_be_written() {
+    // Arrange
+    let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", "no tags\n")]);
+    let options = Options {
+        output_cache: Some(PathBuf::from("missing").join("cache.json")),
+        ..options(&["*.js"])
+    };
+
+    // Act
+    let result = run(&options, &cwd);
+
+    // Assert
+    assert_eq!(
+        result,
+        (
+            (
+                String::new(),
+                "Error    Unable to output cache\n".to_owned()
+            ),
+            ExitCode::Catastrophic
         )
     );
 }
