@@ -38,14 +38,13 @@ describe("#formatJsonOutput", () => {
 
     it("should give the same result whatever the spacing and key order", () => {
         // Arrange
-        const first = '{"a": 1, "b": null}';
-        const second = '{\n  "b": null,\n  "a": 1\n}\n';
+        const output = '{\n  "b": null,\n      "a": 1}';
 
         // Act
-        const result = formatJsonOutput(first);
+        const result = formatJsonOutput(output);
 
         // Assert
-        expect(result).toBe(formatJsonOutput(second));
+        expect(result).toBe('{\n    "a": 1,\n    "b": null\n}\n');
     });
 
     it.each(["", "Error    oops\n"])(

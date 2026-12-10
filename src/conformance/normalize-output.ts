@@ -33,7 +33,7 @@ export default function normalizeOutput(
             new RegExp(escapeRegExp(toForwardSlashes(launchString)), "g"),
             "checksync",
         )
-        .replace(/"version": "\d+\.\d+\.\d+[^"]*"/g, `"version": "0.0.0"`)
+        .replace(/"version":\s*"\d+\.\d+\.\d+[^"]*"/g, `"version": "0.0.0"`)
         .replace(/^checksync \d+\.\d+\.\d+\S*/, "checksync 0.0.0")
         .replace(/^\d+\.\d+\.\d+\S*\n$/, "0.0.0\n");
 }
