@@ -22,4 +22,23 @@ describe("CLI_CASES", () => {
         // Assert
         expect(outsideCli).toBeEmpty();
     });
+
+    it("should mark exactly the cases that ask for JSON as JSON cases", () => {
+        // Arrange
+        const asksForJson = (args: ReadonlyArray<string>): boolean => {
+            const end = args.indexOf("--");
+            const options = end < 0 ? args : args.slice(0, end);
+            return options.some(
+                (arg) => arg === "--json" || /^-[^-]*j/.test(arg),
+            );
+        };
+
+        // Act
+        const mismatched = CLI_CASES.filter(
+            (c) => (c.jsonOutput ?? false) !== asksForJson(c.args),
+        ).map((c) => c.id);
+
+        // Assert
+        expect(mismatched).toBeEmpty();
+    });
 });

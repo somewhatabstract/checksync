@@ -28,6 +28,7 @@ import getConformanceCases from "../src/conformance/get-conformance-cases";
 import runChecksync from "../src/conformance/run-checksync";
 import removeIntentionalDifferences from "../src/conformance/remove-intentional-differences";
 import normalizeOutput from "../src/conformance/normalize-output";
+import formatJsonOutput from "../src/conformance/format-json-output";
 import normalizeCache from "../src/conformance/normalize-cache";
 import formatTranscript from "../src/conformance/format-transcript";
 import checkGolden from "../src/conformance/check-golden";
@@ -193,9 +194,11 @@ const main = (argv: ReadonlyArray<string>): number => {
                 fs.rmSync(scratchRoot, {recursive: true, force: true});
             }
         }
+        const stdout = normalizeOutput(result.stdout, normalizeOptions);
         const transcript = formatTranscript(testCase, {
             exitCode: result.exitCode,
-            stdout: normalizeOutput(result.stdout, normalizeOptions),
+            // JSON output is compared structurally, and text byte for byte.
+            stdout: testCase.jsonOutput ? formatJsonOutput(stdout) : stdout,
             stderr: normalizeOutput(result.stderr, normalizeOptions),
         });
         const goldenBase = path.join(GOLDEN_DIR, testCase.id);

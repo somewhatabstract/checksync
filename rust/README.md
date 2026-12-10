@@ -70,6 +70,11 @@ Run these from the repository root, after `cargo build --release` here and
 
 When a change makes more cases match, add them to the allowlist.
 
+Text output must match its golden byte for byte. `--json` output is compared
+structurally: the harness writes it again with every object's keys sorted,
+except that the files keep the order checksync reports them in, so key order
+and spacing don't matter.
+
 Where checksync 12 deliberately differs from what the goldens record, such
 as the version and platform line that starts stderr, the difference is
 listed in `INTENTIONAL_DIFFERENCES` in `src/conformance/constants.ts`. The

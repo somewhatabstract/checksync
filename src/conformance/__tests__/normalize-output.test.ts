@@ -87,6 +87,17 @@ describe("#normalizeOutput", () => {
         expect(result).toBe(`{"version": "0.0.0"}`);
     });
 
+    it("should replace the reported version in compact JSON", () => {
+        // Arrange
+        const output = `{"version":"12.0.0"}`;
+
+        // Act
+        const result = normalizeOutput(output, options);
+
+        // Assert
+        expect(result).toBe(`{"version": "0.0.0"}`);
+    });
+
     it("should replace the version in the help text's heading", () => {
         // Arrange
         const output = "checksync 11.0.2 ✅ 🔗\n";

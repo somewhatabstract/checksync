@@ -40,6 +40,7 @@ export default function getConformanceCases(
             ...Object.entries(SCENARIOS).map(([scenario, scenarioArgs]) => ({
                 id: `examples/${example}.${scenario}`,
                 args: [...scenarioArgs, ...migrateArgs, glob],
+                ...(scenario === "json" ? {jsonOutput: true} : {}),
             })),
             {
                 id: `examples/${example}.output-cache`,
