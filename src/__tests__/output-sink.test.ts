@@ -11,7 +11,7 @@ import * as GetLaunchString from "../get-launch-string";
 import * as RootRelativePath from "../root-relative-path";
 import * as CwdRelativePath from "../cwd-relative-path";
 
-import {ErrorDetails} from "../types";
+import {ErrorDetails, Options} from "../types";
 
 jest.mock("../maybe-report-error");
 jest.mock("../file-reference-logger");
@@ -897,6 +897,105 @@ describe("OutputSink", () => {
 
                 // Assert
                 expect(act).not.toThrow();
+            });
+
+            describe("fixed files", () => {
+                const fixable = (declaration: string): ErrorDetails => ({
+                    markerID: "MARKER_ID",
+                    reason: "REASON",
+                    code: ErrorCode.duplicateTarget,
+                    fix: {
+                        type: "replace",
+                        line: 1,
+                        text: "TEXT",
+                        description: "DESCRIPTION",
+                        declaration,
+                    },
+                });
+                const unfixable: ErrorDetails = {
+                    markerID: "MARKER_ID",
+                    reason: "REASON",
+                    code: ErrorCode.duplicateMarker,
+                };
+                const run = async (
+                    options: Partial<Options>,
+                    files: Record<string, Array<ErrorDetails>>,
+                ) => {
+                    const NullLogger = new Logger();
+                    const logSpy = jest.spyOn(NullLogger, "log");
+                    jest.spyOn(
+                        FileReferenceLogger,
+                        "default",
+                    ).mockImplementation(
+                        (file) => ({file, verbose: jest.fn()}) as any,
+                    );
+                    jest.spyOn(FixFile, "default").mockResolvedValue();
+                    const outputSink = new OutputSink(
+                        {...defaultOptions, json: true, ...options},
+                        NullLogger,
+                    );
+                    for (const [file, errors] of Object.entries(files)) {
+                        outputSink.startFile(file);
+                        for (const error of errors) {
+                            outputSink.processError(error);
+                        }
+                        await outputSink.endFile();
+                    }
+                    outputSink.end();
+                    return JSON.parse(logSpy.mock.calls[0][0]);
+                };
+
+                it("should list the files that were fixed", async () => {
+                    // Arrange
+                    const files = {
+                        "foo.js": [fixable("A")],
+                        "bar.js": [fixable("B1"), fixable("B2")],
+                    };
+
+                    // Act
+                    const result = await run({autoFix: true}, files);
+
+                    // Assert
+                    expect(result.fixed).toStrictEqual(["foo.js", "bar.js"]);
+                });
+
+                it("should not list a file skipped for unfixable errors", async () => {
+                    // Arrange
+                    const files = {
+                        "foo.js": [fixable("A"), unfixable],
+                    };
+
+                    // Act
+                    const result = await run({autoFix: true}, files);
+
+                    // Assert
+                    expect(result.fixed).toStrictEqual([]);
+                });
+
+                it("should leave the list out when not fixing", async () => {
+                    // Arrange
+                    const files = {"foo.js": [fixable("A")]};
+
+                    // Act
+                    const result = await run({autoFix: false}, files);
+
+                    // Assert
+                    expect(result).not.toHaveProperty("fixed");
+                });
+
+                it("should leave the list out on a dry run", async () => {
+                    // Arrange
+                    const files = {"foo.js": [fixable("A")]};
+
+                    // Act
+                    const result = await run(
+                        {autoFix: true, dryRun: true},
+                        files,
+                    );
+
+                    // Assert
+                    expect(result).not.toHaveProperty("fixed");
+                });
             });
 
             it("should output the tool version that generated the file", async () => {
