@@ -26,6 +26,7 @@ import {spawnSync} from "child_process";
 import getExamples from "../src/conformance/get-examples";
 import getConformanceCases from "../src/conformance/get-conformance-cases";
 import runChecksync from "../src/conformance/run-checksync";
+import removeIntentionalDifferences from "../src/conformance/remove-intentional-differences";
 import normalizeOutput from "../src/conformance/normalize-output";
 import normalizeCache from "../src/conformance/normalize-cache";
 import formatTranscript from "../src/conformance/format-transcript";
@@ -164,7 +165,11 @@ const main = (argv: ReadonlyArray<string>): number => {
         try {
             const before =
                 scratchRoot == null ? null : snapshotFiles(scratchRoot);
-            result = runChecksync(launcher, testCase.args, cwd);
+            // The goldens record the JavaScript's output, so the ways another
+            // implementation deliberately differs are removed first.
+            result = removeIntentionalDifferences(
+                runChecksync(launcher, testCase.args, cwd),
+            );
             if (scratchRoot != null && before != null) {
                 fileChanges = formatFileChanges(
                     before,

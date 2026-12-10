@@ -3,6 +3,7 @@
 mod args;
 mod color;
 mod github;
+mod platform;
 
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
@@ -13,6 +14,7 @@ use checksync_core::{ExitCode, Format, Log, Logger, Options};
 use args::parse_args;
 use color::use_color;
 use github::annotation_workspace;
+use platform::version_line;
 
 fn main() -> std::process::ExitCode {
     let color = use_color(
@@ -45,22 +47,28 @@ fn main() -> std::process::ExitCode {
 /// is a folder, each problem is also annotated for GitHub Actions, with its
 /// file's path relative to that folder. A relative or empty folder is taken
 /// from the process's working folder, not from `cwd`.
+///
+/// The running version and platform are written to `err` before anything
+/// else, even when the command line is wrong, since a stale binary that
+/// doesn't know a newer option is when they matter most.
 fn run(
     args: impl IntoIterator<Item = OsString>,
     cwd: io::Result<PathBuf>,
     color: bool,
     annotate_from: Option<PathBuf>,
     out: impl Write,
-    err: impl Write,
+    mut err: impl Write,
 ) -> ExitCode {
+    let mut args = args.into_iter();
+    let launched_as = PathBuf::from(args.next().unwrap_or_else(|| "checksync".into()));
+    // Like the logger, a line that can't be written is dropped.
+    let _ = writeln!(err, "{}", version_line());
     let mut log = Logger::new(out, err, Format::new(color), false);
     if let Some(workspace) = annotate_from {
         // Once `--json` is supported, it must leave annotations off: they're
         // written to the standard output, where they'd break the JSON.
         log = log.annotating(workspace);
     }
-    let mut args = args.into_iter();
-    let launched_as = PathBuf::from(args.next().unwrap_or_else(|| "checksync".into()));
     let include_globs = match parse_args(args.map(|arg| arg.to_string_lossy().into_owned())) {
         Ok(globs) => globs,
         Err(error) => {

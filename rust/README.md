@@ -69,3 +69,8 @@ Run these from the repository root, after `cargo build --release` here and
 | Check every case, and list the ones that match but aren't allowlisted | `pnpm test:conformance:rust:all` |
 
 When a change makes more cases match, add them to the allowlist.
+
+Where checksync 12 deliberately differs from what the goldens record, such
+as the version and platform line that starts stderr, the difference is
+listed in `INTENTIONAL_DIFFERENCES` in `src/conformance/constants.ts`. The
+harness removes each one from every run's output before comparing it.

@@ -1,0 +1,68 @@
+import removeIntentionalDifferences from "../remove-intentional-differences";
+
+describe("#removeIntentionalDifferences", () => {
+    it("should remove the version and platform line that starts stderr", () => {
+        // Arrange
+        const result = {
+            exitCode: 0,
+            stdout: "",
+            stderr: "checksync 12.0.0 (linux-x64)\nError    oops\n",
+        };
+
+        // Act
+        const {stderr} = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(stderr).toBe("Error    oops\n");
+    });
+
+    it("should remove a version and platform line that ends in a carriage return", () => {
+        // Arrange
+        const result = {
+            exitCode: 0,
+            stdout: "",
+            stderr: "checksync 12.0.0-beta.1 (win32-arm64)\r\n",
+        };
+
+        // Act
+        const {stderr} = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(stderr).toBe("");
+    });
+
+    it("should keep a version and platform line that isn't first", () => {
+        // Arrange
+        const stderr = "Error    oops\nchecksync 12.0.0 (linux-x64)\n";
+        const result = {exitCode: 0, stdout: "", stderr};
+
+        // Act
+        const removed = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(removed.stderr).toBe(stderr);
+    });
+
+    it("should keep a version and platform line on stdout", () => {
+        // Arrange
+        const stdout = "checksync 12.0.0 (linux-x64)\n";
+        const result = {exitCode: 0, stdout, stderr: ""};
+
+        // Act
+        const removed = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(removed.stdout).toBe(stdout);
+    });
+
+    it("should leave a result without a difference unchanged", () => {
+        // Arrange
+        const result = {exitCode: 3, stdout: "out\n", stderr: "err\n"};
+
+        // Act
+        const removed = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(removed).toEqual(result);
+    });
+});
