@@ -14,7 +14,10 @@ impl MarkerCache {
     /// Returns the cache as JSON, without spaces, as the JavaScript's `JSON.stringify` writes it.
     ///
     /// Each path in the cache maps to its entry: whether it's read-only, its
-    /// aliases, markers and errors, and its line count when it could be read.
+    /// markers, aliases and errors, and its line count when it could be read,
+    /// with keys in the JavaScript's order. The one exception is the keys of
+    /// an error, whose order differs between the JavaScript's kinds of error,
+    /// as in `--json` output.
     /// A marker with no content checksum, from a sync-end tag with no
     /// sync-start, has `"No checksum"`, and leaves out its comment syntax.
     pub(crate) fn to_json(&self) -> String {
@@ -41,8 +44,8 @@ impl Serialize for JsonFiles<'_> {
 #[serde(rename_all = "camelCase")]
 struct JsonFile<'a> {
     read_only: bool,
-    aliases: Vec<Cow<'a, str>>,
     markers: JsonMarkers<'a>,
+    aliases: Vec<Cow<'a, str>>,
     errors: &'a [ErrorDetails],
     #[serde(skip_serializing_if = "Option::is_none")]
     line_count: Option<usize>,
@@ -52,13 +55,13 @@ impl<'a> JsonFile<'a> {
     fn new(info: FileInfo<'a>) -> Self {
         Self {
             read_only: info.read_only,
+            markers: JsonMarkers(info.markers),
             aliases: info
                 .aliases
                 .iter()
                 .map(PathBuf::as_path)
                 .map(path_string)
                 .collect(),
-            markers: JsonMarkers(info.markers),
             errors: info.errors,
             line_count: info.line_count,
         }
@@ -126,10 +129,10 @@ impl Serialize for JsonTarget<'_> {
             TargetType::Remote => "remote",
         };
         serializer.collect_map([
-            ("checksum", self.0.checksum.as_str()),
-            ("declaration", self.0.declaration.as_str()),
             ("target", self.0.target.as_str()),
             ("type", kind),
+            ("checksum", self.0.checksum.as_str()),
+            ("declaration", self.0.declaration.as_str()),
         ])
     }
 }

@@ -171,7 +171,9 @@ fn writes_marker_ids_in_javascript_object_order() {
     drop(dir);
 
     // Assert
-    assert!(json.find("\"1\":{") < json.find("\"b\":{"));
+    let one = json.find("\"1\":{").unwrap();
+    let b = json.find("\"b\":{").unwrap();
+    assert!(one < b, "{json}");
 }
 
 #[test]
@@ -186,4 +188,49 @@ fn writes_without_whitespace() {
 
     // Assert
     assert!(json.starts_with("{\"") && !json.contains('\n') && !json.contains("\": "));
+}
+
+#[test]
+fn writes_the_keys_of_an_entry_in_javascript_order() {
+    // Arrange
+    let (dir, path) = root(&[("a.js", "no tags\n")]);
+    let cache = MarkerCache::from_files(&options(), &[path.join("a.js")]);
+    let a = serde_json::to_string(&key(&path, "a.js")).unwrap();
+
+    // Act
+    let json = cache.to_json();
+    drop(dir);
+
+    // Assert
+    assert_eq!(
+        json,
+        format!(
+            concat!(
+                r#"{{{a}:{{"readOnly":false,"markers":{{}},"aliases":[{a}],"#,
+                r#""errors":[],"lineCount":1}}}}"#,
+            ),
+            a = a,
+        )
+    );
+}
+
+#[test]
+fn writes_the_keys_of_a_target_in_javascript_order() {
+    // Arrange
+    let (dir, path) = root(&[
+        ("a.js", "// sync-start:x 12 b.js\ncontent\n// sync-end:x\n"),
+        ("b.js", "no tags\n"),
+    ]);
+    let cache = MarkerCache::from_files(&options(), &[path.join("a.js")]);
+    let b = serde_json::to_string(&key(&path, "b.js")).unwrap();
+
+    // Act
+    let json = cache.to_json();
+    drop(dir);
+
+    // Assert
+    let expected = format!(
+        r#"{{"target":{b},"type":"local","checksum":"12","declaration":"// sync-start:x 12 b.js"}}"#
+    );
+    assert!(json.contains(&expected), "{json}");
 }
