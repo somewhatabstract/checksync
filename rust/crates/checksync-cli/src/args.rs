@@ -136,10 +136,13 @@ pub(crate) struct Args {
 /// `--migrate`. A boolean option takes `true` or `false` as yargs takes it:
 /// after `=`, or as the next argument, and `--no-` before its name turns it
 /// off. Dashed names also have their camel case alias, such as
-/// `--updateTags`, and a letter works as a long name, such as `--u`. Of a
-/// group of letters, such as `-un`, only the last can take a value, as in
-/// `-un false` or `-un=false`. The value of `--migrate` is either after `=` or the next
-/// argument, unless that's an option rather than a negative number.
+/// `--updateTags`, and a letter works as a long name, such as `--u`. A
+/// group of letters, such as `-un`, is read as yargs reads it: only the last
+/// letter takes the next argument as its value, as in `-un false`, and a
+/// letter followed by `=`, a number or a symbol takes the rest of the group,
+/// as in `-un=false` or `-u5`. A negative number, such as `-5`, is a glob.
+/// The value of `--migrate` is either after `=` or the next argument, unless
+/// that's an option rather than a negative number.
 ///
 /// When `--migrate` is given more than once with valid values, the last one
 /// is used. yargs passes the JavaScript all of them, which it can't use as a
@@ -184,21 +187,11 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             if name.contains('-') {
                 names.insert(camel_case(name));
             }
-        } else if let Some(short) = arg.strip_prefix('-').filter(|short| !short.is_empty()) {
-            let (letters, value) = match short.split_once('=') {
-                Some((letters, value)) => (letters, Some(value)),
-                None => (short, None),
-            };
-            let mut letters = letters.chars().peekable();
-            while let Some(letter) = letters.next() {
-                let Some(flag) = Flag::lettered(letter) else {
-                    names.insert(letter.to_string());
-                    continue;
-                };
-                // Only the last letter takes a value.
-                let value = letters.peek().is_some() || flag_value(value, &mut args);
-                parsed.set(flag, value);
-            }
+        } else if let Some(group) = arg
+            .strip_prefix('-')
+            .filter(|group| !group.is_empty() && !is_negative_number(&arg))
+        {
+            short_group(group, &mut args, &mut parsed, &mut names);
         } else {
             globs.insert(arg);
         }
@@ -216,6 +209,79 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
     parsed.globs = globs.into_iter().collect();
     parsed.migrate = migrate;
     Ok(parsed)
+}
+
+/// Reads a group of letters, such as `un` from `-un`, as yargs reads it.
+///
+/// Each letter but the last is on, unless what follows it is its value:
+/// `=` and the rest, `-` alone, a number after a letter, or the rest after
+/// any character other than a letter, digit or `_`. A letter that takes a
+/// value ends the group. The last letter takes a value as `--update-tags`
+/// does, from the next argument, unless it's `-`. Letters that aren't
+/// options, `=` among them, go in `names`.
+fn short_group(
+    group: &str,
+    args: &mut Peekable<impl Iterator<Item = String>>,
+    parsed: &mut Args,
+    names: &mut IndexSet<String>,
+) {
+    let letters: Vec<char> = group.chars().collect();
+    let mut set = |letter: char, value: Option<&str>| match Flag::lettered(letter) {
+        Some(flag) => parsed.set(flag, value.is_none_or(|value| value == "true")),
+        None => {
+            names.insert(letter.to_string());
+        }
+    };
+    // An empty group reads as a lone `-` after the letters, which sets nothing.
+    let (&last, init) = letters.split_last().unwrap_or((&'-', &[]));
+    for (index, &letter) in init.iter().enumerate() {
+        let following = init.get(index + 1).copied();
+        let rest: String = letters[index + 1..].iter().collect();
+        if following == Some('=') {
+            let value: String = letters[index + 2..].iter().collect();
+            set(letter, Some(&value));
+            return;
+        }
+        if rest == "-" {
+            set(letter, Some(&rest));
+            continue;
+        }
+        let takes_rest = (letter.is_ascii_alphabetic() && is_number(&rest))
+            || following.is_some_and(|c| !c.is_ascii_alphanumeric() && c != '_');
+        if takes_rest {
+            set(letter, Some(&rest));
+            return;
+        }
+        set(letter, None);
+    }
+    if last != '-' {
+        match Flag::lettered(last) {
+            Some(flag) => parsed.set(flag, flag_value(None, args)),
+            None => set(last, None),
+        }
+    }
+}
+
+/// Returns whether text is a number as yargs spots one after a letter,
+/// such as `5`, `-1.5` or `1e3`.
+fn is_number(text: &str) -> bool {
+    let digits =
+        |text: &str| text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let text = text.strip_prefix('-').unwrap_or(text);
+    let whole = digits(text);
+    if whole == 0 {
+        return false;
+    }
+    let mut rest = &text[whole..];
+    if let Some(fraction) = rest.strip_prefix('.') {
+        rest = &fraction[digits(fraction)..];
+    }
+    if let Some(exponent) = rest.strip_prefix('e') {
+        let exponent = exponent.strip_prefix('-').unwrap_or(exponent);
+        let count = digits(exponent);
+        return count > 0 && count == exponent.len();
+    }
+    rest.is_empty()
 }
 
 /// Returns the value of a boolean option, as yargs takes it.
@@ -242,11 +308,17 @@ fn long_flag(arg: &str) -> Option<(Flag, Option<&str>)> {
     Flag::named(name).map(|flag| (flag, value))
 }
 
-/// Returns whether an argument is a negative number, which yargs takes as an option's value.
+/// Returns whether an argument is a negative number as yargs spots one,
+/// such as `-5`, `-1.5` or `-.5`, which it doesn't take as an option.
 fn is_negative_number(arg: &str) -> bool {
+    let is_digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     arg.strip_prefix('-')
-        .is_some_and(|number| number.starts_with(|c: char| c.is_ascii_digit()))
-        && arg.parse::<f64>().is_ok()
+        .is_some_and(|number| match number.split_once('.') {
+            Some((whole, fraction)) => {
+                (whole.is_empty() || is_digits(whole)) && is_digits(fraction)
+            }
+            None => is_digits(number),
+        })
 }
 
 /// Returns `value` as a JSON string, as JavaScript's `JSON.stringify` writes it.
