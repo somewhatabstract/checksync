@@ -6,6 +6,7 @@ use tempfile::TempDir;
 use super::{DifferentRootsError, OutputSink, js_sorted};
 use crate::errors::{ErrorCode, ErrorDetails, ErrorLocation, FixAction};
 use crate::exit_code::ExitCode;
+use crate::marker_cache::real_path;
 use crate::options::Options;
 use crate::output::{Format, Logger};
 use crate::types::RootMarkerError;
@@ -538,6 +539,17 @@ fn sorts_strings_by_their_utf16_code_units() {
     assert_eq!(result, vec!["a", "\u{10000}", "\u{FF61}"]);
 }
 
+/// Creates a folder with a `package.json`, returning it and its path with links resolved.
+///
+/// Annotations resolve links in the workspace, as checking does in the paths
+/// of the files found, so the files reported are named by the real path too.
+/// On macOS, for one, the temporary folder is behind a link.
+fn real_folder() -> (TempDir, PathBuf) {
+    let dir = folder(&[""]);
+    let root = real_path(dir.path()).unwrap();
+    (dir, root)
+}
+
 /// Reports `files` with their errors, annotating them, and returns standard output.
 fn annotate(cwd: &Path, files: &[(PathBuf, Vec<ErrorDetails>)]) -> String {
     let options = options();
@@ -553,11 +565,11 @@ fn annotate(cwd: &Path, files: &[(PathBuf, Vec<ErrorDetails>)]) -> String {
 #[test]
 fn annotates_an_unfixable_problem_as_an_error_at_its_line() {
     // Arrange
-    let dir = folder(&[""]);
-    let files = [(dir.path().join("a.js"), vec![unfixable("Bad tag", Some(3))])];
+    let (_dir, root) = real_folder();
+    let files = [(root.join("a.js"), vec![unfixable("Bad tag", Some(3))])];
 
     // Act
-    let result = annotate(dir.path(), &files);
+    let result = annotate(&root, &files);
 
     // Assert
     assert_eq!(
@@ -569,14 +581,14 @@ fn annotates_an_unfixable_problem_as_an_error_at_its_line() {
 #[test]
 fn annotates_a_mismatched_checksum_as_an_error_at_the_line_to_fix() {
     // Arrange
-    let dir = folder(&[""]);
+    let (_dir, root) = real_folder();
     let files = [(
-        dir.path().join("a.js"),
+        root.join("a.js"),
         vec![fixable(ErrorCode::MismatchedChecksum, "Bad sum", 4)],
     )];
 
     // Act
-    let result = annotate(dir.path(), &files);
+    let result = annotate(&root, &files);
 
     // Assert
     assert_eq!(
@@ -589,14 +601,14 @@ fn annotates_a_mismatched_checksum_as_an_error_at_the_line_to_fix() {
 #[test]
 fn annotates_a_pending_migration_as_a_warning() {
     // Arrange
-    let dir = folder(&[""]);
+    let (_dir, root) = real_folder();
     let files = [(
-        dir.path().join("a.js"),
+        root.join("a.js"),
         vec![fixable(ErrorCode::PendingMigration, "Old", 2)],
     )];
 
     // Act
-    let result = annotate(dir.path(), &files);
+    let result = annotate(&root, &files);
 
     // Assert
     assert_eq!(
@@ -609,11 +621,11 @@ fn annotates_a_pending_migration_as_a_warning() {
 #[test]
 fn annotates_other_fixable_problems_as_warnings() {
     // Arrange
-    let dir = folder(&[""]);
-    let files = [(dir.path().join("a.js"), vec![deletable("Twice", 5)])];
+    let (_dir, root) = real_folder();
+    let files = [(root.join("a.js"), vec![deletable("Twice", 5)])];
 
     // Act
-    let result = annotate(dir.path(), &files);
+    let result = annotate(&root, &files);
 
     // Assert
     assert_eq!(
@@ -625,17 +637,17 @@ fn annotates_other_fixable_problems_as_warnings() {
 #[test]
 fn annotates_the_whole_file_with_the_root_that_stopped_checking_it() {
     // Arrange
-    let dir = folder(&[""]);
+    let (_dir, root) = real_folder();
     let failure = RootMarkerError::NotFound {
         marker: "m".to_owned(),
         from: PathBuf::from("/x"),
     };
     let options = options();
-    let mut log = logger().annotating(dir.path().to_path_buf());
-    let mut sink = OutputSink::new(&options, dir.path(), "checksync", &mut log);
+    let mut log = logger().annotating(root.clone());
+    let mut sink = OutputSink::new(&options, &root, "checksync", &mut log);
 
     // Act
-    sink.add_file(&dir.path().join("a.js"), &[], Some(&failure))
+    sink.add_file(&root.join("a.js"), &[], Some(&failure))
         .unwrap();
     drop(sink);
 
@@ -649,10 +661,10 @@ fn annotates_the_whole_file_with_the_root_that_stopped_checking_it() {
 #[test]
 fn annotates_a_relative_file_as_relative_to_the_working_folder() {
     // Arrange
-    let dir = folder(&[""]);
-    let cwd = dir.path().join("pkg");
+    let (_dir, root) = real_folder();
+    let cwd = root.join("pkg");
     let options = options();
-    let mut log = logger().annotating(dir.path().to_path_buf());
+    let mut log = logger().annotating(root.clone());
     let mut sink = OutputSink::new(&options, &cwd, "checksync", &mut log);
 
     // Act
