@@ -53,8 +53,8 @@ impl OutputSink<'_> {
         }
         let json = self.options.json;
         if !json {
-            // The JavaScript writes this as it starts fixing a file.
-            let message = self.file_message(file, "File has errors; skipping auto-fix", None);
+            // Written as fixing starts, as the JavaScript does.
+            let message = self.file_message(file, "File has errors; applying auto-fix", None);
             self.log.verbose(&|| Some(message.clone()));
         }
         let fixes: Vec<&FixAction> = errors
