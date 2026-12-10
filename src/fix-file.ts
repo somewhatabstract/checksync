@@ -93,11 +93,14 @@ const decodeLine = ({bytes, ending}: RawLine): string =>
  * Write all of the given bytes to the start of a file.
  *
  * @param handle The file to write.
+ * @param file The path of the file, for the error when nothing can be written.
  * @param contents The bytes to write.
  * @returns A promise that resolves once every byte is written.
+ * @throws {Error} If a write writes nothing, rather than retrying forever.
  */
 const writeAll = async (
     handle: fs.promises.FileHandle,
+    file: string,
     contents: Buffer,
 ): Promise<void> => {
     let written = 0;
@@ -108,6 +111,9 @@ const writeAll = async (
             contents.length - written,
             written,
         );
+        if (result.bytesWritten === 0) {
+            throw new Error(`Unable to write to ${file}`);
+        }
         written += result.bytesWritten;
     }
 };
@@ -120,10 +126,11 @@ const writeAll = async (
  *
  * Line endings are kept: each line that isn't fixed is written back byte for
  * byte with its own ending, a replaced line keeps the ending of the line it
- * replaces, and a deleted line takes its ending with it. The one exception is
- * a line ending in a lone `\r` just before a deleted line, which becomes
- * `\r\n` when an empty line ending in `\n` follows, so that the two lines
- * don't run together.
+ * replaces, and a deleted line takes its ending with it. So a file without a
+ * final line break still has none, unless its last line is deleted. The one
+ * exception is a line ending in a lone `\r` that, once the fixes are made, is
+ * followed by an empty line ending in `\n`: it becomes `\r\n`, so that the
+ * two lines don't run together.
  *
  * During a dry run, the fixes are reported but the file isn't changed. The
  * file is still opened for writing, so a file that can't be written fails
@@ -194,7 +201,7 @@ export default async function fixFile(
 
         if (!options.dryRun) {
             const contents = Buffer.concat(output);
-            await writeAll(handle, contents);
+            await writeAll(handle, file, contents);
             await handle.truncate(contents.length);
         }
     } finally {

@@ -341,4 +341,29 @@ describe("#fixFile", () => {
         // Assert
         expect(result.toString()).toBe("NEW\nb\n");
     });
+
+    it("should reject rather than retry forever when a write writes nothing", async () => {
+        // Arrange
+        const file = writeFile("OLD\n");
+        const log = new FileReferenceLogger(file, _NullLogger);
+        const realOpen = fs.promises.open;
+        jest.spyOn(fs.promises, "open").mockImplementationOnce(
+            async (...args) => {
+                const handle = await realOpen(...args);
+                handle.write = (() =>
+                    Promise.resolve({
+                        bytesWritten: 0,
+                        buffer: Buffer.alloc(0),
+                    })) as any;
+                return handle;
+            },
+        );
+        const errors = byDeclaration(replace(1, "OLD", "NEW"));
+
+        // Act
+        const underTest = fixFile(options, file, log, errors);
+
+        // Assert
+        await expect(underTest).rejects.toThrow(`Unable to write to ${file}`);
+    });
 });
