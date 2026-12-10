@@ -51,9 +51,22 @@ pub(crate) fn decode_utf8(bytes: &[u8]) -> String {
 /// original Python sync linter.
 #[must_use]
 pub(crate) fn split_lines(text: &str) -> Vec<Line> {
+    split_line_bytes(text.as_bytes())
+        .into_iter()
+        .map(|(line, ending)| Line {
+            // Lines are split at ASCII bytes, so each is still valid UTF-8
+            // and nothing is replaced.
+            text: String::from_utf8_lossy(line).into_owned(),
+            ending,
+        })
+        .collect()
+}
+
+/// Splits bytes into lines, each with its ending, as [`split_lines`] splits text.
+#[must_use]
+pub(crate) fn split_line_bytes(bytes: &[u8]) -> Vec<(&[u8], LineEnding)> {
     let mut lines = Vec::new();
     let mut start = 0;
-    let bytes = text.as_bytes();
     let mut index = 0;
     while index < bytes.len() {
         let ending = match bytes[index] {
@@ -65,18 +78,12 @@ pub(crate) fn split_lines(text: &str) -> Vec<Line> {
                 continue;
             }
         };
-        lines.push(Line {
-            text: text[start..index].to_owned(),
-            ending,
-        });
+        lines.push((&bytes[start..index], ending));
         index += ending.as_str().len();
         start = index;
     }
-    if start < text.len() {
-        lines.push(Line {
-            text: text[start..].to_owned(),
-            ending: LineEnding::None,
-        });
+    if start < bytes.len() {
+        lines.push((&bytes[start..], LineEnding::None));
     }
     lines
 }
