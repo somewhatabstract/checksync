@@ -17,6 +17,7 @@ describe("#getConformanceCases", () => {
             {
                 id: "examples/an_example.json",
                 args: ["--json", "__examples__/an_example/**"],
+                jsonOutput: true,
             },
             {
                 id: "examples/an_example.autofix-dry-run",

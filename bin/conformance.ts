@@ -198,9 +198,7 @@ const main = (argv: ReadonlyArray<string>): number => {
         const transcript = formatTranscript(testCase, {
             exitCode: result.exitCode,
             // JSON output is compared structurally, and text byte for byte.
-            stdout: testCase.args.includes("--json")
-                ? formatJsonOutput(stdout)
-                : stdout,
+            stdout: testCase.jsonOutput ? formatJsonOutput(stdout) : stdout,
             stderr: normalizeOutput(result.stderr, normalizeOptions),
         });
         const goldenBase = path.join(GOLDEN_DIR, testCase.id);

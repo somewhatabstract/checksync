@@ -42,6 +42,12 @@ export type ConformanceCase = {
      * implementations.
      */
     stderrFirstLineOnly?: boolean;
+
+    /**
+     * Whether the case asks for JSON output, which is compared structurally
+     * rather than byte for byte.
+     */
+    jsonOutput?: boolean;
 };
 
 /**

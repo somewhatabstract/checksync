@@ -60,4 +60,52 @@ describe("#formatJsonOutput", () => {
             expect(result).toBe(output);
         },
     );
+
+    it("should keep the order of the files", () => {
+        // Arrange
+        const output = '{"files": {"b.js": [], "a.js": []}}';
+
+        // Act
+        const result = formatJsonOutput(output);
+
+        // Assert
+        expect(result).toBe(
+            '{\n    "files": {\n        "b.js": [],\n        "a.js": []\n    }\n}\n',
+        );
+    });
+
+    it("should sort the keys of the errors within the files", () => {
+        // Arrange
+        const output = '{"files": {"a.js": [{"reason": "r", "code": "c"}]}}';
+
+        // Act
+        const result = formatJsonOutput(output);
+
+        // Assert
+        expect(result).toBe(
+            "{\n" +
+                '    "files": {\n' +
+                '        "a.js": [\n' +
+                "            {\n" +
+                '                "code": "c",\n' +
+                '                "reason": "r"\n' +
+                "            }\n" +
+                "        ]\n" +
+                "    }\n" +
+                "}\n",
+        );
+    });
+
+    it("should sort a files field that isn't an object like any other", () => {
+        // Arrange
+        const output = '{"files": [{"b": 1, "a": 2}]}';
+
+        // Act
+        const result = formatJsonOutput(output);
+
+        // Assert
+        expect(result).toBe(
+            '{\n    "files": [\n        {\n            "a": 2,\n            "b": 1\n        }\n    ]\n}\n',
+        );
+    });
 });

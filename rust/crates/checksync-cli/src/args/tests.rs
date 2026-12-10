@@ -215,3 +215,75 @@ fn names_the_other_letters_beside_the_short_json_option() {
     // Assert
     assert_eq!(result, "Unknown argument: u");
 }
+
+#[test]
+fn writes_json_when_the_long_option_is_true() {
+    // Arrange
+    let args = ["--json=true"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.json), Ok(true));
+}
+
+#[test]
+fn checks_without_json_when_the_long_option_is_false() {
+    // Arrange
+    let args = ["--json=false"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.json), Ok(false));
+}
+
+#[test]
+fn takes_a_following_false_as_the_json_value() {
+    // Arrange
+    let args = ["--json", "false", "a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Ok(Args {
+            globs: vec!["a.js".to_owned()],
+            json: false
+        })
+    );
+}
+
+#[test]
+fn takes_a_following_true_as_the_json_value() {
+    // Arrange
+    let args = ["--json", "true"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Ok(Args {
+            globs: Vec::new(),
+            json: true
+        })
+    );
+}
+
+#[test]
+fn checks_without_json_for_the_negated_option() {
+    // Arrange
+    let args = ["--json", "--no-json"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.json), Ok(false));
+}

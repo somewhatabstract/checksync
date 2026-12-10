@@ -38,7 +38,9 @@ pub(crate) struct Args {
 ///
 /// `args` are the arguments after the program's own path. Every argument
 /// that doesn't start with `-` is a glob, as is every argument after `--`
-/// and a lone `-`. The only option recognized so far is `--json`, or `-j`.
+/// and a lone `-`. The only option recognized so far is `--json`, or `-j`,
+/// which takes `true` or `false` as yargs takes a boolean: after `=`, or as
+/// the next argument. `--no-json` turns it off.
 ///
 /// # Errors
 ///
@@ -47,12 +49,18 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
     let mut globs = IndexSet::new();
     let mut names = IndexSet::new();
     let mut json = false;
-    let mut args = args.into_iter();
+    let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
             globs.extend(args.by_ref());
         } else if arg == "--json" {
-            json = true;
+            json = args
+                .next_if(|next| next == "true" || next == "false")
+                .is_none_or(|value| value == "true");
+        } else if let Some(value) = arg.strip_prefix("--json=") {
+            json = value != "false";
+        } else if arg == "--no-json" {
+            json = false;
         } else if let Some(long) = arg.strip_prefix("--") {
             let name = long.split_once('=').map_or(long, |(name, _)| name);
             names.insert(name.to_owned());
