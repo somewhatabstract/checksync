@@ -193,6 +193,30 @@ fn gives_the_command_that_fixes_tags_relative_to_the_working_folder() {
 }
 
 #[test]
+fn writes_only_the_report_for_a_dry_run_with_json() {
+    // Arrange
+    let (_dir, cwd) = folder(&[
+        ("package.json", "{}"),
+        ("a.js", "// sync-start:x 1 b.js\na\n// sync-end:x\n"),
+        ("b.js", "// sync-start:x 2 a.js\nb\n// sync-end:x\n"),
+    ]);
+    let options = Options {
+        auto_fix: AutoFix::DryRun,
+        json: true,
+        ..options(&["*.js"])
+    };
+
+    // Act
+    let ((out, _), _) = run(&options, &cwd);
+
+    // Assert
+    assert!(
+        serde_json::from_str::<serde_json::Value>(&out).is_ok(),
+        "{out}"
+    );
+}
+
+#[test]
 fn says_that_a_dry_run_changes_no_files_before_anything_else() {
     // Arrange
     let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", "no tags\n")]);

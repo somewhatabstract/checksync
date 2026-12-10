@@ -321,3 +321,51 @@ fn still_fixes_a_file_with_json() {
     // Assert
     assert_eq!(fs::read_to_string(&file).unwrap(), "// new\ncode\n");
 }
+
+/// Reports `a.js` with `errors` as JSON with `options`, and returns the report's `fixed` value.
+fn fixed_in_json_report(options: Options, errors: Vec<ErrorDetails>) -> Option<serde_json::Value> {
+    let (dir, file) = stale_file();
+    let options = Options {
+        json: true,
+        ..options
+    };
+    let ((stdout, _), _) = run(dir.path(), &options, &[(file, errors)]);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    report.get("fixed").cloned()
+}
+
+#[test]
+fn lists_the_files_fixed_in_json() {
+    // Act
+    let result = fixed_in_json_report(fixing(), vec![stale()]);
+
+    // Assert
+    assert_eq!(result, Some(serde_json::json!(["a.js"])));
+}
+
+#[test]
+fn does_not_list_a_file_with_a_problem_that_cannot_be_fixed_in_json() {
+    // Act
+    let result = fixed_in_json_report(fixing(), vec![stale(), unfixable("Broken", None)]);
+
+    // Assert
+    assert_eq!(result, Some(serde_json::json!([])));
+}
+
+#[test]
+fn leaves_out_the_files_fixed_in_json_for_a_dry_run() {
+    // Act
+    let result = fixed_in_json_report(dry_run(), vec![stale()]);
+
+    // Assert
+    assert_eq!(result, None);
+}
+
+#[test]
+fn leaves_out_the_files_fixed_in_json_when_not_fixing() {
+    // Act
+    let result = fixed_in_json_report(options(), vec![stale()]);
+
+    // Assert
+    assert_eq!(result, None);
+}
