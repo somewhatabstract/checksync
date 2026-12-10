@@ -160,6 +160,14 @@ impl FixAction {
         }
     }
 
+    /// Returns what the fix does, for showing to the user.
+    #[must_use]
+    pub(crate) fn description(&self) -> &str {
+        match self {
+            Self::Delete { description, .. } | Self::Replace { description, .. } => description,
+        }
+    }
+
     /// Returns the tag declaration the fix changes, the line's current text.
     #[must_use]
     pub(crate) fn declaration(&self) -> &str {

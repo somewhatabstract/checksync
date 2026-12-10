@@ -6,7 +6,7 @@ use tempfile::TempDir;
 use super::{check_sync, run as run_from};
 use crate::exit_code::ExitCode;
 use crate::marker_cache::real_path;
-use crate::options::Options;
+use crate::options::{AutoFix, Options};
 use crate::output::{Format, Logger};
 
 fn options(include_globs: &[&str]) -> Options {
@@ -19,6 +19,7 @@ fn options(include_globs: &[&str]) -> Options {
         root_marker: None,
         migration: None,
         json: false,
+        auto_fix: AutoFix::Off,
     }
 }
 
@@ -187,5 +188,51 @@ fn gives_the_command_that_fixes_tags_relative_to_the_working_folder() {
     assert_eq!(
         fix,
         format!("  {} -c \"//\" -u a.js b.js", command.display())
+    );
+}
+
+#[test]
+fn says_that_a_dry_run_changes_no_files_before_anything_else() {
+    // Arrange
+    let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", "no tags\n")]);
+    let options = Options {
+        auto_fix: AutoFix::DryRun,
+        ..options(&["*.js"])
+    };
+
+    // Act
+    let ((out, _), _) = run(&options, &cwd);
+
+    // Assert
+    assert_eq!(
+        out,
+        "Info     DRY-RUN: Files will not be modified\n🎉  Everything is in sync!\n"
+    );
+}
+
+#[test]
+fn fixes_the_tags_of_the_files_checked() {
+    // Arrange
+    let (_dir, cwd) = folder(&[
+        ("package.json", "{}"),
+        ("a.js", "// sync-start:x 1 b.js\na\n// sync-end:x\n"),
+        ("b.js", "// sync-start:x 2 a.js\nb\n// sync-end:x\n"),
+    ]);
+    let options = Options {
+        auto_fix: AutoFix::On,
+        ..options(&["*.js"])
+    };
+    run(&options, &cwd);
+
+    // Act
+    let result = run(&options, &cwd);
+
+    // Assert
+    assert_eq!(
+        result,
+        (
+            ("🎉  Everything is in sync!\n".to_owned(), String::new()),
+            ExitCode::Success
+        )
     );
 }

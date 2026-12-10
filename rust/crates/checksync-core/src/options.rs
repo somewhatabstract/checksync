@@ -25,6 +25,27 @@ pub struct Options {
     pub(crate) migration: Option<MigrationOptions>,
     /// Whether to write the problems found as JSON rather than as text.
     pub(crate) json: bool,
+    /// Whether to fix the tags of files whose problems can all be fixed.
+    pub(crate) auto_fix: AutoFix,
+}
+
+/// Whether a run fixes the tags of files whose problems can all be fixed.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the command line asks for fixes in a later change"
+    )
+)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AutoFix {
+    /// Problems are reported, and nothing is fixed.
+    Off,
+    /// Tags are fixed, as `--update-tags` asks.
+    On,
+    /// The fixes that would be made are reported, but no file is changed,
+    /// as `--update-tags --dry-run` asks.
+    DryRun,
 }
 
 impl Options {
@@ -32,8 +53,8 @@ impl Options {
     ///
     /// Every other setting is checksync's default: tags start with `#`, `//`
     /// or `{/*`, `.gitignore` files name the files to leave out, tagged
-    /// blocks can't be empty, and there's no migration. With no globs, every
-    /// file below the working folder is checked.
+    /// blocks can't be empty, there's no migration, and no tags are fixed.
+    /// With no globs, every file below the working folder is checked.
     #[must_use]
     pub fn new(include_globs: Vec<String>) -> Self {
         let include_globs = if include_globs.is_empty() {
@@ -50,6 +71,7 @@ impl Options {
             root_marker: None,
             migration: None,
             json: false,
+            auto_fix: AutoFix::Off,
         }
     }
 
@@ -62,7 +84,7 @@ impl Options {
 
 #[cfg(test)]
 mod tests {
-    use super::Options;
+    use super::{AutoFix, Options};
 
     #[test]
     fn checks_the_given_globs() {
@@ -108,6 +130,7 @@ mod tests {
                 root_marker: None,
                 migration: None,
                 json: false,
+                auto_fix: AutoFix::Off,
             }
         );
     }

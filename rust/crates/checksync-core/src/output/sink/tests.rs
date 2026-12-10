@@ -3,14 +3,15 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
-use super::{DifferentRootsError, OutputSink, js_sorted};
+use super::{DifferentRootsError, OutputSink, SinkError, js_sorted};
 use crate::errors::{ErrorCode, ErrorDetails, ErrorLocation, FixAction};
 use crate::exit_code::ExitCode;
 use crate::marker_cache::real_path;
-use crate::options::Options;
+use crate::options::{AutoFix, Options};
 use crate::output::{Format, Logger};
 use crate::types::RootMarkerError;
 
+mod autofix;
 mod json;
 
 type TestLogger = Logger<Vec<u8>, Vec<u8>>;
@@ -25,6 +26,7 @@ fn options() -> Options {
         root_marker: None,
         migration: None,
         json: false,
+        auto_fix: AutoFix::Off,
     }
 }
 
@@ -283,11 +285,11 @@ fn refuses_a_file_with_the_same_path_from_another_root() {
     // Assert
     assert_eq!(
         result,
-        Err(DifferentRootsError {
+        Err(SinkError::DifferentRoots(DifferentRootsError {
             file: PathBuf::from("two").join("a.js"),
             other_file: PathBuf::from("one").join("a.js"),
             root_marker: "package.json".to_owned(),
-        })
+        }))
     );
 }
 
@@ -313,7 +315,10 @@ fn names_the_configured_root_marker_when_refusing_a_file() {
     let result = sink.add_file(&dir.path().join("two").join("a.js"), &[], None);
 
     // Assert
-    assert_eq!(result.unwrap_err().root_marker, ".root");
+    let Err(SinkError::DifferentRoots(error)) = result else {
+        panic!("expected a different roots error, got {result:?}");
+    };
+    assert_eq!(error.root_marker, ".root");
 }
 
 #[test]
@@ -552,9 +557,13 @@ fn real_folder() -> (TempDir, PathBuf) {
 
 /// Reports `files` with their errors, annotating them, and returns standard output.
 fn annotate(cwd: &Path, files: &[(PathBuf, Vec<ErrorDetails>)]) -> String {
-    let options = options();
+    annotate_with(cwd, &options(), files)
+}
+
+/// Reports `files` with their errors under `options`, annotating them, and returns standard output.
+fn annotate_with(cwd: &Path, options: &Options, files: &[(PathBuf, Vec<ErrorDetails>)]) -> String {
     let mut log = logger().annotating(cwd.to_path_buf());
-    let mut sink = OutputSink::new(&options, cwd, "checksync", &mut log);
+    let mut sink = OutputSink::new(options, cwd, "checksync", &mut log);
     for (file, errors) in files {
         sink.add_file(file, errors, None).unwrap();
     }
