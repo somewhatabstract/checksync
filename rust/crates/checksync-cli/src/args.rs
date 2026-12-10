@@ -25,25 +25,42 @@ impl fmt::Display for UnknownArgsError {
 
 impl std::error::Error for UnknownArgsError {}
 
-/// Returns the globs a command line gives, each once, in the order first given.
+/// What a command line asks checksync to do.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Args {
+    /// The globs of the files to check, each once, in the order first given.
+    pub(crate) globs: Vec<String>,
+    /// Whether to write the problems found as JSON, as `--json` or `-j` asks.
+    pub(crate) json: bool,
+}
+
+/// Returns what a command line asks for.
 ///
 /// `args` are the arguments after the program's own path. Every argument
 /// that doesn't start with `-` is a glob, as is every argument after `--`
-/// and a lone `-`.
+/// and a lone `-`. The only option recognized so far is `--json`, or `-j`,
+/// which takes `true` or `false` as yargs takes a boolean: after `=`, or as
+/// the next argument. `--no-json` turns it off.
 ///
 /// # Errors
 ///
-/// Returns an [`UnknownArgsError`] naming every option given, since no
-/// option is recognized yet.
-pub(crate) fn parse_args(
-    args: impl IntoIterator<Item = String>,
-) -> Result<Vec<String>, UnknownArgsError> {
+/// Returns an [`UnknownArgsError`] naming every other option given.
+pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, UnknownArgsError> {
     let mut globs = IndexSet::new();
     let mut names = IndexSet::new();
-    let mut args = args.into_iter();
+    let mut json = false;
+    let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
             globs.extend(args.by_ref());
+        } else if arg == "--json" {
+            json = args
+                .next_if(|next| next == "true" || next == "false")
+                .is_none_or(|value| value == "true");
+        } else if let Some(value) = arg.strip_prefix("--json=") {
+            json = value != "false";
+        } else if arg == "--no-json" {
+            json = false;
         } else if let Some(long) = arg.strip_prefix("--") {
             let name = long.split_once('=').map_or(long, |(name, _)| name);
             names.insert(name.to_owned());
@@ -51,13 +68,22 @@ pub(crate) fn parse_args(
                 names.insert(camel_case(name));
             }
         } else if let Some(short) = arg.strip_prefix('-').filter(|short| !short.is_empty()) {
-            names.extend(short.chars().map(String::from));
+            for letter in short.chars() {
+                if letter == 'j' {
+                    json = true;
+                } else {
+                    names.insert(letter.to_string());
+                }
+            }
         } else {
             globs.insert(arg);
         }
     }
     if names.is_empty() {
-        Ok(globs.into_iter().collect())
+        Ok(Args {
+            globs: globs.into_iter().collect(),
+            json,
+        })
     } else {
         Err(UnknownArgsError {
             names: names.into_iter().collect(),

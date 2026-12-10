@@ -22,6 +22,7 @@ mod options;
 mod output;
 mod parse_file;
 mod relative_path;
+mod release;
 mod separators;
 #[cfg(test)]
 mod tests;
@@ -31,3 +32,4 @@ pub use check_sync::run;
 pub use exit_code::ExitCode;
 pub use options::Options;
 pub use output::{Annotation, Format, Level, Log, Logger};
+pub use release::{VERSION, platform};

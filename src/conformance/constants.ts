@@ -1,3 +1,4 @@
+import removeJsonField from "./remove-json-field";
 import {ConformanceCase, IntentionalDifference} from "./types";
 
 /**
@@ -301,6 +302,15 @@ export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
                 /^checksync \d+\.\d+\.\d+\S* \([^()\s]+\)\r?\n/,
                 "",
             ),
+        }),
+    },
+    {
+        description:
+            "The Rust checksync's `--json` output names the platform it " +
+            "runs as in a top-level `platform` field (#2626).",
+        remove: (result) => ({
+            ...result,
+            stdout: removeJsonField(result.stdout, "platform"),
         }),
     },
 ];

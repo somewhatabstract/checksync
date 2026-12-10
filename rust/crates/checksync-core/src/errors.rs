@@ -3,6 +3,8 @@
 mod tag_errors;
 mod target_errors;
 
+use serde::{Serialize, Serializer};
+
 pub(crate) use target_errors::ChecksumUpdate;
 
 /// A kind of problem checksync reports.
@@ -85,14 +87,27 @@ impl ErrorCode {
     }
 }
 
+impl Serialize for ErrorCode {
+    /// Writes the code as it appears in checksync's output.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
 /// Where in a file an error was found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+///
+/// It's written to JSON as the JavaScript writes it, leaving out the columns
+/// that aren't known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct ErrorLocation {
     /// The 1-based line.
     pub line: usize,
     /// The column the problem starts at, if known.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub start_column: Option<usize>,
     /// The column the problem ends at, if known.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub end_column: Option<usize>,
 }
 
@@ -109,7 +124,10 @@ impl ErrorLocation {
 }
 
 /// A change to one line of a file that fixes an error.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// It's written to JSON as the JavaScript writes it, with its kind as `type`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
 pub(crate) enum FixAction {
     /// A fix that deletes the line.
     Delete {
@@ -144,18 +162,24 @@ impl FixAction {
 }
 
 /// A problem checksync found, with where it is and how to fix it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// It's written to JSON as the JavaScript writes it: a missing marker id is
+/// `null`, and a missing location or fix is left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct ErrorDetails {
     /// The id of the marker the error belongs to.
     ///
     /// `None` if it doesn't belong to one, such as a malformed tag.
+    #[serde(rename = "markerID")]
     pub marker_id: Option<String>,
     /// The message shown to the user.
     pub reason: String,
     /// The kind of error.
     pub code: ErrorCode,
     /// Where the error is, if it has a location.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<ErrorLocation>,
     /// How to fix the error, if it can be fixed automatically.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub fix: Option<FixAction>,
 }

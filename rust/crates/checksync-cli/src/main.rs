@@ -46,7 +46,8 @@ fn main() -> std::process::ExitCode {
 /// error, and they're colored when `color` is `true`. When `annotate_from`
 /// is a folder, each problem is also annotated for GitHub Actions, with its
 /// file's path relative to that folder. A relative or empty folder is taken
-/// from the process's working folder, not from `cwd`.
+/// from the process's working folder, not from `cwd`. With `--json`, nothing
+/// is annotated, since annotations would break the JSON.
 ///
 /// The running version and platform are written to `err` before anything
 /// else, even when the command line is wrong, since a stale binary that
@@ -64,18 +65,18 @@ fn run(
     // Like the logger, a line that can't be written is dropped.
     let _ = writeln!(err, "{}", version_line());
     let mut log = Logger::new(out, err, Format::new(color), false);
-    if let Some(workspace) = annotate_from {
-        // Once `--json` is supported, it must leave annotations off: they're
-        // written to the standard output, where they'd break the JSON.
-        log = log.annotating(workspace);
-    }
-    let include_globs = match parse_args(args.map(|arg| arg.to_string_lossy().into_owned())) {
-        Ok(globs) => globs,
+    let parsed = match parse_args(args.map(|arg| arg.to_string_lossy().into_owned())) {
+        Ok(parsed) => parsed,
         Err(error) => {
             log.error(&error.to_string());
             return ExitCode::UnknownArgs;
         }
     };
+    // `--json` leaves annotations off: they're written to the standard
+    // output, where they'd break the JSON.
+    if let Some(workspace) = annotate_from.filter(|_| !parsed.json) {
+        log = log.annotating(workspace);
+    }
     let cwd = match cwd {
         Ok(cwd) => cwd,
         Err(error) => {
@@ -83,7 +84,8 @@ fn run(
             return ExitCode::Catastrophic;
         }
     };
-    checksync_core::run(&Options::new(include_globs), &cwd, &launched_as, &mut log)
+    let options = Options::new(parsed.globs).with_json(parsed.json);
+    checksync_core::run(&options, &cwd, &launched_as, &mut log)
 }
 
 #[cfg(test)]

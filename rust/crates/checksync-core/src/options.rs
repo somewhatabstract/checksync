@@ -23,6 +23,8 @@ pub struct Options {
     pub(crate) root_marker: Option<String>,
     /// The migration to suggest for tags whose targets it matches, if any.
     pub(crate) migration: Option<MigrationOptions>,
+    /// Whether to write the problems found as JSON rather than as text.
+    pub(crate) json: bool,
 }
 
 impl Options {
@@ -47,7 +49,14 @@ impl Options {
             allow_empty_tags: false,
             root_marker: None,
             migration: None,
+            json: false,
         }
+    }
+
+    /// Returns these settings, writing the problems found as JSON when `json` is `true`.
+    #[must_use]
+    pub fn with_json(self, json: bool) -> Self {
+        Self { json, ..self }
     }
 }
 
@@ -98,7 +107,20 @@ mod tests {
                 allow_empty_tags: false,
                 root_marker: None,
                 migration: None,
+                json: false,
             }
         );
+    }
+
+    #[test]
+    fn writes_json_when_asked() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_json(true);
+
+        // Assert
+        assert!(options.json);
     }
 }

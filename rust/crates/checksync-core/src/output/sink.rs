@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use indexmap::IndexSet;
+use indexmap::{IndexMap, IndexSet};
 
 use super::{Annotation, Level, Log};
 use crate::errors::{ErrorCode, ErrorDetails};
@@ -14,6 +14,7 @@ use crate::node_path::node_relative;
 use crate::options::Options;
 use crate::relative_path::{DEFAULT_ROOT_MARKER, root_relative_path};
 use crate::types::RootMarkerError;
+use report::JsonReport;
 
 /// The comment styles checksync recognizes when none are configured.
 const DEFAULT_COMMENTS: [&str; 3] = ["#", "//", "{/*"];
@@ -55,6 +56,9 @@ impl std::error::Error for DifferentRootsError {}
 /// Problems that can't be fixed automatically are written as errors as
 /// they're reported. Fixable ones are written as mismatches, migrations or
 /// warnings. Paths are shown relative to the working folder.
+///
+/// When the options ask for JSON, nothing is written for each problem.
+/// Instead, the summary is a JSON report of every problem, by file.
 pub(crate) struct OutputSink<'a> {
     options: &'a Options,
     cwd: &'a Path,
@@ -64,6 +68,9 @@ pub(crate) struct OutputSink<'a> {
     files_by_key: HashMap<PathBuf, PathBuf>,
     fixable_files: IndexSet<PathBuf>,
     unfixable_files: IndexSet<PathBuf>,
+    /// The problems in each file that has any, by its path from its root,
+    /// kept only for a JSON report.
+    errors_by_file: IndexMap<String, Vec<ErrorDetails>>,
 }
 
 impl<'a> OutputSink<'a> {
@@ -87,6 +94,7 @@ impl<'a> OutputSink<'a> {
             files_by_key: HashMap::new(),
             fixable_files: IndexSet::new(),
             unfixable_files: IndexSet::new(),
+            errors_by_file: IndexMap::new(),
         }
     }
 
@@ -142,6 +150,10 @@ impl<'a> OutputSink<'a> {
         // A file without problems isn't remembered, so a file with the same
         // path from another root can still be reported.
         if !errors.is_empty() {
+            if self.options.json {
+                self.errors_by_file
+                    .insert(key.to_string_lossy().into_owned(), errors.to_vec());
+            }
             self.files_by_key.insert(key, file.to_path_buf());
         }
         Ok(())
@@ -154,8 +166,14 @@ impl<'a> OutputSink<'a> {
     /// fixed. Problems that can't be fixed exit with
     /// [`ExitCode::ParseErrors`], and fixable ones with
     /// [`ExitCode::DesynchronizedBlocks`].
+    ///
+    /// When the options ask for JSON, the summary is the JSON report instead,
+    /// written as a message, after an error if any problem can't be fixed.
     #[must_use]
     pub(crate) fn end(self) -> ExitCode {
+        if self.options.json {
+            return self.end_json();
+        }
         if !self.fixable_files.is_empty() {
             let heading = if self.unfixable_files.is_empty() {
                 "🛠  Desynchronized blocks detected. Check them and update as required before \
@@ -182,23 +200,51 @@ impl<'a> OutputSink<'a> {
                 .group("🛑  Unfixable errors found. Fix the errors in these files and try again.");
             self.log.log(&files.join("\n"));
             self.log.group_end();
-            return ExitCode::ParseErrors;
         }
-        if !self.fixable_files.is_empty() {
-            return ExitCode::DesynchronizedBlocks;
+        let code = self.exit_code();
+        if code == ExitCode::Success {
+            self.log.log("🎉  Everything is in sync!");
         }
-        self.log.log("🎉  Everything is in sync!");
-        ExitCode::Success
+        code
     }
 
-    /// Records one problem in `file`, and writes it.
+    /// Writes the JSON report of the problems reported, and returns the code to exit with.
+    fn end_json(self) -> ExitCode {
+        if !self.unfixable_files.is_empty() {
+            self.log
+                .error("🛑  Unfixable errors found. Fix the errors and try again.");
+        }
+        let report = JsonReport::new(self.full_launch_string(), &self.errors_by_file);
+        self.log.log(&report.to_json());
+        self.exit_code()
+    }
+
+    /// Returns the code to exit with for the problems reported.
+    fn exit_code(&self) -> ExitCode {
+        if !self.unfixable_files.is_empty() {
+            ExitCode::ParseErrors
+        } else if !self.fixable_files.is_empty() {
+            ExitCode::DesynchronizedBlocks
+        } else {
+            ExitCode::Success
+        }
+    }
+
+    /// Records one problem in `file`, and writes it unless the options ask for JSON.
     ///
     /// It's annotated as well, at the level its message is written at, with
     /// mismatched checksums as errors.
     fn add_error(&mut self, file: &Path, error: &ErrorDetails) {
+        if error.fix.is_some() {
+            self.fixable_files.insert(file.to_path_buf());
+        } else {
+            self.unfixable_files.insert(file.to_path_buf());
+        }
+        if self.options.json {
+            return;
+        }
         let format = self.log.format();
         let (level, line) = if let Some(fix) = &error.fix {
-            self.fixable_files.insert(file.to_path_buf());
             let line = Some(fix.line());
             let message = self.file_message(file, &error.reason, line);
             match error.code {
@@ -216,7 +262,6 @@ impl<'a> OutputSink<'a> {
                 }
             }
         } else {
-            self.unfixable_files.insert(file.to_path_buf());
             let line = error.location.map(|location| location.line);
             let message = self.file_message(file, &error.reason, line);
             self.log.error(&message);
@@ -289,5 +334,6 @@ fn js_sorted<S: AsRef<str>>(values: &[S]) -> Vec<&str> {
     sorted
 }
 
+mod report;
 #[cfg(test)]
 mod tests;

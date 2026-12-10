@@ -1,8 +1,13 @@
-use super::{UnknownArgsError, parse_args};
+use super::{Args, UnknownArgsError, parse_args};
 
 /// Parses `args` as given after the program's path.
-fn parse(args: &[&str]) -> Result<Vec<String>, UnknownArgsError> {
+fn parse(args: &[&str]) -> Result<Args, UnknownArgsError> {
     parse_args(args.iter().map(|&arg| arg.to_owned()))
+}
+
+/// Returns the globs `args` give.
+fn globs(args: &[&str]) -> Vec<String> {
+    parse(args).unwrap().globs
 }
 
 /// Returns the message for the unknown options in `args`.
@@ -16,10 +21,10 @@ fn gives_the_globs_in_order() {
     let args = ["b/**", "a.js"];
 
     // Act
-    let result = parse(&args);
+    let result = globs(&args);
 
     // Assert
-    assert_eq!(result, Ok(vec!["b/**".to_owned(), "a.js".to_owned()]));
+    assert_eq!(result, vec!["b/**".to_owned(), "a.js".to_owned()]);
 }
 
 #[test]
@@ -28,10 +33,10 @@ fn gives_a_repeated_glob_once() {
     let args = ["a.js", "b.js", "a.js"];
 
     // Act
-    let result = parse(&args);
+    let result = globs(&args);
 
     // Assert
-    assert_eq!(result, Ok(vec!["a.js".to_owned(), "b.js".to_owned()]));
+    assert_eq!(result, vec!["a.js".to_owned(), "b.js".to_owned()]);
 }
 
 #[test]
@@ -40,10 +45,10 @@ fn gives_no_globs_for_no_arguments() {
     let args = [];
 
     // Act
-    let result = parse(&args);
+    let result = globs(&args);
 
     // Assert
-    assert_eq!(result, Ok(Vec::new()));
+    assert_eq!(result, Vec::<String>::new());
 }
 
 #[test]
@@ -52,10 +57,10 @@ fn takes_a_lone_dash_as_a_glob() {
     let args = ["-"];
 
     // Act
-    let result = parse(&args);
+    let result = globs(&args);
 
     // Assert
-    assert_eq!(result, Ok(vec!["-".to_owned()]));
+    assert_eq!(result, vec!["-".to_owned()]);
 }
 
 #[test]
@@ -64,29 +69,25 @@ fn takes_everything_after_a_double_dash_as_globs() {
     let args = ["a.js", "--", "--json", "-u"];
 
     // Act
-    let result = parse(&args);
+    let result = globs(&args);
 
     // Assert
     assert_eq!(
         result,
-        Ok(vec![
-            "a.js".to_owned(),
-            "--json".to_owned(),
-            "-u".to_owned()
-        ])
+        vec!["a.js".to_owned(), "--json".to_owned(), "-u".to_owned()]
     );
 }
 
 #[test]
 fn names_one_unknown_option() {
     // Arrange
-    let args = ["--json", "a.js"];
+    let args = ["--cwd", "a.js"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown argument: json");
+    assert_eq!(result, "Unknown argument: cwd");
 }
 
 #[test]
@@ -128,13 +129,13 @@ fn names_each_letter_of_short_options() {
 #[test]
 fn names_every_unknown_option_in_order() {
     // Arrange
-    let args = ["--json", "a.js", "-u"];
+    let args = ["--cwd", "a.js", "-u"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown arguments: json, u");
+    assert_eq!(result, "Unknown arguments: cwd, u");
 }
 
 #[test]
@@ -159,4 +160,130 @@ fn camel_cases_past_repeated_dashes() {
 
     // Assert
     assert_eq!(result, "Unknown arguments: a--b-, aB");
+}
+
+#[test]
+fn checks_without_json_by_default() {
+    // Arrange
+    let args = ["a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.json), Ok(false));
+}
+
+#[test]
+fn writes_json_for_the_long_option() {
+    // Arrange
+    let args = ["--json", "a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Ok(Args {
+            globs: vec!["a.js".to_owned()],
+            json: true
+        })
+    );
+}
+
+#[test]
+fn writes_json_for_the_short_option() {
+    // Arrange
+    let args = ["-j"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.json), Ok(true));
+}
+
+#[test]
+fn names_the_other_letters_beside_the_short_json_option() {
+    // Arrange
+    let args = ["-ju"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown argument: u");
+}
+
+#[test]
+fn writes_json_when_the_long_option_is_true() {
+    // Arrange
+    let args = ["--json=true"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.json), Ok(true));
+}
+
+#[test]
+fn checks_without_json_when_the_long_option_is_false() {
+    // Arrange
+    let args = ["--json=false"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.json), Ok(false));
+}
+
+#[test]
+fn takes_a_following_false_as_the_json_value() {
+    // Arrange
+    let args = ["--json", "false", "a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Ok(Args {
+            globs: vec!["a.js".to_owned()],
+            json: false
+        })
+    );
+}
+
+#[test]
+fn takes_a_following_true_as_the_json_value() {
+    // Arrange
+    let args = ["--json", "true"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Ok(Args {
+            globs: Vec::new(),
+            json: true
+        })
+    );
+}
+
+#[test]
+fn checks_without_json_for_the_negated_option() {
+    // Arrange
+    let args = ["--json", "--no-json"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.json), Ok(false));
 }
