@@ -6,6 +6,7 @@
 
 mod build;
 mod file_errors;
+mod json;
 #[cfg(all(test, unix))]
 mod link_tests;
 mod real_path;
@@ -230,6 +231,7 @@ mod tests {
             migration: None,
             json: false,
             auto_fix: AutoFix::Off,
+            output_cache: None,
         }
     }
 

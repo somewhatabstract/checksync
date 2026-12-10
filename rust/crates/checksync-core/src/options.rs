@@ -1,5 +1,7 @@
 //! The settings for a checksync run.
 
+use std::path::PathBuf;
+
 use crate::migration::MigrationOptions;
 
 /// The settings for a checksync run that the core logic reads.
@@ -27,6 +29,11 @@ pub struct Options {
     pub(crate) json: bool,
     /// Whether to fix the tags of files whose problems can all be fixed.
     pub(crate) auto_fix: AutoFix,
+    /// The file to write the marker cache to, instead of checking the tags.
+    ///
+    /// A relative path is relative to the working folder. With `json`, the
+    /// cache is written to the standard output instead.
+    pub(crate) output_cache: Option<PathBuf>,
 }
 
 /// Whether a run fixes the tags of files whose problems can all be fixed.
@@ -65,6 +72,7 @@ impl Options {
             migration: None,
             json: false,
             auto_fix: AutoFix::Off,
+            output_cache: None,
         }
     }
 
@@ -139,6 +147,7 @@ mod tests {
                 migration: None,
                 json: false,
                 auto_fix: AutoFix::Off,
+                output_cache: None,
             }
         );
     }
