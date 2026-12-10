@@ -38,7 +38,7 @@ const sortKeys = (
 /**
  * Format JSON output so that it can be compared structurally.
  *
- * Output that is a JSON object is written again with every object's keys
+ * Output that is JSON is written again with every object's keys
  * sorted and an indent of four spaces, so that neither the order of keys nor
  * the spacing affects the comparison. The one exception is the top-level
  * `files` object, whose files stay in the order checksync reported them,
