@@ -1,7 +1,7 @@
-use super::{Args, UnknownArgsError, parse_args};
+use super::{Args, ArgsError, Migrate, parse_args};
 
 /// Parses `args` as given after the program's path.
-fn parse(args: &[&str]) -> Result<Args, UnknownArgsError> {
+fn parse(args: &[&str]) -> Result<Args, ArgsError> {
     parse_args(args.iter().map(|&arg| arg.to_owned()))
 }
 
@@ -187,7 +187,8 @@ fn writes_json_for_the_long_option() {
         result,
         Ok(Args {
             globs: vec!["a.js".to_owned()],
-            json: true
+            json: true,
+            migrate: None,
         })
     );
 }
@@ -208,6 +209,139 @@ fn writes_json_for_the_short_option() {
 fn names_the_other_letters_beside_the_short_json_option() {
     // Arrange
     let args = ["-ju"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown argument: u");
+}
+
+#[test]
+fn migrates_nothing_by_default() {
+    // Arrange
+    let args = ["a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.migrate), Ok(None));
+}
+
+#[test]
+fn migrates_all_tags_with_the_next_argument() {
+    // Arrange
+    let args = ["--migrate", "all", "a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Ok(Args {
+            globs: vec!["a.js".to_owned()],
+            json: false,
+            migrate: Some(Migrate::All),
+        })
+    );
+}
+
+#[test]
+fn migrates_missing_tags_with_a_value_after_an_equals_sign() {
+    // Arrange
+    let args = ["--migrate=missing"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.migrate), Ok(Some(Migrate::Missing)));
+}
+
+#[test]
+fn uses_the_last_migrate_value() {
+    // Arrange
+    let args = ["--migrate=all", "--migrate", "missing"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.migrate), Ok(Some(Migrate::Missing)));
+}
+
+#[test]
+fn names_an_invalid_migrate_value_and_the_choices() {
+    // Arrange
+    let args = ["--migrate", "bogus", "a.js"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        "Invalid values:\n  Argument: migrate, Given: \"bogus\", Choices: \"all\", \"missing\""
+    );
+}
+
+#[test]
+fn gives_migrate_no_value_when_an_option_follows() {
+    // Arrange
+    let args = ["--migrate", "--json"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Err(ArgsError::InvalidMigrate {
+            given: String::new()
+        })
+    );
+}
+
+#[test]
+fn gives_migrate_no_value_at_the_end() {
+    // Arrange
+    let args = ["--migrate"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Err(ArgsError::InvalidMigrate {
+            given: String::new()
+        })
+    );
+}
+
+#[test]
+fn reports_the_first_invalid_migrate_value() {
+    // Arrange
+    let args = ["--migrate=one", "--migrate=two"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Err(ArgsError::InvalidMigrate {
+            given: "one".to_owned()
+        })
+    );
+}
+
+#[test]
+fn reports_unknown_options_before_an_invalid_migrate_value() {
+    // Arrange
+    let args = ["--migrate=bogus", "-u"];
 
     // Act
     let result = message(&args);
@@ -250,11 +384,8 @@ fn takes_a_following_false_as_the_json_value() {
 
     // Assert
     assert_eq!(
-        result,
-        Ok(Args {
-            globs: vec!["a.js".to_owned()],
-            json: false
-        })
+        result.map(|args| (args.globs, args.json)),
+        Ok((vec!["a.js".to_owned()], false))
     );
 }
 
@@ -268,11 +399,8 @@ fn takes_a_following_true_as_the_json_value() {
 
     // Assert
     assert_eq!(
-        result,
-        Ok(Args {
-            globs: Vec::new(),
-            json: true
-        })
+        result.map(|args| (args.globs, args.json)),
+        Ok((Vec::new(), true))
     );
 }
 

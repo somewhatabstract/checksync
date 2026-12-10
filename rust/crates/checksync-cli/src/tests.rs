@@ -222,3 +222,27 @@ fn does_not_annotate_json() {
     // Assert
     assert!(!out.contains("::"));
 }
+
+#[test]
+fn reports_an_invalid_migrate_value() {
+    // Arrange
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "--migrate", "bogus", "a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(code, ExitCode::UnknownArgs);
+}
+
+#[test]
+fn checks_as_usual_with_a_migrate_mode_but_no_mappings() {
+    // Arrange
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "--migrate", "all", "a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(code, ExitCode::Success);
+}

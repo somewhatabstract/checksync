@@ -4,26 +4,52 @@ use std::fmt;
 
 use indexmap::IndexSet;
 
-/// The options on a command line that checksync doesn't recognize.
+/// Why a command line can't be run.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct UnknownArgsError {
-    /// The options' names, without their dashes, each once, as yargs lists them.
-    names: Vec<String>,
+pub(crate) enum ArgsError {
+    /// The command line has options that checksync doesn't recognize.
+    Unknown {
+        /// The options' names, without their dashes, each once, as yargs lists them.
+        names: Vec<String>,
+    },
+    /// `--migrate` was given something other than `all` or `missing`.
+    InvalidMigrate {
+        /// The value given.
+        given: String,
+    },
 }
 
-impl fmt::Display for UnknownArgsError {
+impl fmt::Display for ArgsError {
     /// Writes the message the JavaScript's argument parser, yargs, gives.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let noun = if self.names.len() == 1 {
-            "argument"
-        } else {
-            "arguments"
-        };
-        write!(f, "Unknown {noun}: {}", self.names.join(", "))
+        match self {
+            Self::Unknown { names } => {
+                let noun = if names.len() == 1 {
+                    "argument"
+                } else {
+                    "arguments"
+                };
+                write!(f, "Unknown {noun}: {}", names.join(", "))
+            }
+            Self::InvalidMigrate { given } => write!(
+                f,
+                "Invalid values:\n  Argument: migrate, Given: \"{given}\", \
+                 Choices: \"all\", \"missing\""
+            ),
+        }
     }
 }
 
-impl std::error::Error for UnknownArgsError {}
+impl std::error::Error for ArgsError {}
+
+/// The tags a migration applies to, as `--migrate` chooses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Migrate {
+    /// Every tag whose target a mapping matches, for `--migrate all`.
+    All,
+    /// Only tags whose target has no tag pointing back, for `--migrate missing`.
+    Missing,
+}
 
 /// What a command line asks checksync to do.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -32,23 +58,35 @@ pub(crate) struct Args {
     pub(crate) globs: Vec<String>,
     /// Whether to write the problems found as JSON, as `--json` or `-j` asks.
     pub(crate) json: bool,
+    /// The tags to migrate, as `--migrate` asks.
+    ///
+    /// A migration needs the mappings that a configuration file gives, so
+    /// until configuration files are read, it changes nothing, as in the
+    /// JavaScript when no configuration file has mappings.
+    pub(crate) migrate: Option<Migrate>,
 }
 
 /// Returns what a command line asks for.
 ///
 /// `args` are the arguments after the program's own path. Every argument
 /// that doesn't start with `-` is a glob, as is every argument after `--`
-/// and a lone `-`. The only option recognized so far is `--json`, or `-j`,
-/// which takes `true` or `false` as yargs takes a boolean: after `=`, or as
-/// the next argument. `--no-json` turns it off.
+/// and a lone `-`. The only options recognized so far are `--json`, or
+/// `-j`, and `--migrate`. `--json` takes `true` or `false` as yargs takes a
+/// boolean: after `=`, or as the next argument, and `--no-json` turns it
+/// off. The value of `--migrate` is either after `=` or the next argument,
+/// unless that's an option.
 ///
 /// # Errors
 ///
-/// Returns an [`UnknownArgsError`] naming every other option given.
-pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, UnknownArgsError> {
+/// Returns [`ArgsError::Unknown`] naming every other option given, or else
+/// [`ArgsError::InvalidMigrate`] for the first value of `--migrate` that
+/// isn't `all` or `missing`. The last valid value of `--migrate` wins.
+pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, ArgsError> {
     let mut globs = IndexSet::new();
     let mut names = IndexSet::new();
     let mut json = false;
+    let mut migrate = None;
+    let mut invalid_migrate = None;
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
@@ -61,6 +99,20 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             json = value != "false";
         } else if arg == "--no-json" {
             json = false;
+        } else if arg == "--migrate" || arg.starts_with("--migrate=") {
+            let given = match arg.split_once('=') {
+                Some((_, value)) => value.to_owned(),
+                None => args
+                    .next_if(|next| !next.starts_with('-'))
+                    .unwrap_or_default(),
+            };
+            match given.as_str() {
+                "all" => migrate = Some(Migrate::All),
+                "missing" => migrate = Some(Migrate::Missing),
+                _ => {
+                    invalid_migrate.get_or_insert(given);
+                }
+            }
         } else if let Some(long) = arg.strip_prefix("--") {
             let name = long.split_once('=').map_or(long, |(name, _)| name);
             names.insert(name.to_owned());
@@ -79,16 +131,19 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             globs.insert(arg);
         }
     }
-    if names.is_empty() {
-        Ok(Args {
-            globs: globs.into_iter().collect(),
-            json,
-        })
-    } else {
-        Err(UnknownArgsError {
+    if !names.is_empty() {
+        return Err(ArgsError::Unknown {
             names: names.into_iter().collect(),
-        })
+        });
     }
+    if let Some(given) = invalid_migrate {
+        return Err(ArgsError::InvalidMigrate { given });
+    }
+    Ok(Args {
+        globs: globs.into_iter().collect(),
+        json,
+        migrate,
+    })
 }
 
 /// Returns a dashed option name in camel case, as yargs gives its alias.

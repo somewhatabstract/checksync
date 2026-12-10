@@ -29,6 +29,8 @@ examples/malformed_end.check-only
 examples/malformed_end.json
 examples/malformed_start.check-only
 examples/malformed_start.json
+examples/migrate_all.check-only
+examples/migrate_all.json
 examples/migrate_missing_target.check-only
 examples/migrate_missing_target.json
 examples/missing_target.check-only
@@ -46,6 +48,8 @@ examples/remote_tags_match.json
 examples/unterminated_marker.check-only
 examples/unterminated_marker.json
 
+cli/config-merging-migration-mode-argument
+cli/invalid-choice
 cli/no-matching-files
 cli/no-matching-files-json
 cli/no-paths
