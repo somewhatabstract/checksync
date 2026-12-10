@@ -11,9 +11,10 @@ use super::{Annotation, Level, Log};
 use crate::errors::{ErrorCode, ErrorDetails};
 use crate::exit_code::ExitCode;
 use crate::node_path::node_relative;
-use crate::options::Options;
+use crate::options::{AutoFix, Options};
 use crate::relative_path::{DEFAULT_ROOT_MARKER, root_relative_path};
 use crate::types::RootMarkerError;
+use autofix::FixFileError;
 use report::JsonReport;
 
 /// The comment styles checksync recognizes when none are configured.
@@ -51,6 +52,26 @@ impl fmt::Display for DifferentRootsError {
 
 impl std::error::Error for DifferentRootsError {}
 
+/// Why reporting a file stopped the run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SinkError {
+    /// The file has the same path from its root as a file already reported.
+    DifferentRoots(DifferentRootsError),
+    /// The file's tags couldn't be fixed.
+    Fix(FixFileError),
+}
+
+impl fmt::Display for SinkError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DifferentRoots(error) => error.fmt(f),
+            Self::Fix(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for SinkError {}
+
 /// Reports the problems found in each file, then sums them up.
 ///
 /// Problems that can't be fixed automatically are written as errors as
@@ -59,6 +80,10 @@ impl std::error::Error for DifferentRootsError {}
 ///
 /// When the options ask for JSON, nothing is written for each problem.
 /// Instead, the summary is a JSON report of every problem, by file.
+///
+/// When the options ask to fix tags, fixable problems aren't written either.
+/// Instead, each file whose problems can all be fixed is fixed once its
+/// problems are reported, and each fix is written as it's made.
 pub(crate) struct OutputSink<'a> {
     options: &'a Options,
     cwd: &'a Path,
@@ -104,22 +129,29 @@ impl<'a> OutputSink<'a> {
     /// after them, as the JavaScript `processCache` writes the error it
     /// catches, but without the stack trace that follows the message there.
     ///
+    /// When the options ask to fix tags, and every problem can be fixed, the
+    /// file is fixed after that, as the JavaScript `OutputSink.endFile` does.
+    ///
     /// # Errors
     ///
-    /// Returns a [`DifferentRootsError`], reporting nothing, when `file` has
-    /// the same path from its root as a file already reported with problems.
-    /// The same file is never added twice, since the cache has one entry for
-    /// each path, so this is always a different file under another root.
+    /// Returns [`SinkError::DifferentRoots`], reporting nothing, when `file`
+    /// has the same path from its root as a file already reported with
+    /// problems. The same file is never added twice, since the cache has one
+    /// entry for each path, so this is always a different file under another
+    /// root.
+    ///
+    /// Returns [`SinkError::Fix`] when the file's tags can't be fixed, after
+    /// its problems have been reported.
     pub(crate) fn add_file(
         &mut self,
         file: &Path,
         errors: &[ErrorDetails],
         failure: Option<&RootMarkerError>,
-    ) -> Result<(), DifferentRootsError> {
+    ) -> Result<(), SinkError> {
         let key = root_relative_path(file, self.options.root_marker.as_deref())
             .unwrap_or_else(|_| file.to_path_buf());
         if let Some(other_file) = self.files_by_key.get(&key) {
-            return Err(DifferentRootsError {
+            return Err(SinkError::DifferentRoots(DifferentRootsError {
                 file: self.cwd_relative(file),
                 other_file: self.cwd_relative(other_file),
                 root_marker: self
@@ -127,7 +159,7 @@ impl<'a> OutputSink<'a> {
                     .root_marker
                     .clone()
                     .unwrap_or_else(|| DEFAULT_ROOT_MARKER.to_owned()),
-            });
+            }));
         }
         for error in errors {
             self.add_error(file, error);
@@ -147,6 +179,7 @@ impl<'a> OutputSink<'a> {
                 message: &message,
             });
         }
+        self.fix(file, errors).map_err(SinkError::Fix)?;
         // A file without problems isn't remembered, so a file with the same
         // path from another root can still be reported.
         if !errors.is_empty() {
@@ -167,27 +200,19 @@ impl<'a> OutputSink<'a> {
     /// [`ExitCode::ParseErrors`], and fixable ones with
     /// [`ExitCode::DesynchronizedBlocks`].
     ///
+    /// When the options ask to fix tags, the summary says how many files were
+    /// fixed instead, or for a dry run, how many would have been and the
+    /// command that fixes them. Fixed problems don't change the exit code.
+    ///
     /// When the options ask for JSON, the summary is the JSON report instead,
     /// written as a message, after an error if any problem can't be fixed.
     #[must_use]
-    pub(crate) fn end(self) -> ExitCode {
+    pub(crate) fn end(mut self) -> ExitCode {
         if self.options.json {
             return self.end_json();
         }
         if !self.fixable_files.is_empty() {
-            let heading = if self.unfixable_files.is_empty() {
-                "🛠  Desynchronized blocks detected. Check them and update as required before \
-                 resynchronizing:"
-            } else {
-                "🛑  Desynchronized blocks detected and parsing errors were found. Fix the \
-                 errors, update the blocks, then update the sync-start tags using:"
-            };
-            let launch_string = self.full_launch_string();
-            self.log.log("");
-            self.log.group(heading);
-            self.log.log("");
-            self.log.log(&launch_string);
-            self.log.group_end();
+            self.end_fixable();
         }
         if !self.unfixable_files.is_empty() {
             let files: Vec<String> = self
@@ -195,9 +220,14 @@ impl<'a> OutputSink<'a> {
                 .iter()
                 .map(|file| self.cwd_relative(file).to_string_lossy().into_owned())
                 .collect();
+            let heading = if self.options.auto_fix == AutoFix::Off {
+                "🛑  Unfixable errors found. Fix the errors in these files and try again."
+            } else {
+                "🛑  Could not update all tags due to unfixable errors. Fix the errors in these \
+                 files and try again."
+            };
             self.log.log("");
-            self.log
-                .group("🛑  Unfixable errors found. Fix the errors in these files and try again.");
+            self.log.group(heading);
             self.log.log(&files.join("\n"));
             self.log.group_end();
         }
@@ -208,11 +238,45 @@ impl<'a> OutputSink<'a> {
         code
     }
 
+    /// Writes how to update the tags of the files with fixable problems, or that they were fixed.
+    fn end_fixable(&mut self) {
+        let launch_string = self.full_launch_string();
+        let count = self.fixable_files.len();
+        match self.options.auto_fix {
+            AutoFix::Off => {
+                let heading = if self.unfixable_files.is_empty() {
+                    "🛠  Desynchronized blocks detected. Check them and update as required \
+                     before resynchronizing:"
+                } else {
+                    "🛑  Desynchronized blocks detected and parsing errors were found. Fix the \
+                     errors, update the blocks, then update the sync-start tags using:"
+                };
+                self.log.log("");
+                self.log.group(heading);
+                self.log.log("");
+                self.log.log(&launch_string);
+                self.log.group_end();
+            }
+            AutoFix::DryRun => {
+                let heading = format!("{count} file(s) would have been fixed.\nTo fix, run:");
+                self.log.log("");
+                self.log.group(&heading);
+                self.log.log(&launch_string);
+                self.log.group_end();
+            }
+            AutoFix::On => self.log.info(&format!("Fixed issues in {count} file(s)")),
+        }
+    }
+
     /// Writes the JSON report of the problems reported, and returns the code to exit with.
     fn end_json(self) -> ExitCode {
         if !self.unfixable_files.is_empty() {
-            self.log
-                .error("🛑  Unfixable errors found. Fix the errors and try again.");
+            self.log.error(if self.options.auto_fix == AutoFix::Off {
+                "🛑  Unfixable errors found. Fix the errors and try again."
+            } else {
+                "🛑  Could not update all tags due to unfixable errors. Fix the errors and try \
+                 again."
+            });
         }
         let report = JsonReport::new(self.full_launch_string(), &self.errors_by_file);
         self.log.log(&report.to_json());
@@ -223,7 +287,7 @@ impl<'a> OutputSink<'a> {
     fn exit_code(&self) -> ExitCode {
         if !self.unfixable_files.is_empty() {
             ExitCode::ParseErrors
-        } else if !self.fixable_files.is_empty() {
+        } else if !self.fixable_files.is_empty() && self.options.auto_fix == AutoFix::Off {
             ExitCode::DesynchronizedBlocks
         } else {
             ExitCode::Success
@@ -233,14 +297,17 @@ impl<'a> OutputSink<'a> {
     /// Records one problem in `file`, and writes it unless the options ask for JSON.
     ///
     /// It's annotated as well, at the level its message is written at, with
-    /// mismatched checksums as errors.
+    /// mismatched checksums as errors. A fixable problem isn't written or
+    /// annotated when the options ask to fix tags, as the JavaScript only
+    /// reports the fix.
     fn add_error(&mut self, file: &Path, error: &ErrorDetails) {
         if error.fix.is_some() {
             self.fixable_files.insert(file.to_path_buf());
         } else {
             self.unfixable_files.insert(file.to_path_buf());
         }
-        if self.options.json {
+        // Fixable problems aren't written when they're being fixed.
+        if self.options.json || (error.fix.is_some() && self.options.auto_fix != AutoFix::Off) {
             return;
         }
         let format = self.log.format();
@@ -334,6 +401,7 @@ fn js_sorted<S: AsRef<str>>(values: &[S]) -> Vec<&str> {
     sorted
 }
 
+mod autofix;
 mod report;
 #[cfg(test)]
 mod tests;

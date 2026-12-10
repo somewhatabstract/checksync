@@ -75,7 +75,7 @@ mod tests {
 
     use super::BuildCacheError;
     use crate::marker_cache::MarkerCache;
-    use crate::options::Options;
+    use crate::options::{AutoFix, Options};
     use crate::output::{Format, Logger};
 
     fn quiet() -> Logger<std::io::Sink, std::io::Sink> {
@@ -92,6 +92,7 @@ mod tests {
             root_marker: None,
             migration: None,
             json: false,
+            auto_fix: AutoFix::Off,
         }
     }
 

@@ -38,6 +38,10 @@ const GRAY: Code = Code {
     open: "\u{1b}[90m",
     close: "\u{1b}[39m",
 };
+const GREEN_BRIGHT: Code = Code {
+    open: "\u{1b}[92m",
+    close: "\u{1b}[39m",
+};
 const YELLOW_BRIGHT: Code = Code {
     open: "\u{1b}[93m",
     close: "\u{1b}[39m",
@@ -103,6 +107,15 @@ impl Format {
         format!(
             "{} {text}",
             self.paint(&[BOLD, YELLOW_BRIGHT], &label("Migrate"))
+        )
+    }
+
+    /// Labels a fix that was made, or would be made by a dry run.
+    #[must_use]
+    pub(crate) fn fix(self, text: &str) -> String {
+        format!(
+            "{} {text}",
+            self.paint(&[BOLD, GREEN_BRIGHT], &label("Fix"))
         )
     }
 
@@ -291,6 +304,27 @@ mod tests {
         assert_eq!(
             result,
             "\u{1b}[1m\u{1b}[93mMigrate \u{1b}[39m\u{1b}[22m text"
+        );
+    }
+
+    #[test]
+    fn labels_a_fix() {
+        // Act
+        let result = PLAIN.fix("text");
+
+        // Assert
+        assert_eq!(result, "Fix      text");
+    }
+
+    #[test]
+    fn colors_a_fix() {
+        // Act
+        let result = COLOR.fix("text");
+
+        // Assert
+        assert_eq!(
+            result,
+            "\u{1b}[1m\u{1b}[92mFix     \u{1b}[39m\u{1b}[22m text"
         );
     }
 
