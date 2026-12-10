@@ -672,7 +672,7 @@ fn names_the_unknown_letters_of_a_group_as_yargs_does() {
     for (arg, expected) in [
         ("-u=", "Unknown argument: ="),
         ("-=", "Unknown argument: ="),
-        ("-=fx", "Unknown arguments: =, f, x"),
+        ("-=xz", "Unknown arguments: =, x, z"),
         ("-u1.5x", "Unknown argument: 1"),
         ("-1e3", "Unknown arguments: 1, e"),
     ] {
@@ -777,4 +777,205 @@ fn refuses_a_letter_and_a_dot_with_nothing_after() {
 
     // Assert
     assert!(result.is_err());
+}
+
+#[test]
+fn writes_no_cache_by_default() {
+    // Arrange
+    let args = ["a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.output_cache), Ok(None));
+}
+
+#[test]
+fn takes_the_cache_path_for_each_name_of_the_option() {
+    for args in [
+        &["--output-cache", "c.json"][..],
+        &["--outputCache=c.json"][..],
+        &["--o", "c.json"][..],
+        &["-o", "c.json"][..],
+        &["-o=c.json"][..],
+        &["-jo", "c.json"][..],
+    ] {
+        // Act
+        let result = parse(args);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.output_cache),
+            Ok(Some("c.json".to_owned())),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn gives_the_cache_path_no_value_when_an_option_or_nothing_follows() {
+    for args in [&["-o", "--json"][..], &["--output-cache"][..], &["-oj"][..]] {
+        // Act
+        let result = parse(args);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.output_cache),
+            Ok(Some(String::new())),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn refuses_the_cache_path_with_a_tag_update() {
+    for (args, with) in [
+        (&["-o", "c.json", "-u"][..], "updateTags"),
+        (&["-u", "--output-cache=c.json"][..], "updateTags"),
+        (&["-o", "c.json", "-n", "-u"][..], "updateTags"),
+        (&["-o", "c.json", "-n"][..], "dryRun"),
+        (&["-o", "c.json", "--no-update-tags"][..], "updateTags"),
+        (&["-o", "c.json", "--dry-run=false"][..], "dryRun"),
+    ] {
+        // Act
+        let result = message(args);
+
+        // Assert
+        assert_eq!(
+            result,
+            format!("Arguments outputCache and {with} are mutually exclusive"),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn reports_unknown_options_before_a_conflict() {
+    // Arrange
+    let args = ["-o", "c.json", "--bogus", "-u"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown argument: bogus");
+}
+
+#[test]
+fn reports_an_invalid_migrate_value_before_a_conflict() {
+    // Arrange
+    let args = ["-o", "c.json", "--migrate", "bogus", "-u"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Err(ArgsError::InvalidMigrate {
+            given: vec!["\"bogus\"".to_owned()]
+        })
+    );
+}
+
+#[test]
+fn writes_the_cache_to_the_default_path_for_the_negated_option() {
+    for arg in ["--no-output-cache", "--no-outputCache", "--no-o"] {
+        // Act
+        let result = parse(&[arg, "a.js"]);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| (args.output_cache, args.globs)),
+            Ok((Some(String::new()), vec!["a.js".to_owned()])),
+            "{arg}"
+        );
+    }
+}
+
+#[test]
+fn refuses_the_negated_cache_path_with_a_tag_update() {
+    // Arrange
+    let args = ["--no-output-cache", "-u"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        "Arguments outputCache and updateTags are mutually exclusive"
+    );
+}
+
+#[test]
+fn allows_the_cache_path_with_json() {
+    // Arrange
+    let args = ["-o", "c.json", "-j"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.output_cache, args.json)),
+        Ok((Some("c.json".to_owned()), true))
+    );
+}
+
+#[test]
+fn takes_the_cache_path_after_a_letter_as_yargs_does() {
+    for (args, expected) in [
+        (&["-o", "-"][..], "-"),
+        (&["-o", "--", "a.js"][..], "--"),
+        (&["-o", "---x"][..], "---x"),
+        (&["-o", "-5"][..], "-5"),
+        (&["-o5"][..], "5"),
+        (&["-o-"][..], "-"),
+    ] {
+        // Act
+        let result = parse(args);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.output_cache),
+            Ok(Some(expected.to_owned())),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn refuses_the_cache_path_with_a_tag_update_in_the_same_group() {
+    for (arg, with) in [
+        ("-uo", "updateTags"),
+        ("-ou", "updateTags"),
+        ("-no", "dryRun"),
+    ] {
+        // Act
+        let result = message(&[arg, "c.json"]);
+
+        // Assert
+        assert_eq!(
+            result,
+            format!("Arguments outputCache and {with} are mutually exclusive"),
+            "{arg}"
+        );
+    }
+}
+
+#[test]
+fn refuses_the_cache_path_with_a_dotted_tag_update() {
+    // Arrange
+    let args = ["-o", "c.json", "-u.x"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        "Arguments outputCache and updateTags are mutually exclusive"
+    );
 }

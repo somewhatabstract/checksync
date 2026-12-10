@@ -4,6 +4,9 @@ use std::path::PathBuf;
 
 use crate::migration::MigrationOptions;
 
+/// The file the marker cache is written to when no path is given.
+const DEFAULT_CACHE_PATH: &str = "cache.json";
+
 /// The settings for a checksync run that the core logic reads.
 ///
 /// Fields are added here as each part of the run is ported.
@@ -82,6 +85,25 @@ impl Options {
         Self { json, ..self }
     }
 
+    /// Returns these settings, writing the marker cache to `path` instead of checking tags.
+    ///
+    /// An empty path is the default, `cache.json`, as in the JavaScript.
+    /// `None` checks tags as usual.
+    #[must_use]
+    pub fn with_output_cache(self, path: Option<String>) -> Self {
+        let output_cache = path.map(|path| {
+            PathBuf::from(if path.is_empty() {
+                DEFAULT_CACHE_PATH.to_owned()
+            } else {
+                path
+            })
+        });
+        Self {
+            output_cache,
+            ..self
+        }
+    }
+
     /// Returns these settings, fixing tags when `update_tags` is `true`.
     ///
     /// With `dry_run` as well, the fixes that would be made are reported but
@@ -100,6 +122,8 @@ impl Options {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::{AutoFix, Options};
 
     #[test]
@@ -181,5 +205,41 @@ mod tests {
             // Assert
             assert_eq!(options.auto_fix, expected, "{update_tags} {dry_run}");
         }
+    }
+
+    #[test]
+    fn writes_the_cache_to_the_path_given() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_output_cache(Some("out.json".to_owned()));
+
+        // Assert
+        assert_eq!(options.output_cache, Some(PathBuf::from("out.json")));
+    }
+
+    #[test]
+    fn writes_the_cache_to_the_default_path_for_an_empty_path() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_output_cache(Some(String::new()));
+
+        // Assert
+        assert_eq!(options.output_cache, Some(PathBuf::from("cache.json")));
+    }
+
+    #[test]
+    fn checks_tags_without_a_cache_path() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_output_cache(None);
+
+        // Assert
+        assert_eq!(options.output_cache, None);
     }
 }
