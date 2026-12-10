@@ -159,6 +159,14 @@ impl FixAction {
             Self::Delete { line, .. } | Self::Replace { line, .. } => *line,
         }
     }
+
+    /// Returns the tag declaration the fix changes, the line's current text.
+    #[must_use]
+    pub(crate) fn declaration(&self) -> &str {
+        match self {
+            Self::Delete { declaration, .. } | Self::Replace { declaration, .. } => declaration,
+        }
+    }
 }
 
 /// A problem checksync found, with where it is and how to fix it.
