@@ -299,7 +299,7 @@ fn gives_migrate_no_value_when_an_option_follows() {
     assert_eq!(
         result,
         Err(ArgsError::InvalidMigrate {
-            given: String::new()
+            given: vec!["\"\"".to_owned()]
         })
     );
 }
@@ -316,15 +316,30 @@ fn gives_migrate_no_value_at_the_end() {
     assert_eq!(
         result,
         Err(ArgsError::InvalidMigrate {
-            given: String::new()
+            given: vec!["\"\"".to_owned()]
         })
     );
 }
 
 #[test]
-fn reports_the_first_invalid_migrate_value() {
+fn names_every_invalid_migrate_value() {
     // Arrange
-    let args = ["--migrate=one", "--migrate=two"];
+    let args = ["--migrate=one", "--migrate=all", "--migrate=two"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        "Invalid values:\n  Argument: migrate, Given: \"one\", \"two\", Choices: \"all\", \"missing\""
+    );
+}
+
+#[test]
+fn names_a_negated_migrate_as_false() {
+    // Arrange
+    let args = ["--no-migrate"];
 
     // Act
     let result = parse(&args);
@@ -333,7 +348,53 @@ fn reports_the_first_invalid_migrate_value() {
     assert_eq!(
         result,
         Err(ArgsError::InvalidMigrate {
-            given: "one".to_owned()
+            given: vec!["false".to_owned()]
+        })
+    );
+}
+
+#[test]
+fn takes_a_negative_number_as_the_migrate_value() {
+    // Arrange
+    let args = ["--migrate", "-1.5"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Err(ArgsError::InvalidMigrate {
+            given: vec!["\"-1.5\"".to_owned()]
+        })
+    );
+}
+
+#[test]
+fn does_not_take_a_dash_and_digits_that_are_not_a_number_as_the_migrate_value() {
+    // Arrange
+    let args = ["--migrate", "-1x"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown arguments: 1, x");
+}
+
+#[test]
+fn writes_an_invalid_migrate_value_as_javascript_writes_a_json_string() {
+    // Arrange
+    let args = ["--migrate=\"\\\n\r\t\u{8}\u{c}\u{1}é"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result,
+        Err(ArgsError::InvalidMigrate {
+            given: vec!["\"\\\"\\\\\\n\\r\\t\\b\\f\\u0001é\"".to_owned()]
         })
     );
 }

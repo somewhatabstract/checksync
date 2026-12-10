@@ -1,6 +1,7 @@
 //! Reading checksync's command-line arguments.
 
 use std::fmt;
+use std::fmt::Write as _;
 
 use indexmap::IndexSet;
 
@@ -14,8 +15,9 @@ pub(crate) enum ArgsError {
     },
     /// `--migrate` was given something other than `all` or `missing`.
     InvalidMigrate {
-        /// The value given.
-        given: String,
+        /// Each invalid value, in the order given, written as yargs shows
+        /// it: a string as JSON, and `--no-migrate` as `false`.
+        given: Vec<String>,
     },
 }
 
@@ -33,8 +35,9 @@ impl fmt::Display for ArgsError {
             }
             Self::InvalidMigrate { given } => write!(
                 f,
-                "Invalid values:\n  Argument: migrate, Given: \"{given}\", \
-                 Choices: \"all\", \"missing\""
+                "Invalid values:\n  Argument: migrate, Given: {}, \
+                 Choices: \"all\", \"missing\"",
+                given.join(", ")
             ),
         }
     }
@@ -74,19 +77,23 @@ pub(crate) struct Args {
 /// `-j`, and `--migrate`. `--json` takes `true` or `false` as yargs takes a
 /// boolean: after `=`, or as the next argument, and `--no-json` turns it
 /// off. The value of `--migrate` is either after `=` or the next argument,
-/// unless that's an option.
+/// unless that's an option rather than a negative number.
+///
+/// When `--migrate` is given more than once with valid values, the last one
+/// is used. yargs passes the JavaScript all of them, which it can't use as a
+/// mode; that only matters once configuration files give mappings.
 ///
 /// # Errors
 ///
 /// Returns [`ArgsError::Unknown`] naming every other option given, or else
-/// [`ArgsError::InvalidMigrate`] for the first value of `--migrate` that
-/// isn't `all` or `missing`. The last valid value of `--migrate` wins.
+/// [`ArgsError::InvalidMigrate`] naming every value of `--migrate` that
+/// isn't `all` or `missing`, with `--no-migrate` as the value `false`.
 pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, ArgsError> {
     let mut globs = IndexSet::new();
     let mut names = IndexSet::new();
     let mut json = false;
     let mut migrate = None;
-    let mut invalid_migrate = None;
+    let mut invalid_migrate = Vec::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
@@ -103,16 +110,16 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             let given = match arg.split_once('=') {
                 Some((_, value)) => value.to_owned(),
                 None => args
-                    .next_if(|next| !next.starts_with('-'))
+                    .next_if(|next| !next.starts_with('-') || is_negative_number(next))
                     .unwrap_or_default(),
             };
             match given.as_str() {
                 "all" => migrate = Some(Migrate::All),
                 "missing" => migrate = Some(Migrate::Missing),
-                _ => {
-                    invalid_migrate.get_or_insert(given);
-                }
+                _ => invalid_migrate.push(json_string(&given)),
             }
+        } else if arg == "--no-migrate" {
+            invalid_migrate.push("false".to_owned());
         } else if let Some(long) = arg.strip_prefix("--") {
             let name = long.split_once('=').map_or(long, |(name, _)| name);
             names.insert(name.to_owned());
@@ -136,14 +143,46 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             names: names.into_iter().collect(),
         });
     }
-    if let Some(given) = invalid_migrate {
-        return Err(ArgsError::InvalidMigrate { given });
+    if !invalid_migrate.is_empty() {
+        return Err(ArgsError::InvalidMigrate {
+            given: invalid_migrate,
+        });
     }
     Ok(Args {
         globs: globs.into_iter().collect(),
         json,
         migrate,
     })
+}
+
+/// Returns whether an argument is a negative number, which yargs takes as an option's value.
+fn is_negative_number(arg: &str) -> bool {
+    arg.strip_prefix('-')
+        .is_some_and(|number| number.starts_with(|c: char| c.is_ascii_digit()))
+        && arg.parse::<f64>().is_ok()
+}
+
+/// Returns `value` as a JSON string, as JavaScript's `JSON.stringify` writes it.
+fn json_string(value: &str) -> String {
+    let mut json = String::from("\"");
+    for c in value.chars() {
+        match c {
+            '"' => json.push_str("\\\""),
+            '\\' => json.push_str("\\\\"),
+            '\n' => json.push_str("\\n"),
+            '\r' => json.push_str("\\r"),
+            '\t' => json.push_str("\\t"),
+            '\u{8}' => json.push_str("\\b"),
+            '\u{c}' => json.push_str("\\f"),
+            c if c < ' ' => {
+                // Writing to a `String` can't fail.
+                let _ = write!(json, "\\u{:04x}", u32::from(c));
+            }
+            c => json.push(c),
+        }
+    }
+    json.push('"');
+    json
 }
 
 /// Returns a dashed option name in camel case, as yargs gives its alias.
