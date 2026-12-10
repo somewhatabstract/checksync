@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::fmt::Write as _;
+use std::iter::Peekable;
 
 use indexmap::IndexSet;
 
@@ -71,11 +72,18 @@ impl Flag {
     ];
 
     /// Returns the option with a long name, if one has it.
+    ///
+    /// As in yargs, an option's letter is a long name too, so `--u` is
+    /// `--update-tags`.
     fn named(name: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .find(|(_, names, _)| names.contains(&name))
-            .map(|&(flag, _, _)| flag)
+        let mut letters = name.chars();
+        match (letters.next(), letters.next()) {
+            (Some(letter), None) => Self::lettered(letter),
+            _ => Self::ALL
+                .iter()
+                .find(|(_, names, _)| names.contains(&name))
+                .map(|&(flag, _, _)| flag),
+        }
     }
 
     /// Returns the option with a letter, if one has it.
@@ -128,7 +136,9 @@ pub(crate) struct Args {
 /// `--migrate`. A boolean option takes `true` or `false` as yargs takes it:
 /// after `=`, or as the next argument, and `--no-` before its name turns it
 /// off. Dashed names also have their camel case alias, such as
-/// `--updateTags`. The value of `--migrate` is either after `=` or the next
+/// `--updateTags`, and a letter works as a long name, such as `--u`. Of a
+/// group of letters, such as `-un`, only the last can take a value, as in
+/// `-un false` or `-un=false`. The value of `--migrate` is either after `=` or the next
 /// argument, unless that's an option rather than a negative number.
 ///
 /// When `--migrate` is given more than once with valid values, the last one
@@ -151,13 +161,7 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
         if arg == "--" {
             globs.extend(args.by_ref());
         } else if let Some((flag, value)) = long_flag(&arg) {
-            let value = match value {
-                Some(value) => value != "false",
-                None => args
-                    .next_if(|next| next == "true" || next == "false")
-                    .is_none_or(|value| value == "true"),
-            };
-            parsed.set(flag, value);
+            parsed.set(flag, flag_value(value, &mut args));
         } else if let Some(flag) = arg.strip_prefix("--no-").and_then(Flag::named) {
             parsed.set(flag, false);
         } else if arg == "--migrate" || arg.starts_with("--migrate=") {
@@ -181,13 +185,19 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
                 names.insert(camel_case(name));
             }
         } else if let Some(short) = arg.strip_prefix('-').filter(|short| !short.is_empty()) {
-            for letter in short.chars() {
-                match Flag::lettered(letter) {
-                    Some(flag) => parsed.set(flag, true),
-                    None => {
-                        names.insert(letter.to_string());
-                    }
-                }
+            let (letters, value) = match short.split_once('=') {
+                Some((letters, value)) => (letters, Some(value)),
+                None => (short, None),
+            };
+            let mut letters = letters.chars().peekable();
+            while let Some(letter) = letters.next() {
+                let Some(flag) = Flag::lettered(letter) else {
+                    names.insert(letter.to_string());
+                    continue;
+                };
+                // Only the last letter takes a value.
+                let value = letters.peek().is_some() || flag_value(value, &mut args);
+                parsed.set(flag, value);
             }
         } else {
             globs.insert(arg);
@@ -206,6 +216,20 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
     parsed.globs = globs.into_iter().collect();
     parsed.migrate = migrate;
     Ok(parsed)
+}
+
+/// Returns the value of a boolean option, as yargs takes it.
+///
+/// `inline` is the value after `=`, if there is one, which is `true` only
+/// when it's exactly `true`. Without one, the next argument is the value
+/// when it's `true` or `false`, and otherwise the option is on.
+fn flag_value(inline: Option<&str>, args: &mut Peekable<impl Iterator<Item = String>>) -> bool {
+    match inline {
+        Some(value) => value == "true",
+        None => args
+            .next_if(|next| next == "true" || next == "false")
+            .is_none_or(|value| value == "true"),
+    }
 }
 
 /// Returns the boolean option a long argument names, and its value after `=`, if it has one.

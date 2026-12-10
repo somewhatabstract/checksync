@@ -557,3 +557,91 @@ fn takes_combined_short_options() {
         Ok((true, true))
     );
 }
+
+#[test]
+fn takes_only_true_as_an_inline_value_of_a_boolean_option() {
+    for (arg, expected) in [
+        ("--update-tags=true", true),
+        ("--update-tags=1", false),
+        ("--update-tags=", false),
+        ("--json=yes", false),
+    ] {
+        // Act
+        let result = parse(&[arg]);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.update_tags || args.json),
+            Ok(expected),
+            "{arg}"
+        );
+    }
+}
+
+#[test]
+fn takes_a_following_value_for_a_short_boolean_option() {
+    // Arrange
+    let args = ["-u", "false", "a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.update_tags, args.globs)),
+        Ok((false, vec!["a.js".to_owned()]))
+    );
+}
+
+#[test]
+fn gives_a_following_value_to_the_last_of_a_group_of_letters() {
+    // Arrange
+    let args = ["-un", "false"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.update_tags, args.dry_run)),
+        Ok((true, false))
+    );
+}
+
+#[test]
+fn takes_an_inline_value_for_a_short_boolean_option() {
+    for (arg, expected) in [("-u=false", false), ("-u=true", true), ("-nu=false", false)] {
+        // Act
+        let result = parse(&[arg]);
+
+        // Assert
+        assert_eq!(result.map(|args| args.update_tags), Ok(expected), "{arg}");
+    }
+}
+
+#[test]
+fn names_an_unknown_letter_with_an_inline_value() {
+    // Arrange
+    let args = ["-x=1"];
+
+    // Act
+    let result = message(&args);
+
+    // Assert
+    assert_eq!(result, "Unknown argument: x");
+}
+
+#[test]
+fn takes_a_letter_as_a_long_name() {
+    for (args, expected) in [(&["--u"][..], true), (&["-u", "--no-u"][..], false)] {
+        // Act
+        let result = parse(args);
+
+        // Assert
+        assert_eq!(
+            result.map(|args| args.update_tags),
+            Ok(expected),
+            "{args:?}"
+        );
+    }
+}
