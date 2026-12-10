@@ -286,3 +286,38 @@ fn fails_when_a_file_cannot_be_fixed() {
         format!("Unable to fix missing.js: {detail}")
     );
 }
+
+#[test]
+fn writes_only_the_report_when_fixing_with_json() {
+    // Arrange
+    let (dir, file) = stale_file();
+    let options = Options {
+        json: true,
+        ..fixing()
+    };
+    let mut log = Logger::new(Vec::new(), Vec::new(), Format::new(false), true);
+    let mut sink = OutputSink::new(&options, dir.path(), "checksync", &mut log);
+    sink.add_file(&file, &[stale()], None).unwrap();
+
+    // Act
+    let _ = sink.end();
+
+    // Assert
+    assert!(serde_json::from_str::<serde_json::Value>(&streams(log).0).is_ok());
+}
+
+#[test]
+fn still_fixes_a_file_with_json() {
+    // Arrange
+    let (dir, file) = stale_file();
+    let options = Options {
+        json: true,
+        ..fixing()
+    };
+
+    // Act
+    run(dir.path(), &options, &[(file.clone(), vec![stale()])]);
+
+    // Assert
+    assert_eq!(fs::read_to_string(&file).unwrap(), "// new\ncode\n");
+}

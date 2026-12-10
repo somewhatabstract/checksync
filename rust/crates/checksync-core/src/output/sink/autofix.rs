@@ -33,6 +33,11 @@ impl OutputSink<'_> {
     /// problems can be fixed. For a dry run, the fixes that would be made are
     /// written, but the file isn't changed.
     ///
+    /// When the options ask for JSON, nothing is written, since the JSON
+    /// report goes to the same stream. The JavaScript writes the fixes there
+    /// anyway, which breaks the JSON; leaving them out is a deliberate
+    /// difference, recorded in #2617.
+    ///
     /// # Errors
     ///
     /// Returns a [`FixFileError`] when the file can't be read or written.
@@ -43,9 +48,12 @@ impl OutputSink<'_> {
         {
             return Ok(());
         }
-        // The JavaScript writes this as it starts fixing a file.
-        let message = self.file_message(file, "File has errors; skipping auto-fix", None);
-        self.log.verbose(&|| Some(message.clone()));
+        let json = self.options.json;
+        if !json {
+            // The JavaScript writes this as it starts fixing a file.
+            let message = self.file_message(file, "File has errors; skipping auto-fix", None);
+            self.log.verbose(&|| Some(message.clone()));
+        }
         let fixes: Vec<&FixAction> = errors
             .iter()
             .filter_map(|error| error.fix.as_ref())
@@ -60,7 +68,7 @@ impl OutputSink<'_> {
             detail: error.to_string(),
         })?;
         let format = self.log.format();
-        for fix in applied {
+        for fix in applied.into_iter().filter(|_| !json) {
             let message = self.file_message(file, fix.description(), Some(fix.line()));
             self.log.log(&format.fix(&message));
         }
