@@ -725,6 +725,78 @@ describe("OutputSink", () => {
             );
         });
 
+        describe("when options.json = true", () => {
+            const arrange = () => {
+                const options = {
+                    ...defaultOptions,
+                    autoFix: true,
+                    json: true,
+                } as const;
+                const dummyFileLogger: any = {
+                    file: "foo.js",
+                    verbose: jest.fn<any, any>(),
+                    fix: jest.fn<any, any>(),
+                    info: jest.fn<any, any>(),
+                } as const;
+                jest.spyOn(FileReferenceLogger, "default").mockImplementation(
+                    () => dummyFileLogger,
+                );
+                const fixFileSpy = jest.spyOn(FixFile, "default");
+                const outputSink = new OutputSink(options, new Logger());
+                outputSink.startFile("foo.js");
+                outputSink.processError({
+                    markerID: "MARKER_ID",
+                    reason: "REASON",
+                    code: ErrorCode.duplicateTarget,
+                    fix: {
+                        type: "replace",
+                        line: 1,
+                        text: "TEXT",
+                        description: "DESCRIPTION",
+                        declaration: "DECLARATION",
+                    },
+                });
+                return {dummyFileLogger, fixFileSpy, outputSink};
+            };
+
+            it("should not log the verbose auto-fix message", async () => {
+                // Arrange
+                const {dummyFileLogger, outputSink} = arrange();
+
+                // Act
+                await outputSink.endFile();
+
+                // Assert
+                expect(dummyFileLogger.verbose).not.toHaveBeenCalled();
+            });
+
+            it("should give fixFile a log that does not write fixes", async () => {
+                // Arrange
+                const {dummyFileLogger, fixFileSpy, outputSink} = arrange();
+                await outputSink.endFile();
+                const fixLog: any = fixFileSpy.mock.calls[0][2];
+
+                // Act
+                fixLog.fix("DESCRIPTION", 1);
+
+                // Assert
+                expect(dummyFileLogger.fix).not.toHaveBeenCalled();
+            });
+
+            it("should give fixFile a log that still writes everything else", async () => {
+                // Arrange
+                const {dummyFileLogger, fixFileSpy, outputSink} = arrange();
+                await outputSink.endFile();
+                const fixLog: any = fixFileSpy.mock.calls[0][2];
+
+                // Act
+                fixLog.info("MESSAGE", 1);
+
+                // Assert
+                expect(dummyFileLogger.info).toHaveBeenCalledWith("MESSAGE", 1);
+            });
+        });
+
         it("should not call fixFile when autoFix is true and there are unfixable errors", async () => {
             // Arrange
             const NullLogger = new Logger();
