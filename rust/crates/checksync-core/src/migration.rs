@@ -2,6 +2,8 @@
 
 use indexmap::IndexMap;
 
+mod config;
+
 /// Which tags a migration applies to.
 #[cfg_attr(
     not(test),
