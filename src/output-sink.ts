@@ -142,7 +142,7 @@ export default class OutputSink {
                 // With --json, stdout must hold only the JSON report, so
                 // nothing else about the fix is written.
                 if (!this._options.json) {
-                    fileLog.verbose(() => "File has errors; skipping auto-fix");
+                    fileLog.verbose(() => "File has errors; applying auto-fix");
                 }
                 const errorsForThisFile = this._getErrorsForFile(fileLog.file);
                 const fixes =
