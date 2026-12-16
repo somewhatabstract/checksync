@@ -158,7 +158,7 @@ fn names_each_duplicated_prefix_and_its_replacements() {
 }
 
 #[test]
-fn writes_the_error_as_the_javascript_does() {
+fn writes_the_duplicate_prefixes_error() {
     // Act
     let result = DuplicatePrefixesError.to_string();
 
