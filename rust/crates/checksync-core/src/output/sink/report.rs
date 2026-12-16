@@ -12,8 +12,7 @@ use crate::release::{VERSION, platform};
 ///
 /// It names the version and platform that ran, then gives the command that
 /// fixes the fixable problems, and then each file's problems, by its path
-/// from its root, and then the files fixed, if tags were fixed. The
-/// JavaScript has no platform, since it runs on Node.js anywhere.
+/// from its root, and then the files fixed, if tags were fixed.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct JsonReport<'a> {

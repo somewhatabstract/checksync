@@ -157,7 +157,7 @@ fn leaves_out_the_line_count_of_a_file_that_could_not_be_read() {
 }
 
 #[test]
-fn writes_marker_ids_in_javascript_object_order() {
+fn writes_whole_number_marker_ids_first() {
     // Arrange
     let (dir, path) = root(&[(
         "a.js",
@@ -191,7 +191,7 @@ fn writes_without_whitespace() {
 }
 
 #[test]
-fn writes_the_keys_of_an_entry_in_javascript_order() {
+fn writes_the_keys_of_an_entry_in_order() {
     // Arrange
     let (dir, path) = root(&[("a.js", "no tags\n")]);
     let cache = MarkerCache::from_files(&options(), &[path.join("a.js")]);
@@ -215,7 +215,7 @@ fn writes_the_keys_of_an_entry_in_javascript_order() {
 }
 
 #[test]
-fn writes_the_keys_of_a_target_in_javascript_order() {
+fn writes_the_keys_of_a_target_in_order() {
     // Arrange
     let (dir, path) = root(&[
         ("a.js", "// sync-start:x 12 b.js\ncontent\n// sync-end:x\n"),

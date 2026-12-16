@@ -87,7 +87,7 @@ impl Options {
 
     /// Returns these settings, writing the marker cache to `path` instead of checking tags.
     ///
-    /// An empty path is the default, `cache.json`, as in the JavaScript.
+    /// An empty path is the default, `cache.json`.
     /// `None` checks tags as usual.
     #[must_use]
     pub fn with_output_cache(self, path: Option<String>) -> Self {
@@ -107,8 +107,7 @@ impl Options {
     /// Returns these settings, fixing tags when `update_tags` is `true`.
     ///
     /// With `dry_run` as well, the fixes that would be made are reported but
-    /// no file is changed. Without `update_tags`, `dry_run` changes nothing,
-    /// as in the JavaScript.
+    /// no file is changed. Without `update_tags`, `dry_run` changes nothing.
     #[must_use]
     pub fn with_update_tags(self, update_tags: bool, dry_run: bool) -> Self {
         let auto_fix = match (update_tags, dry_run) {

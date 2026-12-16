@@ -134,7 +134,7 @@ impl<'a> OutputSink<'a> {
     /// catches, but without the stack trace that follows the message there.
     ///
     /// When the options ask to fix tags, and every problem can be fixed, the
-    /// file is fixed after that, as the JavaScript `OutputSink.endFile` does.
+    /// file is fixed after that.
     ///
     /// # Errors
     ///
@@ -308,8 +308,8 @@ impl<'a> OutputSink<'a> {
     ///
     /// It's annotated as well, at the level its message is written at, with
     /// mismatched checksums as errors. A fixable problem isn't written or
-    /// annotated when the options ask to fix tags, as the JavaScript only
-    /// reports the fix.
+    /// annotated when the options ask to fix tags, since it's about to be
+    /// fixed, and the fix is reported instead.
     fn add_error(&mut self, file: &Path, error: &ErrorDetails) {
         if error.fix.is_some() {
             self.fixable_files.insert(file.to_path_buf());
