@@ -1,4 +1,4 @@
-//! Writing checksync's messages, as its JavaScript `Logger` writes them to Node.js's console.
+//! Writing checksync's messages to the standard output and standard error.
 
 use std::io::Write;
 use std::path::{self, Path, PathBuf};
@@ -42,7 +42,7 @@ pub trait Log {
     fn annotate(&mut self, annotation: &Annotation<'_>);
 }
 
-/// Writes messages as Node.js's console does, to a standard output and a standard error.
+/// Writes messages to a standard output and a standard error.
 ///
 /// Plain messages and information go to `out`, and warnings and errors to
 /// `err`. Each message ends with a line break. A group indents every line of

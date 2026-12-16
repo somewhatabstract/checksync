@@ -83,8 +83,7 @@ pub(crate) struct Target {
 
 /// A marker's targets, keyed by the 1-based line of each sync-start tag.
 ///
-/// Ordered by line, as integer keys are in a JavaScript object, so they
-/// come out in the same order as in checksync's JavaScript implementation.
+/// Ordered by line, so they're always reported in the same order.
 pub(crate) type Targets = BTreeMap<usize, Target>;
 
 /// A parsed sync marker.
@@ -119,9 +118,9 @@ pub(crate) struct Marker {
 
 /// A file's markers, keyed by marker id, in the order their blocks end.
 ///
-/// A JavaScript object puts integer-like keys, such as `"123"`, before all
-/// others, so checksync's JavaScript implementation lists a marker with such
-/// an id first. Code that writes markers out in order has to do the same.
+/// A marker whose id is integer-like, such as `"123"`, is reported before
+/// all others, so code that writes markers out in order has to list them
+/// with [`js_object_keys`](crate::js::js_object_keys).
 pub(crate) type Markers = IndexMap<String, Marker>;
 
 /// A tag's target path resolved against the root.
@@ -169,8 +168,7 @@ pub(crate) enum ParseEvent {
 
 /// Why the root folder for a path couldn't be found.
 ///
-/// The messages match the errors the `ancesdir` package throws, which
-/// checksync's JavaScript implementation reports as they are.
+/// The messages are the ones checksync has always reported for these.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RootMarkerError {
     /// The search has to start from an absolute path.

@@ -1,4 +1,4 @@
-//! Showing a run's results as text, as checksync's JavaScript implementation does.
+//! Showing a run's results as text.
 #![cfg_attr(
     not(test),
     expect(

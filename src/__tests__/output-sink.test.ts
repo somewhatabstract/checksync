@@ -11,7 +11,7 @@ import * as GetLaunchString from "../get-launch-string";
 import * as RootRelativePath from "../root-relative-path";
 import * as CwdRelativePath from "../cwd-relative-path";
 
-import {ErrorDetails} from "../types";
+import {ErrorDetails, Options} from "../types";
 
 jest.mock("../maybe-report-error");
 jest.mock("../file-reference-logger");
@@ -725,6 +725,113 @@ describe("OutputSink", () => {
             );
         });
 
+        describe("when options.json = true", () => {
+            const arrange = () => {
+                const options = {
+                    ...defaultOptions,
+                    autoFix: true,
+                    json: true,
+                } as const;
+                const dummyFileLogger: any = {
+                    file: "foo.js",
+                    verbose: jest.fn<any, any>(),
+                    fix: jest.fn<any, any>(),
+                    info: jest.fn<any, any>(),
+                } as const;
+                jest.spyOn(FileReferenceLogger, "default").mockImplementation(
+                    () => dummyFileLogger,
+                );
+                const fixFileSpy = jest.spyOn(FixFile, "default");
+                const outputSink = new OutputSink(options, new Logger());
+                outputSink.startFile("foo.js");
+                outputSink.processError({
+                    markerID: "MARKER_ID",
+                    reason: "REASON",
+                    code: ErrorCode.duplicateTarget,
+                    fix: {
+                        type: "replace",
+                        line: 1,
+                        text: "TEXT",
+                        description: "DESCRIPTION",
+                        declaration: "DECLARATION",
+                    },
+                });
+                return {dummyFileLogger, fixFileSpy, outputSink};
+            };
+
+            it("should not log the verbose auto-fix message", async () => {
+                // Arrange
+                const {dummyFileLogger, outputSink} = arrange();
+
+                // Act
+                await outputSink.endFile();
+
+                // Assert
+                expect(dummyFileLogger.verbose).not.toHaveBeenCalled();
+            });
+
+            it("should give fixFile a log that does not write fixes", async () => {
+                // Arrange
+                const {dummyFileLogger, fixFileSpy, outputSink} = arrange();
+                await outputSink.endFile();
+                const fixLog: any = fixFileSpy.mock.calls[0][2];
+
+                // Act
+                fixLog.fix("DESCRIPTION", 1);
+
+                // Assert
+                expect(dummyFileLogger.fix).not.toHaveBeenCalled();
+            });
+
+            it("should give fixFile a log that still writes everything else", async () => {
+                // Arrange
+                const {dummyFileLogger, fixFileSpy, outputSink} = arrange();
+                await outputSink.endFile();
+                const fixLog: any = fixFileSpy.mock.calls[0][2];
+
+                // Act
+                fixLog.info("MESSAGE", 1);
+
+                // Assert
+                expect(dummyFileLogger.info).toHaveBeenCalledWith("MESSAGE", 1);
+            });
+        });
+
+        it("should say it is applying the auto-fix when verbose", async () => {
+            // Arrange
+            const options = {...defaultOptions, autoFix: true} as const;
+            const dummyFileLogger: any = {
+                file: "foo.js",
+                verbose: jest.fn<any, any>(),
+            } as const;
+            jest.spyOn(FileReferenceLogger, "default").mockImplementation(
+                () => dummyFileLogger,
+            );
+            jest.spyOn(FixFile, "default").mockResolvedValue();
+            const outputSink = new OutputSink(options, new Logger());
+            outputSink.startFile("foo.js");
+            outputSink.processError({
+                markerID: "MARKER_ID",
+                reason: "REASON",
+                code: ErrorCode.duplicateTarget,
+                fix: {
+                    type: "replace",
+                    line: 1,
+                    text: "TEXT",
+                    description: "DESCRIPTION",
+                    declaration: "DECLARATION",
+                },
+            });
+            await outputSink.endFile();
+            const buildMessage = dummyFileLogger.verbose.mock.calls[0][0];
+
+            // Act
+            const result = buildMessage();
+
+            // Assert
+            expect(result).toBe("File has errors; applying auto-fix");
+        });
+
         it("should not call fixFile when autoFix is true and there are unfixable errors", async () => {
             // Arrange
             const NullLogger = new Logger();
@@ -825,6 +932,105 @@ describe("OutputSink", () => {
 
                 // Assert
                 expect(act).not.toThrow();
+            });
+
+            describe("fixed files", () => {
+                const fixable = (declaration: string): ErrorDetails => ({
+                    markerID: "MARKER_ID",
+                    reason: "REASON",
+                    code: ErrorCode.duplicateTarget,
+                    fix: {
+                        type: "replace",
+                        line: 1,
+                        text: "TEXT",
+                        description: "DESCRIPTION",
+                        declaration,
+                    },
+                });
+                const unfixable: ErrorDetails = {
+                    markerID: "MARKER_ID",
+                    reason: "REASON",
+                    code: ErrorCode.duplicateMarker,
+                };
+                const run = async (
+                    options: Partial<Options>,
+                    files: Record<string, Array<ErrorDetails>>,
+                ) => {
+                    const NullLogger = new Logger();
+                    const logSpy = jest.spyOn(NullLogger, "log");
+                    jest.spyOn(
+                        FileReferenceLogger,
+                        "default",
+                    ).mockImplementation(
+                        (file) => ({file, verbose: jest.fn()}) as any,
+                    );
+                    jest.spyOn(FixFile, "default").mockResolvedValue();
+                    const outputSink = new OutputSink(
+                        {...defaultOptions, json: true, ...options},
+                        NullLogger,
+                    );
+                    for (const [file, errors] of Object.entries(files)) {
+                        outputSink.startFile(file);
+                        for (const error of errors) {
+                            outputSink.processError(error);
+                        }
+                        await outputSink.endFile();
+                    }
+                    outputSink.end();
+                    return JSON.parse(logSpy.mock.calls[0][0]);
+                };
+
+                it("should list the files that were fixed", async () => {
+                    // Arrange
+                    const files = {
+                        "foo.js": [fixable("A")],
+                        "bar.js": [fixable("B1"), fixable("B2")],
+                    };
+
+                    // Act
+                    const result = await run({autoFix: true}, files);
+
+                    // Assert
+                    expect(result.fixed).toStrictEqual(["foo.js", "bar.js"]);
+                });
+
+                it("should not list a file skipped for unfixable errors", async () => {
+                    // Arrange
+                    const files = {
+                        "foo.js": [fixable("A"), unfixable],
+                    };
+
+                    // Act
+                    const result = await run({autoFix: true}, files);
+
+                    // Assert
+                    expect(result.fixed).toStrictEqual([]);
+                });
+
+                it("should leave the list out when not fixing", async () => {
+                    // Arrange
+                    const files = {"foo.js": [fixable("A")]};
+
+                    // Act
+                    const result = await run({autoFix: false}, files);
+
+                    // Assert
+                    expect(result).not.toHaveProperty("fixed");
+                });
+
+                it("should leave the list out on a dry run", async () => {
+                    // Arrange
+                    const files = {"foo.js": [fixable("A")]};
+
+                    // Act
+                    const result = await run(
+                        {autoFix: true, dryRun: true},
+                        files,
+                    );
+
+                    // Assert
+                    expect(result).not.toHaveProperty("fixed");
+                });
             });
 
             it("should output the tool version that generated the file", async () => {
