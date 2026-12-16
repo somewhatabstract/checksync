@@ -1,4 +1,8 @@
 //! Reading checksync's command-line arguments.
+//!
+//! The rules here, odd corners included, are the ones checksync's command
+//! line has always followed, so existing scripts and CI configurations keep
+//! behaving the same way.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -12,24 +16,25 @@ use indexmap::IndexSet;
 pub(crate) enum ArgsError {
     /// The command line has options that checksync doesn't recognize.
     Unknown {
-        /// The options' names, without their dashes, each once, as yargs lists them.
+        /// The options' names, without their dashes, each once, in the order given.
         names: Vec<String>,
     },
     /// `--output-cache` was given with an option it can't be used with.
     Conflict {
-        /// The yargs name of the option it can't be used with, such as `updateTags`.
+        /// The name the message gives the option it can't be used with, such
+        /// as `updateTags`.
         with: &'static str,
     },
     /// `--migrate` was given something other than `all` or `missing`.
     InvalidMigrate {
-        /// Each invalid value, in the order given, written as yargs shows
-        /// it: a string as JSON, and `--no-migrate` as `false`.
+        /// Each invalid value, in the order given: a string as JSON, and
+        /// `--no-migrate` as `false`.
         given: Vec<String>,
     },
 }
 
 impl fmt::Display for ArgsError {
-    /// Writes the message the JavaScript's argument parser, yargs, gives.
+    /// Writes the message checksync shows for the problem.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unknown { names } => {
@@ -82,8 +87,7 @@ impl Flag {
 
     /// Returns the option with a long name, if one has it.
     ///
-    /// As in yargs, an option's letter is a long name too, so `--u` is
-    /// `--update-tags`.
+    /// An option's letter is a long name too, so `--u` is `--update-tags`.
     fn named(name: &str) -> Option<Self> {
         let mut letters = name.chars();
         match (letters.next(), letters.next()) {
@@ -134,8 +138,7 @@ pub(crate) struct Args {
     /// The tags to migrate, as `--migrate` asks.
     ///
     /// A migration needs the mappings that a configuration file gives, so
-    /// until configuration files are read, it changes nothing, as in the
-    /// JavaScript when no configuration file has mappings.
+    /// until configuration files are read, it changes nothing.
     pub(crate) migrate: Option<Migrate>,
 }
 
@@ -146,27 +149,23 @@ pub(crate) struct Args {
 /// and a lone `-`. The only options recognized so far are the booleans
 /// `--json` (`-j`), `--update-tags` (`-u`) and `--dry-run` (`-n`), and the
 /// strings `--output-cache` (`-o`) and `--migrate`. A boolean option takes
-/// `true` or `false` as yargs takes it: after `=`, or as the next argument,
-/// and `--no-` before its name turns it off. Dashed names also have their camel case alias, such as
+/// `true` or `false`: after `=`, or as the next argument, and `--no-` before
+/// its name turns it off. Dashed names also have their camel case alias, such as
 /// `--updateTags`, and a letter works as a long name, such as `--u`. A
-/// group of letters, such as `-un`, is read as yargs reads it: only the last
+/// group of letters, such as `-un`, works like this: only the last
 /// letter takes the next argument as its value, as in `-un false`, and a
 /// letter followed by `=`, a number or a symbol takes the rest of the group,
 /// as in `-un=false` or `-u5`. A letter followed by a dot, as in `-u.x`,
-/// turns its option on, as yargs makes it an object, which the JavaScript
-/// takes as on. A negative number, such as `-5`, is a glob.
+/// turns its option on. A negative number, such as `-5`, is a glob.
 /// A string option's value is either after `=` or the next argument, unless
 /// that's an option rather than a negative number, and is empty otherwise.
 ///
-/// `--no-output-cache` writes the cache to the default path, as the
-/// JavaScript does with yargs' `false`. When `--output-cache` is given more
-/// than once, the last path is used; yargs passes the JavaScript all of
-/// them, which it can't use as a path. `-o.x` uses `.x` as the path, where
-/// yargs makes an object of it.
+/// `--no-output-cache` writes the cache to the default path. When
+/// `--output-cache` is given more than once, the last path is used, and
+/// `-o.x` uses `.x` as the path.
 ///
 /// When `--migrate` is given more than once with valid values, the last one
-/// is used. yargs passes the JavaScript all of them, which it can't use as a
-/// mode; that only matters once configuration files give mappings.
+/// is used.
 ///
 /// # Errors
 ///
@@ -175,7 +174,7 @@ pub(crate) struct Args {
 /// isn't `all` or `missing`, with `--no-migrate` as the value `false`, or
 /// else [`ArgsError::Conflict`] when `--output-cache` is given with
 /// `--update-tags` or `--dry-run`, on or off, naming `--update-tags` when
-/// both are, as yargs checks them in that order.
+/// both are.
 pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, ArgsError> {
     let mut parsed = Args::default();
     let mut globs = IndexSet::new();
@@ -207,7 +206,7 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             .strip_prefix("--no-")
             .is_some_and(|name| OUTPUT_CACHE_NAMES.contains(&name))
         {
-            // yargs makes it `false`, which the JavaScript takes as no path.
+            // Negated, it still writes the cache, to the default path.
             parsed.output_cache = Some(String::new());
         } else if arg == "--no-migrate" {
             invalid_migrate.push("false".to_owned());
@@ -218,7 +217,6 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
                 names.insert(camel_case(name));
             }
         } else if let Some(flag) = dotted_flag(&arg) {
-            // yargs makes the option an object, which the JavaScript takes as on.
             parsed.set(flag, true);
             flags_given.insert(flag);
         } else if let Some(group) = arg
@@ -240,7 +238,7 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             given: invalid_migrate,
         });
     }
-    // yargs checks `--output-cache`'s conflicts in the order it declares them.
+    // `--update-tags` is named first when both conflicting options are given.
     if parsed.output_cache.is_some()
         && let Some(with) = [(Flag::UpdateTags, "updateTags"), (Flag::DryRun, "dryRun")]
             .into_iter()
@@ -254,7 +252,7 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
 }
 
 /// Returns the boolean option whose letter starts a dotted argument, such
-/// as `-u.x` or `-u.x=false`, which yargs reads as a path into an object.
+/// as `-u.x` or `-u.x=false`, which turns that option on.
 fn dotted_flag(arg: &str) -> Option<Flag> {
     let mut chars = arg.strip_prefix('-')?.chars();
     let letter = chars.next()?;
@@ -265,7 +263,7 @@ fn dotted_flag(arg: &str) -> Option<Flag> {
     Flag::lettered(letter)
 }
 
-/// Reads a group of letters, such as `un` from `-un`, as yargs reads it.
+/// Reads a group of letters, such as `un` from `-un`.
 ///
 /// Each letter but the last is on, or empty for `-o`, unless what follows
 /// it is its value: `=` and the rest, `-` alone, a number after a letter, or
@@ -339,17 +337,16 @@ enum LetterValue<'a> {
     Next,
 }
 
-/// Returns whether an argument is an option that yargs won't take as the
-/// value of the last letter of a group: a dash or two and then a character
-/// other than a dash.
+/// Returns whether an argument can't be the value of the last letter of a
+/// group, because it's a dash or two and then a character other than a dash.
 fn is_short_option(arg: &str) -> bool {
     let starts_name =
         |rest: Option<&str>| rest.is_some_and(|rest| !rest.is_empty() && !rest.starts_with('-'));
     starts_name(arg.strip_prefix('-')) || starts_name(arg.strip_prefix("--"))
 }
 
-/// Returns whether text is a number as yargs spots one after a letter,
-/// such as `5`, `-1.5` or `1e3`.
+/// Returns whether the text after a letter is a number, such as `5`, `-1.5`
+/// or `1e3`, which is then the letter's value.
 fn is_number(text: &str) -> bool {
     let digits =
         |text: &str| text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
@@ -370,7 +367,7 @@ fn is_number(text: &str) -> bool {
     rest.is_empty()
 }
 
-/// Returns the value of a boolean option, as yargs takes it.
+/// Returns the value of a boolean option.
 ///
 /// `inline` is the value after `=`, if there is one, which is `true` only
 /// when it's exactly `true`. Without one, the next argument is the value
@@ -384,7 +381,7 @@ fn flag_value(inline: Option<&str>, args: &mut Peekable<impl Iterator<Item = Str
     }
 }
 
-/// Returns the value of a string option, as yargs takes it.
+/// Returns the value of a string option.
 ///
 /// `inline` is the value after `=`, if there is one. Without one, the next
 /// argument is the value, unless it's an option rather than a negative
@@ -427,7 +424,7 @@ fn long_flag(arg: &str) -> Option<(Flag, Option<&str>)> {
     Flag::named(name).map(|flag| (flag, value))
 }
 
-/// Returns whether an argument is a negative number as yargs spots one,
+/// Returns whether an argument is a negative number,
 /// such as `-5`, `-1.5` or `-.5`, which it doesn't take as an option.
 fn is_negative_number(arg: &str) -> bool {
     let is_digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
@@ -440,7 +437,7 @@ fn is_negative_number(arg: &str) -> bool {
         })
 }
 
-/// Returns `value` as a JSON string, as JavaScript's `JSON.stringify` writes it.
+/// Returns `value` as a JSON string, escaping only what JSON requires.
 fn json_string(value: &str) -> String {
     let mut json = String::from("\"");
     for c in value.chars() {
@@ -463,7 +460,7 @@ fn json_string(value: &str) -> String {
     json
 }
 
-/// Returns a dashed option name in camel case, as yargs gives its alias.
+/// Returns a dashed option name in camel case, the alias every dashed name has.
 ///
 /// `not-an-option` gives `notAnOption`.
 fn camel_case(name: &str) -> String {

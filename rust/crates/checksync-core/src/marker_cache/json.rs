@@ -1,4 +1,4 @@
-//! Writing the marker cache as JSON, as checksync's JavaScript writes it with `--output-cache`.
+//! Writing the marker cache as JSON, the file that `--output-cache` writes.
 
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -11,13 +11,12 @@ use crate::js::js_object_keys;
 use crate::types::{Marker, Markers, Target, TargetType, Targets};
 
 impl MarkerCache {
-    /// Returns the cache as JSON, without spaces, as the JavaScript's `JSON.stringify` writes it.
+    /// Returns the cache as compact JSON, without spaces.
     ///
     /// Each path in the cache maps to its entry: whether it's read-only, its
-    /// markers, aliases and errors, and its line count when it could be read,
-    /// with keys in the JavaScript's order. The one exception is the keys of
-    /// an error, whose order differs between the JavaScript's kinds of error,
-    /// as in `--json` output.
+    /// markers, aliases and errors, and its line count when it could be read.
+    /// Keys always come in the same order, so writing the cache of the same
+    /// files twice gives the same output.
     /// A marker with no content checksum, from a sync-end tag with no
     /// sync-start, has `"No checksum"`, and leaves out its comment syntax.
     pub(crate) fn to_json(&self) -> String {
@@ -39,7 +38,7 @@ impl Serialize for JsonFiles<'_> {
     }
 }
 
-/// One entry in the cache, as the JavaScript's `FileInfo`.
+/// One entry in the cache: what's known about one file.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct JsonFile<'a> {
@@ -68,7 +67,8 @@ impl<'a> JsonFile<'a> {
     }
 }
 
-/// A file's markers, by id, in the order a JavaScript object keeps them.
+/// A file's markers, by id: ids that are whole numbers first, in numeric
+/// order, then the rest in the order they were found.
 struct JsonMarkers<'a>(&'a Markers);
 
 impl Serialize for JsonMarkers<'_> {
@@ -81,7 +81,7 @@ impl Serialize for JsonMarkers<'_> {
     }
 }
 
-/// A marker, as the JavaScript's `Marker`.
+/// One marker: its checksums, its targets and its comment syntax.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct JsonMarker<'a> {
@@ -119,7 +119,8 @@ impl Serialize for JsonTargets<'_> {
     }
 }
 
-/// A target, as the JavaScript's `Target`.
+/// One target of a marker: where it points, whether that's local or remote,
+/// and the checksum and declaration its tag gives.
 struct JsonTarget<'a>(&'a Target);
 
 impl Serialize for JsonTarget<'_> {
