@@ -385,7 +385,7 @@ fn does_not_take_a_dash_and_digits_that_are_not_a_number_as_the_migrate_value() 
 }
 
 #[test]
-fn writes_an_invalid_migrate_value_as_javascript_writes_a_json_string() {
+fn writes_an_invalid_migrate_value_as_a_json_string() {
     // Arrange
     let args = ["--migrate=\"\\\n\r\t\u{8}\u{c}\u{1}é"];
 
@@ -523,7 +523,7 @@ fn does_a_dry_run_for_each_name_of_the_option() {
 }
 
 #[test]
-fn takes_the_values_of_boolean_options_as_yargs_does() {
+fn takes_the_values_of_boolean_options() {
     for (args, expected) in [
         (&["--update-tags=false"][..], false),
         (&["--update-tags", "false"][..], false),
@@ -647,7 +647,7 @@ fn takes_a_letter_as_a_long_name() {
 }
 
 #[test]
-fn gives_a_letter_the_rest_of_the_group_as_its_value_as_yargs_does() {
+fn gives_a_letter_the_rest_of_the_group_as_its_value() {
     for (arg, expected) in [
         ("-u5", false),
         ("-u-", false),
@@ -668,7 +668,7 @@ fn gives_a_letter_the_rest_of_the_group_as_its_value_as_yargs_does() {
 }
 
 #[test]
-fn names_the_unknown_letters_of_a_group_as_yargs_does() {
+fn names_the_unknown_letters_of_a_group() {
     for (arg, expected) in [
         ("-u=", "Unknown argument: ="),
         ("-=", "Unknown argument: ="),
@@ -697,7 +697,7 @@ fn takes_a_negative_number_as_a_glob() {
 }
 
 #[test]
-fn spots_numbers_after_a_letter_as_yargs_does() {
+fn spots_numbers_after_a_letter() {
     for (text, expected) in [
         ("5", true),
         ("-15", true),
@@ -723,7 +723,7 @@ fn spots_numbers_after_a_letter_as_yargs_does() {
 }
 
 #[test]
-fn spots_negative_numbers_as_yargs_does() {
+fn spots_negative_numbers() {
     for (arg, expected) in [
         ("-5", true),
         ("-1.5", true),
