@@ -27,6 +27,8 @@ export default class OutputSink {
     _options: Options;
     _errorsByFile: ErrorsByFile = {};
     _filesWithUnfixableErrors: Set<string> = new Set();
+    // The keys of the files that were rewritten, in the order fixed.
+    _fixedFileKeys: Set<string> = new Set();
     _fileForKey: Map<string, string> = new Map();
 
     _fileLog: FileReferenceLogger | null | undefined = null;
@@ -164,6 +166,9 @@ export default class OutputSink {
                     ? Object.assign(Object.create(fileLog), {fix: () => {}})
                     : fileLog;
                 await fixFile(this._options, fileLog.file, fixLog, fixes);
+                if (!this._options.dryRun) {
+                    this._fixedFileKeys.add(this._getKeyForFile(fileLog.file));
+                }
             }
         } finally {
             this._fileLog = null;
@@ -214,6 +219,11 @@ export default class OutputSink {
                     version,
                     launchString: this._getFullLaunchString(),
                     files: this._errorsByFile,
+                    // Only files that were rewritten, so it's left out
+                    // when nothing could be.
+                    ...(this._options.autoFix && !this._options.dryRun
+                        ? {fixed: Array.from(this._fixedFileKeys)}
+                        : {}),
                 },
                 null,
                 4,
