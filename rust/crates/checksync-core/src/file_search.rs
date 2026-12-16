@@ -1,8 +1,7 @@
 //! Finding the files checksync checks, from include, exclude and ignore files.
 //!
-//! This follows checksync's JavaScript implementation, which finds files with
-//! fast-glob: include patterns are planned into folders to walk, the folders
-//! are walked without following links, and files are filtered by exclude
+//! Include patterns are planned into folders to walk, the folders are walked
+//! without following links, and files are filtered by exclude
 //! patterns and `.gitignore`-style files. Matching uses the crate's
 //! [`glob`](crate::glob) module, and ignore files use its
 //! [`gitignore`](crate::gitignore) module.
@@ -32,7 +31,7 @@ use plan::GlobPlan;
 /// The ignore files checksync reads when none are configured.
 const DEFAULT_IGNORE_FILES: [&str; 1] = [".gitignore"];
 
-/// How include patterns match paths, as fast-glob does by default.
+/// How include patterns match paths.
 ///
 /// They match by folder, case-sensitively, by whole characters, and without
 /// wildcards matching names that start with `.`, or running over `.` or `..`.
@@ -43,7 +42,7 @@ const INCLUDE_GLOB_OPTIONS: GlobOptions = GlobOptions {
     unicode: true,
 };
 
-/// How exclude patterns match paths, as fast-glob's do.
+/// How exclude patterns match paths.
 ///
 /// They match as include patterns do, except that wildcards match names that
 /// start with `.` too. They still don't run over `.` or `..`.
@@ -125,7 +124,7 @@ pub(crate) fn get_files(
 
 /// Finds the files to check, and writes verbose messages about them to `log`.
 ///
-/// This is the JavaScript `getFiles`. Include patterns are globs relative to
+/// Include patterns are globs relative to
 /// `cwd`, the absolute working folder, matched case-sensitively against
 /// regular files; links found while walking are neither followed nor listed.
 /// A folder named without a `*` stands for everything below it. Wildcards
@@ -139,23 +138,17 @@ pub(crate) fn get_files(
 /// whose path it matches, with everything in it, wherever that folder is on
 /// the way to the file. Exclude patterns match names starting with `.` too.
 ///
-/// The result is the files' absolute paths, each listed once, sorted as
-/// JavaScript sorts strings.
+/// The result is the files' absolute paths, each listed once, sorted by
+/// UTF-16 code unit.
 ///
-/// Deliberate differences from the JavaScript implementation, which uses
-/// fast-glob:
+/// Otherwise, patterns follow git's glob rules: `x/**` matches what's below
+/// `x`, not `x` itself, brace ranges like `{1..3}` aren't expanded, and
+/// extglobs like `@(a|b)` aren't supported. A pattern that walks into a file
+/// finds nothing rather than failing.
 ///
-/// - Excludes always prune the folders they match. fast-glob only prunes for
-///   excludes without wildcards, and never a pattern's starting folder.
-/// - `x/**` matches what's below `x`, not `x` itself.
-/// - A pattern that walks into a file finds nothing rather than failing.
-/// - Brace ranges like `{1..3}` aren't expanded, extglobs like `@(a|b)`
-///   aren't supported, and patterns otherwise follow git's glob rules where
-///   fast-glob's differ.
-///
-/// The messages are the ones the JavaScript `getFiles` writes, in the same
-/// order: the ignore files found, the include and exclude patterns, each
-/// ignore file's opinion on each file found, and the files that are left.
+/// The verbose messages are, in order: the ignore files found, the include
+/// and exclude patterns, each ignore file's opinion on each file found, and
+/// the files that are left.
 ///
 /// # Errors
 ///
@@ -170,8 +163,8 @@ pub(crate) fn get_files_with_log(
     cwd: &Path,
     log: &mut dyn Log,
 ) -> Result<Vec<PathBuf>, GetFilesError> {
-    // The JavaScript skips the ignore files when they're only the default,
-    // which doesn't exist, without saying so.
+    // When the ignore files are only the default, which doesn't exist,
+    // they're skipped without saying so.
     let only_missing_default =
         ignore_file_globs == DEFAULT_IGNORE_FILES && !cwd.join(DEFAULT_IGNORE_FILES[0]).exists();
     let ignore_files = load_ignore_files(ignore_file_globs, cwd, |found| {
@@ -179,7 +172,7 @@ pub(crate) fn get_files_with_log(
             return;
         }
         log.verbose(&|| {
-            // fast-glob gives the JavaScript these paths with `/` separators.
+            // These paths always have `/` separators.
             let paths: Vec<String> = found
                 .iter()
                 .map(|path| normalize_separators(&path.to_string_lossy()))
@@ -202,7 +195,7 @@ pub(crate) fn get_files_with_log(
     let mut files = plan.find_files(cwd)?;
     files.retain(|file| is_allowed_by_ignore_files(&ignore_files, file, cwd, log));
     log.verbose(&|| {
-        // The JavaScript gives each path the platform's separators.
+        // These paths have the platform's separators.
         let paths: Vec<_> = files
             .iter()
             .map(|file| os_separators(&file.to_string_lossy()))
@@ -216,8 +209,8 @@ pub(crate) fn get_files_with_log(
 ///
 /// The pattern is relative to `cwd`, the working folder. A pattern without a
 /// `*` that names a folder (not a link to one) becomes `folder/**`, so `src`
-/// finds every file below `src`, as checksync's JavaScript implementation
-/// does, keeping any trailing `/`, so `src/` becomes `src//**` as there.
+/// finds every file below `src`, keeping any trailing `/`, so `src/`
+/// becomes `src//**`.
 /// Anything else is returned as it is.
 #[must_use]
 fn expand_folder_pattern(pattern: &str, cwd: &Path) -> String {

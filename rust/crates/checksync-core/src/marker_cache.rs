@@ -64,8 +64,7 @@ struct Entry {
 
 /// The markers of every file a run checks, and of the files they target.
 ///
-/// Built as checksync's JavaScript `getMarkersFromFiles` builds its cache,
-/// with entries in the same order: each file in turn, by its real path and
+/// Entries are in a fixed order: each file in turn, by its real path and
 /// then by the path it was given if that went through a link.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct MarkerCache {
@@ -83,8 +82,7 @@ impl MarkerCache {
     ///
     /// A path that can't be resolved, or whose root can't be found, gets a
     /// [`could_not_parse`](ErrorDetails::could_not_parse) error naming it.
-    /// Its message is the operating system's, where the JavaScript shows
-    /// Node.js's.
+    /// Its message is the operating system's.
     #[must_use]
     pub(crate) fn from_files(options: &Options, files: &[PathBuf]) -> Self {
         let mut cache = Self::default();

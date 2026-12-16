@@ -1,6 +1,6 @@
 //! The codes checksync exits with.
 
-/// A code checksync exits with, as its JavaScript `ExitCode` numbers them.
+/// A code checksync exits with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExitCode {
     /// Every tag is in sync, or every fixable problem was fixed.
