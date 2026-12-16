@@ -23,9 +23,8 @@ pub fn run(options: &Options, cwd: &Path, launched_as: &Path, log: &mut dyn Log)
 
 /// Checks the files the options name, writes what's wrong to `log`, and returns the exit code.
 ///
-/// This is the JavaScript `checkSync`, except that it can't read a cache
-/// file. The include, exclude and ignore-file globs are relative to `cwd`,
-/// the working folder, and so are the paths in messages. When the options
+/// The include, exclude and ignore-file globs are relative to `cwd`, the
+/// working folder, and so are the paths in messages. When the options
 /// name a cache file to write, the cache is written there instead of the
 /// tags being checked.
 /// `launch_string` is the command that ran checksync. When the options ask
@@ -69,8 +68,7 @@ pub(crate) fn check_sync(
 
 /// Writes the marker cache to `path`, or to the log with `--json`, and returns the exit code.
 ///
-/// This is the JavaScript `outputCache`. A relative `path` is relative to
-/// `cwd`, the working folder. Once the file is written, it says where.
+/// A relative `path` is relative to `cwd`, the working folder. Once the file is written, it says where.
 ///
 /// When the file can't be written, it writes `Unable to output cache` and
 /// returns [`ExitCode::Catastrophic`].

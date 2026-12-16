@@ -28,15 +28,12 @@ impl std::error::Error for FixFileError {}
 impl OutputSink<'_> {
     /// Fixes the tags of `file`, whose problems are `errors`, and writes each fix made.
     ///
-    /// This is the fixing half of the JavaScript `OutputSink.endFile`. A file
-    /// is only fixed when the options ask to fix tags and every one of its
+    /// A file is only fixed when the options ask to fix tags and every one of its
     /// problems can be fixed. For a dry run, the fixes that would be made are
     /// written, but the file isn't changed.
     ///
     /// When the options ask for JSON, nothing is written, since the JSON
-    /// report goes to the same stream. The JavaScript writes the fixes there
-    /// anyway, which breaks the JSON; leaving them out is a deliberate
-    /// difference, recorded in #2617.
+    /// report goes to the same stream and must be all that's there.
     ///
     /// # Errors
     ///
@@ -50,7 +47,6 @@ impl OutputSink<'_> {
         }
         let json = self.options.json;
         if !json {
-            // The JavaScript writes this as it starts fixing a file.
             let message = self.file_message(file, "File has errors; skipping auto-fix", None);
             self.log.verbose(&|| Some(message.clone()));
         }
