@@ -12,6 +12,7 @@ examples/checksums_need_updating.autofix
 examples/content_after_start.check-only
 examples/content_after_start.json
 examples/content_after_start.autofix-dry-run
+examples/content_after_start.autofix
 examples/correct_checksums.check-only
 examples/correct_checksums.json
 examples/correct_checksums.autofix-dry-run
@@ -41,6 +42,7 @@ examples/ignore_files_at_different_depths.autofix-dry-run
 examples/line_endings.check-only
 examples/line_endings.json
 examples/line_endings.autofix-dry-run
+examples/line_endings.autofix
 examples/malformed_end.check-only
 examples/malformed_end.json
 examples/malformed_end.autofix-dry-run
@@ -66,6 +68,7 @@ examples/no_back_reference.autofix
 examples/no_checksums.check-only
 examples/no_checksums.json
 examples/no_checksums.autofix-dry-run
+examples/no_checksums.autofix
 examples/no_self_reference.check-only
 examples/no_self_reference.json
 examples/no_self_reference.autofix-dry-run
