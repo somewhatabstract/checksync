@@ -35,9 +35,8 @@ impl MigrationOptions {
     /// different prefixes of the same length can't both start one target, so
     /// the winner never depends on the mappings' order.
     ///
-    /// The prefix is replaced by the mapping's replacement as written. The
-    /// JavaScript uses `String.prototype.replace`, which also expands `$&`,
-    /// `` $` ``, `$'` and `$$` in the replacement; that isn't copied.
+    /// The prefix is replaced by the mapping's replacement as written, so
+    /// `$&`, `` $` ``, `$'` and `$$` in it are kept as they are.
     #[must_use]
     pub(crate) fn migrated_target(&self, target: &str) -> Option<String> {
         self.mappings

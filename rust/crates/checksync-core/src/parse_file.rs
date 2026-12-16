@@ -25,7 +25,7 @@ pub(crate) struct ParsedFile {
     /// Only gathered for a file that isn't read-only, since those are the
     /// files whose targets get parsed too.
     pub referenced_files: Vec<String>,
-    /// The problems found, in the order checksync's JavaScript reports them.
+    /// The problems found, in the order they're reported.
     pub errors: Vec<ErrorDetails>,
     /// How many lines the file has.
     ///
@@ -36,20 +36,19 @@ pub(crate) struct ParsedFile {
 }
 
 impl ParsedFile {
-    /// Reads a file's sync markers, as checksync's JavaScript `parseFile` does.
+    /// Reads a file's sync markers.
     ///
     /// `file` is the file's absolute path. Target paths are resolved against
     /// the file's root, the closest folder at or above it that contains the
     /// root marker. A file that can't be read gives a
     /// [`could_not_parse`](ErrorDetails::could_not_parse) error, with no
     /// markers, references or line count; the error's message is the
-    /// operating system's, where the JavaScript shows Node.js's.
+    /// operating system's.
     ///
     /// # Errors
     ///
-    /// Returns the [`RootMarkerError`] when the file's root can't be found.
-    /// The JavaScript throws before reading the file in that case, and the
-    /// marker cache reports it.
+    /// Returns the [`RootMarkerError`] when the file's root can't be found,
+    /// before reading the file. The marker cache reports it.
     pub(crate) fn parse(
         options: &Options,
         file: &Path,

@@ -49,6 +49,35 @@ describe("#checkSync", () => {
             );
         });
 
+        it("should not log the dry run message with json", async () => {
+            // Arrange
+            const NullLogger = new Logger();
+            const logSpy = jest.spyOn(NullLogger, "info");
+            jest.spyOn(GetFiles, "default").mockResolvedValue([]);
+
+            // Act
+            await checkSync(
+                {
+                    includeGlobs: ["glob1", "glob2"],
+                    excludeGlobs: [],
+                    ignoreFiles: [],
+                    dryRun: true,
+                    autoFix: true,
+                    comments: ["//"],
+                    json: true,
+                    allowEmptyTags: false,
+                    cachePath: "",
+                    cacheMode: "ignore",
+                },
+                NullLogger,
+            );
+
+            // Assert
+            expect(logSpy).not.toHaveBeenCalledWith(
+                "DRY-RUN: Files will not be modified",
+            );
+        });
+
         it("should expand the globs to files", async () => {
             // Arrange
             const NullLogger = new Logger();

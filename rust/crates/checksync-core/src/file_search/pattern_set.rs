@@ -4,9 +4,9 @@ use crate::glob::{CompiledGlob, GlobOptions};
 
 /// Patterns that a path matches either as globs or as its literal text.
 ///
-/// As in fast-glob, a pattern also matches a path whose text is exactly the
-/// pattern, so `app/[slug]/page.tsx` finds that file even though `[slug]` is
-/// a bracket set.
+/// A pattern also matches a path whose text is exactly the pattern, so
+/// `app/[slug]/page.tsx` finds that file even though `[slug]` is a bracket
+/// set.
 #[derive(Debug, Clone, Default)]
 pub(super) struct PatternSet {
     /// The patterns compiled as globs.

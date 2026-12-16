@@ -1,6 +1,4 @@
 //! Checks [`root_relative_path`] against the root-relative path vectors.
-//!
-//! The vectors are shared with the TypeScript implementation.
 
 use std::fs;
 use std::path::{MAIN_SEPARATOR_STR, Path};
