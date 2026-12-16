@@ -1,4 +1,4 @@
-//! Finding the files a search plan matches, in JavaScript order.
+//! Finding the files a search plan matches, sorted by UTF-16 code unit.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -12,12 +12,12 @@ impl GlobPlan {
     /// Finds the files the plan matches.
     ///
     /// Tasks that start from the same folder share one walk. Every walk uses
-    /// the same exclude patterns, which, as in fast-glob, match names starting
-    /// with `.` too. An exclude pattern removes a file whose path it matches,
-    /// and prunes a folder whose path it matches, with everything in it,
-    /// wherever that folder is on the way to the file. The results are
-    /// absolute paths, each listed once, sorted as JavaScript sorts strings.
-    /// `cwd` is the absolute working folder.
+    /// the same exclude patterns, which match names starting with `.` too. An
+    /// exclude pattern removes a file whose path it matches, and prunes a
+    /// folder whose path it matches, with everything in it, wherever that
+    /// folder is on the way to the file. The results are absolute paths, each
+    /// listed once, sorted by UTF-16 code unit. `cwd` is the absolute working
+    /// folder.
     ///
     /// # Errors
     ///
@@ -44,12 +44,11 @@ impl GlobPlan {
     }
 }
 
-/// Sorts paths as JavaScript sorts strings, and drops duplicates.
+/// Sorts paths by UTF-16 code unit, and drops duplicates.
 ///
-/// JavaScript compares strings by UTF-16 code unit, which orders some text
-/// differently from comparing bytes or characters. Each path is compared as
-/// text with `/` between names, which is how checksync's JavaScript
-/// implementation sorts the paths fast-glob gives it.
+/// That orders some text differently from comparing bytes or characters.
+/// Each path is compared as text with `/` between names, so the order is the
+/// same on every platform.
 fn sort_paths_like_javascript(paths: &mut Vec<PathBuf>) {
     paths.sort_by_cached_key(|path| utf16_key(path));
     paths.dedup();
@@ -218,7 +217,7 @@ mod tests {
     fn sorts_by_utf16_code_unit_rather_than_character() {
         // Arrange
         // U+FF5E is one UTF-16 unit, 0xFF5E; U+1F600 is two, starting 0xD83D,
-        // so JavaScript puts the emoji first, unlike character order.
+        // so the emoji sorts first, unlike character order.
         let mut sorted = paths(&["/r/\u{ff5e}", "/r/\u{1f600}"]);
 
         // Act

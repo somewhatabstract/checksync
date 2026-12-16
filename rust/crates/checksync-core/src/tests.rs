@@ -1,4 +1,4 @@
-//! Checks the core against the conformance vectors it shares with the TypeScript implementation.
+//! Checks the core against the shared conformance vectors.
 
 mod checksum_vectors;
 mod error_codes;

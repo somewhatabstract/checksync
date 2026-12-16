@@ -1,7 +1,4 @@
 //! Checks [`MarkerParser`] against the shared marker-parser vectors.
-//!
-//! The vectors are shared with the TypeScript implementation, so both parse
-//! tags identically.
 
 use crate::errors::{ErrorDetails, FixAction};
 use crate::marker_parser::MarkerParser;
@@ -33,9 +30,9 @@ fn load_vectors() -> Vec<Vector> {
     vectors
 }
 
-/// Writes an error the way the TypeScript `ErrorDetails` serializes.
+/// Writes an error as the vectors record it.
 ///
-/// Fields that are `undefined` there are left out.
+/// Fields without a value are left out.
 fn error_to_json(error: &ErrorDetails) -> Value {
     let mut object = Map::new();
     object.insert("markerID".into(), json!(error.marker_id));
