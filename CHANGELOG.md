@@ -1,5 +1,17 @@
 # checksync
 
+## 11.1.0
+
+### Minor Changes
+
+- 0453a85: With `--json` and `--update-tags`, the JSON report has a `fixed` list naming the files that were rewritten
+
+### Patch Changes
+
+- 272ca4f: With `--json` and `--update-tags`, the fix lines, the dry-run notice and the verbose auto-fix note are no longer written to stdout ahead of the JSON report (other `--verbose` lines still are)
+- 5be94cb: Autofix (`--update-tags`) now keeps each line's own line ending, rather than rewriting the whole file with `\n`. Lines it doesn't change are written back byte for byte, and a file without a final line break still has none unless its last line is deleted (#665).
+- 0c42d33: With `--verbose`, a file being auto-fixed now says "File has errors; applying auto-fix" instead of wrongly saying it was skipping the fix
+
 ## 11.0.3
 
 ### Patch Changes
