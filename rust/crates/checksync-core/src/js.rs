@@ -48,8 +48,8 @@ pub(crate) fn js_trim(text: &str) -> &str {
 /// A JavaScript object lists keys that are array indices (`"0"`, `"7"`,
 /// `"42"`, but not `"07"` or `"-1"`) first, in numeric order, and every other
 /// key after them, in the order it was added. An [`IndexMap`] keeps only the
-/// order keys were added, so code that has to report things in the same order
-/// as checksync's JavaScript implementation sorts its keys with this.
+/// order keys were added, so code that reports things in checksync's usual
+/// order sorts its keys with this.
 pub(crate) fn js_object_keys<V>(map: &IndexMap<String, V>) -> Vec<&str> {
     let mut indices: Vec<(u32, &str)> = Vec::new();
     let mut others: Vec<&str> = Vec::new();

@@ -1,4 +1,4 @@
-//! Reporting each file's problems and a summary, as checksync's JavaScript `OutputSink` does.
+//! Reporting each file's problems and a summary.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -101,8 +101,7 @@ impl<'a> OutputSink<'a> {
     /// Reports one file's problems, and the root that stopped checking it, if one did.
     ///
     /// The problems are reported in order. A `failure` is written as an error
-    /// after them, as the JavaScript `processCache` writes the error it
-    /// catches, but without the stack trace that follows the message there.
+    /// after them, without a stack trace.
     ///
     /// # Errors
     ///
@@ -277,7 +276,7 @@ impl<'a> OutputSink<'a> {
         });
     }
 
-    /// Returns a message about a line of a file, as the JavaScript `FileReferenceLogger` writes it.
+    /// Returns a message about a line of a file.
     ///
     /// The file and line come first, then each sentence of the message on a
     /// line of its own, and then an empty line. A line of `None` or 0 isn't
@@ -327,7 +326,7 @@ impl<'a> OutputSink<'a> {
     }
 }
 
-/// Sorts strings as JavaScript's `Array.prototype.sort` does by default, by UTF-16 code units.
+/// Sorts strings by UTF-16 code unit.
 fn js_sorted<S: AsRef<str>>(values: &[S]) -> Vec<&str> {
     let mut sorted: Vec<&str> = values.iter().map(AsRef::as_ref).collect();
     sorted.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));

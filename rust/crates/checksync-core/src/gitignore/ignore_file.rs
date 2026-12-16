@@ -23,12 +23,8 @@ pub(crate) struct IgnoreFile {
 impl IgnoreFile {
     /// Reads the ignore file at `path`, an absolute path, to govern its folder.
     ///
-    /// Two things differ from checksync's JavaScript implementation, which uses the
-    /// `ignore` package; in both, this follows git:
-    ///
-    /// - Ignoring case applies only to ASCII letters.
-    /// - On Unix, a file name that isn't valid UTF-8 is matched by its bytes. The
-    ///   JavaScript decodes it first, turning the bad bytes into U+FFFD.
+    /// Matching follows git: ignoring case applies only to ASCII letters, and
+    /// on Unix a file name that isn't valid UTF-8 is matched by its bytes.
     ///
     /// # Errors
     ///

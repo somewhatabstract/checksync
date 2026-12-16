@@ -43,7 +43,7 @@ pub(crate) enum ErrorCode {
 }
 
 impl ErrorCode {
-    /// Every error code, in the order checksync's JavaScript declares them.
+    /// Every error code, in the order of checksync's published list.
     #[cfg(test)]
     pub(crate) const ALL: [Self; 15] = [
         Self::CouldNotParse,
@@ -96,8 +96,7 @@ impl Serialize for ErrorCode {
 
 /// Where in a file an error was found.
 ///
-/// It's written to JSON as the JavaScript writes it, leaving out the columns
-/// that aren't known.
+/// In JSON, the columns that aren't known are left out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ErrorLocation {
@@ -125,7 +124,7 @@ impl ErrorLocation {
 
 /// A change to one line of a file that fixes an error.
 ///
-/// It's written to JSON as the JavaScript writes it, with its kind as `type`.
+/// In JSON, its kind is written as `type`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub(crate) enum FixAction {
@@ -163,8 +162,8 @@ impl FixAction {
 
 /// A problem checksync found, with where it is and how to fix it.
 ///
-/// It's written to JSON as the JavaScript writes it: a missing marker id is
-/// `null`, and a missing location or fix is left out.
+/// In JSON, a missing marker id is `null`, and a missing location or fix is
+/// left out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct ErrorDetails {
     /// The id of the marker the error belongs to.
