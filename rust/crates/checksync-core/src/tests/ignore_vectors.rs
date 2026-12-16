@@ -1,7 +1,6 @@
-//! Checks [`IgnoreFile`] against the ignore-file vectors shared with TypeScript.
+//! Checks [`IgnoreFile`] against the shared ignore-file vectors.
 //!
-//! Both implementations apply ignore files the same way, apart from the
-//! deliberate differences recorded in the vectors' `rust` fields.
+//! Where a vector has a `rust` field, that's the expected result here.
 
 use std::fs;
 

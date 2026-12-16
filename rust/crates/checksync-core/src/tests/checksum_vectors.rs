@@ -1,7 +1,4 @@
 //! Checks [`calc_checksum`] against the shared checksum vectors.
-//!
-//! The vectors are shared with the TypeScript implementation, so both
-//! produce identical checksums.
 
 use crate::calc_checksum::calc_checksum;
 use serde::Deserialize;

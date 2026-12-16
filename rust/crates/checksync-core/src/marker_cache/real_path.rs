@@ -1,4 +1,4 @@
-//! Resolving the links in a path, as Node.js's `fs.realpathSync` does.
+//! Resolving the links in a path.
 
 use std::fs;
 use std::io;
@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::node_path::node_normalize;
 
-/// Returns a path with every link in it resolved, as Node.js's `fs.realpathSync` does.
+/// Returns a path with every link in it resolved.
 ///
 /// The path is normalized as text first, so `.` and `..` are worked out
 /// without looking at the file system. Then each name is checked in turn,
@@ -19,12 +19,12 @@ use crate::node_path::node_normalize;
 ///
 /// Returns the error for a name that doesn't exist, or for a link that's
 /// broken or part of a loop. A path that goes through more than 40 links
-/// fails with the same message as a loop, where Node.js would never finish.
+/// fails with the same message as a loop.
 pub(crate) fn real_path(path: &Path) -> io::Result<PathBuf> {
     let mut path = resolve_as_text(path);
     #[cfg(windows)]
     {
-        // Node.js checks that the root exists on Windows.
+        // On Windows, the root can be a drive that doesn't exist.
         if let Some(root) = path.ancestors().last() {
             fs::symlink_metadata(root)?;
         }
@@ -42,7 +42,7 @@ pub(crate) fn real_path(path: &Path) -> io::Result<PathBuf> {
                 continue;
             }
             // Following the link fails for one that's broken or in a loop,
-            // as Node.js's `stat` call does, before the link is read.
+            // so that's checked before the link is read.
             let target = fs::metadata(&current).and_then(|_| fs::read_link(&current))?;
             let target = strip_verbatim_prefix(target);
             // A link always has a parent folder, which its target is relative to.
@@ -63,20 +63,20 @@ pub(crate) fn real_path(path: &Path) -> io::Result<PathBuf> {
 
 /// How many links one path may go through before resolving it gives up.
 ///
-/// Node.js has no limit, and never finishes a path whose links lead back to
-/// themselves only when `..` is worked out as text, such as a link to
-/// `l/../link` where `l` is a link to a folder. Following a link fails for an
-/// ordinary loop, so the limit only stops paths that Node.js never resolves.
+/// Without a limit, a path whose links lead back to themselves only when
+/// `..` is worked out as text, such as a link to `l/../link` where `l` is a
+/// link to a folder, would never finish resolving. Following a link fails
+/// for an ordinary loop, so the limit only stops paths like that.
 /// 40 is Linux's limit for the links a single path may go through.
 const MAX_LINKS: usize = 40;
 
 /// Works out `.` and `..` in a path as text, and drops a trailing separator,
-/// as Node.js's `path.resolve` does for an absolute path.
+/// as [`node_normalize`] does.
 fn resolve_as_text(path: &Path) -> PathBuf {
     node_normalize(path).components().collect()
 }
 
-/// Removes the `\\?\` prefix Windows can give a link's target, which Node.js doesn't show.
+/// Removes the `\\?\` prefix Windows can give a link's target, so paths keep their usual form.
 #[cfg(windows)]
 fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     use std::path::Prefix;

@@ -2,7 +2,7 @@
 
 use std::ffi::OsStr;
 
-/// Returns whether to color messages, as the JavaScript's chalk decides.
+/// Returns whether to color messages.
 ///
 /// `no_color`, `force_color` and `term` are the values of the `NO_COLOR`,
 /// `FORCE_COLOR` and `TERM` environment variables, if they're set, and
@@ -10,9 +10,6 @@ use std::ffi::OsStr;
 /// non-empty `NO_COLOR` turns color off. Otherwise a `FORCE_COLOR` of `0` or
 /// `false` turns it off and any other value turns it on. Without either,
 /// color is on only for a terminal whose `TERM` isn't `dumb`.
-///
-/// This covers what chalk reads from the environment. It doesn't read the
-/// `--color` and `--no-color` options that chalk also looks for.
 pub(crate) fn use_color(
     no_color: Option<&OsStr>,
     force_color: Option<&OsStr>,
