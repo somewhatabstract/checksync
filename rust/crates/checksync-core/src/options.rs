@@ -87,7 +87,7 @@ impl Options {
 
     /// Returns these settings, writing the marker cache to `path` instead of checking tags.
     ///
-    /// An empty path is the default, `cache.json`, as in the JavaScript.
+    /// An empty path is the default, `cache.json`.
     /// `None` checks tags as usual.
     #[must_use]
     pub fn with_output_cache(self, path: Option<String>) -> Self {
