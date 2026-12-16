@@ -2,12 +2,12 @@
 
 use crate::types::{Line, LineEnding};
 
-/// Decodes a file's bytes as UTF-8 the way the original JavaScript does.
+/// Decodes a file's bytes as UTF-8.
 ///
-/// Node.js reads files through `readline`, which decodes them as UTF-8:
-/// each maximal invalid subpart becomes one U+FFFD, the same as
+/// Each maximal invalid subpart becomes one U+FFFD, the same as
 /// [`String::from_utf8_lossy`], except that an incomplete sequence at the very
-/// end of the input is dropped rather than replaced.
+/// end of the input is dropped rather than replaced. That keeps checksums
+/// the same as earlier checksync versions gave.
 #[must_use]
 pub(crate) fn decode_utf8(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len());
@@ -36,19 +36,15 @@ pub(crate) fn decode_utf8(bytes: &[u8]) -> String {
     }
 }
 
-/// Splits text into lines the way the original JavaScript does.
+/// Splits text into lines.
 ///
-/// `\r\n`, `\n` and a lone `\r` each end a line, and nothing else does, as in
-/// Node.js 22 `readline` with `crlfDelay: Infinity`, which checksync used to
-/// read files until 11.0.1. A line break at the end of the text doesn't start
-/// an extra empty line, so empty text has no lines. Unlike `readline`, each
-/// line keeps a record of its original ending.
+/// `\r\n`, `\n` and a lone `\r` each end a line, and nothing else does. A line
+/// break at the end of the text doesn't start an extra empty line, so empty
+/// text has no lines. Each line keeps a record of its original ending.
 ///
-/// Node.js 24 `readline` also ends lines at U+2028 and U+2029, so any
-/// checksync version that used `readline` gave blocks containing them
-/// different checksums when run on Node.js 24. Keeping them in the line
-/// matches those versions on Node.js 22, checksync 11.0.1 and later, and the
-/// original Python sync linter.
+/// U+2028 and U+2029 stay inside the line, so blocks containing them keep
+/// the checksums that checksync 11.0.1 and later, and the original Python
+/// sync linter, give them.
 #[must_use]
 pub(crate) fn split_lines(text: &str) -> Vec<Line> {
     let mut lines = Vec::new();
