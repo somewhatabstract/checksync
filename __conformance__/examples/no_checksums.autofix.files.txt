@@ -10,4 +10,4 @@
 "\n"
 "# sync-start:example_one 770446101 __examples__/no_checksums/example_one-a.js\n"
 "code = 1\n"
-"# sync-end:example_one\n"
+"# sync-end:example_one"

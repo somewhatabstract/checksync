@@ -48,8 +48,7 @@ pub(crate) fn check_sync(
             return ExitCode::Catastrophic;
         }
     };
-    // The JavaScript doesn't catch an error from processing the cache, so
-    // the command line writes it, with a stack trace.
+    // An error from processing the cache ends the run as a catastrophic failure.
     process_cache(options, cwd, launch_string, &cache, log).unwrap_or_else(|error| {
         log.error(&error.to_string());
         ExitCode::Catastrophic
@@ -58,8 +57,7 @@ pub(crate) fn check_sync(
 
 /// Reports the problems with each file in the cache, in order, and returns the code to exit with.
 ///
-/// This is the JavaScript `processCache`. Paths in messages are relative to
-/// `cwd`, the working folder.
+/// Paths in messages are relative to `cwd`, the working folder.
 ///
 /// # Errors
 ///

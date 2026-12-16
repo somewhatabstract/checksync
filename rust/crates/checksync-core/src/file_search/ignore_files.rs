@@ -87,8 +87,8 @@ fn load_found_ignore_files(files: &[PathBuf]) -> Result<Vec<LoadedIgnoreFile>, G
 /// files ordered from the top folder down, an ignore file closer to the file
 /// overrides one further up. `file_path` is the file's absolute path.
 ///
-/// Each opinion is written to `log` as a verbose message, as the JavaScript
-/// writes it, with paths relative to `cwd`, the working folder.
+/// Each opinion is written to `log` as a verbose message, with paths
+/// relative to `cwd`, the working folder.
 ///
 /// Returns `false` if the last opinion is that the file is ignored, and
 /// `true` otherwise, including when no ignore file has an opinion on it.

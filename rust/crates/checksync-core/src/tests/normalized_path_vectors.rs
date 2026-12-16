@@ -1,6 +1,4 @@
 //! Checks [`get_normalized_path_info`] against the target-resolution vectors.
-//!
-//! The vectors are shared with the TypeScript implementation.
 
 use std::fs;
 use std::path::{MAIN_SEPARATOR_STR, Path};

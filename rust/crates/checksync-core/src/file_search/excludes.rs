@@ -55,8 +55,8 @@ impl ExcludeGlobs {
     /// Compiles exclude patterns, keeping absolute ones apart.
     ///
     /// Relative patterns are matched against paths relative to `cwd`, the
-    /// absolute working folder, and absolute ones against absolute paths, as
-    /// in fast-glob. The patterns have `/` between names.
+    /// absolute working folder, and absolute ones against absolute paths. The
+    /// patterns have `/` between names.
     #[must_use]
     pub(super) fn new(excludes: &[String], cwd: &Path) -> Self {
         let (absolute, relative): (Vec<&str>, Vec<&str>) = excludes
@@ -118,8 +118,8 @@ impl ExcludeGlobs {
 ///
 /// The text is resolved against `cwd`, the absolute working folder, the way
 /// Node.js's `path.resolve` does, so `.` and `..` names are worked out and an
-/// absolute text stays as it is. As in fast-glob, absolute exclude patterns
-/// are matched against this form of a path. Both texts have `/` between
+/// absolute text stays as it is. Absolute exclude patterns are matched
+/// against this form of a path. Both texts have `/` between
 /// names.
 #[must_use]
 fn absolute_glob_text(cwd: &Path, text: &[u8]) -> Vec<u8> {

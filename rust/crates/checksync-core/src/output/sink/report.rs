@@ -1,4 +1,4 @@
-//! The JSON report of a run's problems, as checksync's JavaScript writes it with `--json`.
+//! The JSON report of a run's problems, which `--json` writes.
 
 use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
@@ -41,7 +41,7 @@ impl<'a> JsonReport<'a> {
 
     /// Returns the report as JSON.
     ///
-    /// It's indented by four spaces, as the JavaScript's `JSON.stringify` writes it.
+    /// It's indented by four spaces.
     pub(super) fn to_json(&self) -> String {
         let mut json = Vec::new();
         let mut serializer = serde_json::Serializer::with_formatter(
@@ -54,7 +54,7 @@ impl<'a> JsonReport<'a> {
     }
 }
 
-/// Each file's problems, written with the files in the order a JavaScript object keeps them.
+/// Each file's problems, written with the files in the order [`js_object_keys`] gives.
 #[derive(Debug)]
 struct JsFiles<'a>(&'a IndexMap<String, Vec<ErrorDetails>>);
 
