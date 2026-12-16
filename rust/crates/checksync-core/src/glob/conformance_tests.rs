@@ -32,8 +32,6 @@ mod match_vectors {
     }
 
     /// Glob cases recorded from git's own matcher.
-    ///
-    /// checksync's TypeScript doesn't use this matcher.
     const VECTORS: &str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../../__conformance__/glob-vectors.json"

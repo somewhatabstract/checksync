@@ -30,10 +30,9 @@ struct TrackedMarker {
 /// [`MarkerParser::finish`] to report markers that never ended and collect
 /// everything reported, in order.
 ///
-/// It matches checksync's JavaScript parser, including where JavaScript's
-/// regular expressions differ from Rust's: whitespace is JavaScript's (see
-/// [`crate::js::is_js_whitespace()`]), word characters and digits are ASCII-only,
-/// and a tag line can't contain U+2028 or U+2029 except at its ends.
+/// Whitespace in a tag is JavaScript's (see [`crate::js::is_js_whitespace()`]),
+/// word characters and digits are ASCII-only, and a tag line can't contain
+/// U+2028 or U+2029 except at its ends.
 pub(crate) struct MarkerParser<F>
 where
     F: FnMut(&str) -> NormalizedPathInfo,
@@ -70,7 +69,7 @@ where
             .collect::<Vec<_>>()
             .join("|");
         let ws = JS_WHITESPACE_CLASS;
-        // JavaScript's `.` matches anything but a line terminator.
+        // Anything but a line terminator.
         let any = r"[^\n\r\x{2028}\x{2029}]";
         let compile = |pattern: String| Regex::new(&pattern).expect("tag pattern compiles");
         Self {
@@ -140,7 +139,7 @@ where
     /// Reports markers that never ended, and returns everything reported.
     ///
     /// Each unterminated marker gets an error on each sync-start tag for its
-    /// first target only, as in checksync's JavaScript parser. The result is
+    /// first target only. The result is
     /// every marker and error reported while parsing, in order.
     #[must_use]
     pub(crate) fn finish(mut self) -> Vec<ParseEvent> {

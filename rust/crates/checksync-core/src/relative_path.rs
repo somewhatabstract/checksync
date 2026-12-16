@@ -39,9 +39,7 @@ pub(crate) const DEFAULT_ROOT_MARKER: &str = "package.json";
 /// The search checks `from` itself, then each folder above it, up to the
 /// file system root, and returns the first folder that contains `marker`.
 /// `from` is an absolute path to a folder, or to a file whose folders are
-/// searched. The marker is the name of a file or a folder. This matches
-/// `closesdir` from the `ancesdir` package, which checksync's JavaScript
-/// implementation uses.
+/// searched. The marker is the name of a file or a folder.
 ///
 /// # Errors
 ///
