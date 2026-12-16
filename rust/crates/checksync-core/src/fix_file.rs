@@ -28,15 +28,15 @@ impl Rewritable for File {
 
 /// Applies `fixes` to `file`, and returns the fixes it applied, in line order.
 ///
-/// This is the JavaScript `fixFile`. A fix applies to the line it names, as
-/// long as that line's text is still the fix's declaration; when two fixes
-/// apply to one line, the first wins. Every line is written back with a `\n`
-/// ending, whatever ending it had. With `dry_run`, nothing is written, but
-/// the fixes that would apply are still returned.
+/// A fix applies to the line it names, as long as that line's text is still
+/// the fix's declaration; when two fixes apply to one line, the first wins.
+/// Every line is written back with a `\n` ending, whatever ending it had.
+/// With `dry_run`, nothing is written, but the fixes that would apply are
+/// still returned.
 ///
-/// The file is opened for writing even for a dry run, as in the JavaScript,
-/// so a file that can't be written fails either way. With no fixes, the file
-/// isn't opened at all.
+/// The file is opened for writing even for a dry run, so a dry run fails on
+/// a file that can't be written, just as the real run would. With no fixes,
+/// the file isn't opened at all.
 ///
 /// # Errors
 ///
