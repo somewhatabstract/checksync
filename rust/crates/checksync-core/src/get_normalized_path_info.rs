@@ -13,8 +13,7 @@ use crate::types::{NormalizedPathInfo, TargetType};
 /// relative target is joined to the root as Node.js's `path.join` would, as
 /// text, so an empty target is the root itself. The result is normalized as
 /// Node.js's `path.normalize` would, and it exists only if it's a file. A
-/// folder, or a symbolic link even to a file, doesn't count, as in
-/// checksync's JavaScript implementation, which checks with `lstat`.
+/// folder, or a symbolic link even to a file, doesn't count.
 ///
 /// `root_path` is the absolute path of the root folder. The result holds the
 /// resolved path or URL, whether it exists, and whether it's local.

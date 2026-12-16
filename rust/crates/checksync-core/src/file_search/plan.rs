@@ -38,7 +38,7 @@ impl GlobPlan {
     /// groups are expanded, and each result becomes a task that walks the
     /// folder before its first glob character. An include pattern starting
     /// with `!` excludes instead, and an exclude pattern starting with `!`
-    /// excludes all the same, as in fast-glob. Every pattern has its repeated
+    /// excludes all the same. Every pattern has its repeated
     /// slashes collapsed and leading `./`s dropped.
     ///
     /// # Errors

@@ -1,4 +1,4 @@
-//! Labels and colors for checksync's messages, as its JavaScript `Format` adds them.
+//! Labels and colors for checksync's messages.
 
 use std::path::Path;
 
@@ -49,8 +49,7 @@ const YELLOW_BRIGHT: Code = Code {
 
 /// Adds labels, and colors when they're on, to checksync's messages.
 ///
-/// The colors are the ones chalk 4 uses for the JavaScript's 16-color styles,
-/// applied as chalk applies them.
+/// The colors use the standard 16-color terminal codes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Format {
     color: bool,
@@ -128,7 +127,7 @@ impl Format {
         self.paint(&[GRAY], &relative.to_string_lossy())
     }
 
-    /// Applies styles to text, outermost first, as chalk 4 does.
+    /// Applies styles to text, outermost first.
     ///
     /// Within the text, each style's closing code is followed by its opening
     /// code again, so text that's already styled doesn't end this style early.
