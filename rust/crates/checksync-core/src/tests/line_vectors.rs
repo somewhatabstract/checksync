@@ -1,7 +1,4 @@
 //! Checks [`decode_utf8`] and [`split_lines`] against the shared line vectors.
-//!
-//! The vectors are shared with the TypeScript implementation, so both read
-//! files into identical lines.
 
 use crate::lines::{decode_utf8, split_lines};
 use serde::Deserialize;

@@ -24,7 +24,13 @@ export default async function checkSync(
     // If the cacheMode is write, then we build the cache but we don't
     // process it.
     // If the cacheMode is read, then we read the cache and process that.
-    if (options.cacheMode !== "write" && options.autoFix && options.dryRun) {
+    // With --json, stdout must hold only the JSON report.
+    if (
+        options.cacheMode !== "write" &&
+        options.autoFix &&
+        options.dryRun &&
+        !options.json
+    ) {
         log.info("DRY-RUN: Files will not be modified");
     }
 

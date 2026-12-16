@@ -1,7 +1,6 @@
-//! Checks [`get_files`] against the file-finding vectors shared with TypeScript.
+//! Checks [`get_files`] against the shared file-finding vectors.
 //!
-//! Both implementations find the same files in the same order, apart from
-//! the deliberate differences recorded in the vectors' `rust` fields.
+//! Where a vector has a `rust` field, that's the expected result here.
 
 use std::collections::BTreeMap;
 use std::fs;

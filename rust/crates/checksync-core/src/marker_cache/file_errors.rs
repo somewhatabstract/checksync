@@ -20,17 +20,16 @@ const NO_CHECKSUM: &str = "No checksum";
 /// The problems found with one file's sync tags, and why checking stopped early, if it did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FileErrors {
-    /// The problems found, in the order checksync's JavaScript reports them.
+    /// The problems found, in the order they're reported.
     pub errors: Vec<ErrorDetails>,
     /// The root that couldn't be found, if checking the file stopped there.
     ///
-    /// The JavaScript throws at that point, and still reports and fixes the
-    /// problems it found before it.
+    /// The problems found before that point are still reported and fixed.
     pub failure: Option<RootMarkerError>,
 }
 
 impl MarkerCache {
-    /// Returns the problems with one file's sync tags, as the JavaScript `generateErrors` does.
+    /// Returns the problems with one file's sync tags.
     ///
     /// The problems found reading the file come first, leaving out each
     /// missing target that the migration would change, since that's reported
@@ -45,7 +44,7 @@ impl MarkerCache {
     /// looked up in a migration's mappings when it's in the marker's own
     /// targets. When a file has two blocks with the same id, the marker is
     /// the last one, so a missing target in an earlier block is reported as
-    /// it is; the JavaScript throws a `TypeError` instead.
+    /// it is.
     ///
     /// Paths in messages are relative to `cwd`, the working folder.
     #[must_use]
@@ -253,8 +252,8 @@ impl SourceTag<'_> {
 /// Returns the line of a target marker's first tag that points back at one of
 /// `aliases`, with the marker's content checksum.
 ///
-/// A tag points back when its target is exactly the text of an alias, as in
-/// the JavaScript, so paths that differ only in spelling don't match.
+/// A tag points back when its target is exactly the text of an alias, so
+/// paths that differ only in spelling don't match.
 ///
 /// `None` if no tag points back, or the marker has no content checksum.
 fn return_tag<'a>(target_marker: &'a Marker, aliases: &[PathBuf]) -> Option<(usize, &'a str)> {
@@ -286,7 +285,7 @@ fn migration(options: &Options, target: &Target) -> Result<Option<Migration>, Ro
     let Some(migration) = &options.migration else {
         return Ok(None);
     };
-    // The JavaScript only works out the target's root for each mapping.
+    // The target's root is only needed to apply a mapping.
     if migration.mappings.is_empty() {
         return Ok(None);
     }
