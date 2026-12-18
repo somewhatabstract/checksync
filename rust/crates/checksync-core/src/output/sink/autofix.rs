@@ -52,7 +52,7 @@ impl OutputSink<'_> {
         }
         let json = self.options.json;
         if !json {
-            let message = self.file_message(file, "File has errors; skipping auto-fix", None);
+            let message = self.file_message(file, "File has errors; applying auto-fix", None);
             self.log.verbose(&|| Some(message.clone()));
         }
         let fixes: Vec<&FixAction> = errors

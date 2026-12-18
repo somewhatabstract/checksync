@@ -239,7 +239,7 @@ fn says_when_it_starts_fixing_a_file_when_verbose() {
     assert!(
         streams(log)
             .0
-            .starts_with("Verbose  a.js\nFile has errors; skipping auto-fix\n")
+            .starts_with("Verbose  a.js\nFile has errors; applying auto-fix\n")
     );
 }
 
