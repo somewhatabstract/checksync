@@ -84,7 +84,9 @@ fn run(
             return ExitCode::Catastrophic;
         }
     };
-    let options = Options::new(parsed.globs).with_json(parsed.json);
+    let options = Options::new(parsed.globs)
+        .with_json(parsed.json)
+        .with_update_tags(parsed.update_tags, parsed.dry_run);
     checksync_core::run(&options, &cwd, &launched_as, &mut log)
 }
 
