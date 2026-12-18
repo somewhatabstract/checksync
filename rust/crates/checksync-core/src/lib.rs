@@ -9,6 +9,7 @@ mod check_sync;
 mod errors;
 mod exit_code;
 mod file_search;
+mod fix_file;
 mod get_normalized_path_info;
 mod gitignore;
 mod glob;
