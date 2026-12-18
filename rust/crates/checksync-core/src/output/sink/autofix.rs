@@ -26,10 +26,11 @@ impl fmt::Display for FixFileError {
 impl std::error::Error for FixFileError {}
 
 impl OutputSink<'_> {
-    /// Fixes the tags of `file`, whose problems are `errors`, and writes each fix made.
+    /// Fixes the tags of `file`, whose problems are `errors`, writes each fix
+    /// made, and returns whether the file was rewritten.
     ///
-    /// A file is only fixed when the options ask to fix tags and every one of its
-    /// problems can be fixed. For a dry run, the fixes that would be made are
+    /// A file is only fixed when the options ask to fix tags and every one of
+    /// its problems can be fixed. For a dry run, the fixes that would be made are
     /// written, but the file isn't changed.
     ///
     /// When the options ask for JSON, nothing is written, since the JSON
@@ -38,12 +39,16 @@ impl OutputSink<'_> {
     /// # Errors
     ///
     /// Returns a [`FixFileError`] when the file can't be read or written.
-    pub(super) fn fix(&mut self, file: &Path, errors: &[ErrorDetails]) -> Result<(), FixFileError> {
+    pub(super) fn fix(
+        &mut self,
+        file: &Path,
+        errors: &[ErrorDetails],
+    ) -> Result<bool, FixFileError> {
         if errors.is_empty()
             || self.options.auto_fix == AutoFix::Off
             || self.unfixable_files.contains(file)
         {
-            return Ok(());
+            return Ok(false);
         }
         let json = self.options.json;
         if !json {
@@ -54,20 +59,17 @@ impl OutputSink<'_> {
             .iter()
             .filter_map(|error| error.fix.as_ref())
             .collect();
-        let applied = fix_file(
-            &self.cwd.join(file),
-            &fixes,
-            self.options.auto_fix == AutoFix::DryRun,
-        )
-        .map_err(|error| FixFileError {
-            file: self.cwd_relative(file),
-            detail: error.to_string(),
-        })?;
+        let dry_run = self.options.auto_fix == AutoFix::DryRun;
+        let applied =
+            fix_file(&self.cwd.join(file), &fixes, dry_run).map_err(|error| FixFileError {
+                file: self.cwd_relative(file),
+                detail: error.to_string(),
+            })?;
         let format = self.log.format();
         for fix in applied.into_iter().filter(|_| !json) {
             let message = self.file_message(file, fix.description(), Some(fix.line()));
             self.log.log(&format.fix(&message));
         }
-        Ok(())
+        Ok(!dry_run)
     }
 }
