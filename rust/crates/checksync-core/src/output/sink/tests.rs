@@ -27,6 +27,7 @@ fn options() -> Options {
         migration: None,
         json: false,
         auto_fix: AutoFix::Off,
+        output_cache: None,
     }
 }
 

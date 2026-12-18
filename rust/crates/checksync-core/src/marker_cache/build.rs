@@ -93,6 +93,7 @@ mod tests {
             migration: None,
             json: false,
             auto_fix: AutoFix::Off,
+            output_cache: None,
         }
     }
 
