@@ -979,3 +979,114 @@ fn refuses_the_cache_path_with_a_dotted_tag_update() {
         "Arguments outputCache and updateTags are mutually exclusive"
     );
 }
+
+#[test]
+fn writes_neither_help_nor_the_version_by_default() {
+    // Act
+    let result = parse(&[]).map(|args| (args.help, args.version));
+
+    // Assert
+    assert_eq!(result, Ok((false, false)));
+}
+
+#[test]
+fn writes_help_for_each_name_of_the_option() {
+    for args in [
+        &["--help"][..],
+        &["-h"][..],
+        &["-?"][..],
+        &["--h"][..],
+        &["--?"][..],
+        &["-j?"][..],
+    ] {
+        // Act
+        let result = parse(args).map(|args| args.help);
+
+        // Assert
+        assert_eq!(result, Ok(true), "{args:?}");
+    }
+}
+
+#[test]
+fn writes_the_version_for_the_long_option() {
+    // Act
+    let result = parse(&["--version"]).map(|args| args.version);
+
+    // Assert
+    assert_eq!(result, Ok(true));
+}
+
+#[test]
+fn names_a_v_as_unknown() {
+    // Act
+    let result = message(&["-v"]);
+
+    // Assert
+    assert_eq!(result, "Unknown argument: v");
+}
+
+#[test]
+fn refuses_the_cache_path_with_help_or_the_version() {
+    for (args, with) in [
+        (&["-o", "c.json", "--help"][..], "help"),
+        (&["-?", "--output-cache"][..], "help"),
+        (&["-o", "c.json", "--no-version"][..], "version"),
+        (&["-o", "c.json", "--version", "--help"][..], "help"),
+    ] {
+        // Act
+        let result = message(args);
+
+        // Assert
+        assert_eq!(
+            result,
+            format!("Arguments outputCache and {with} are mutually exclusive"),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn refuses_a_migration_with_help_or_the_version() {
+    for (args, with) in [
+        (&["--migrate", "all", "-h"][..], "help"),
+        (&["--version", "--migrate=missing"][..], "version"),
+    ] {
+        // Act
+        let result = message(args);
+
+        // Assert
+        assert_eq!(
+            result,
+            format!("Arguments migrate and {with} are mutually exclusive"),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn names_the_first_given_of_the_options_with_conflicts() {
+    for (args, option) in [
+        (
+            &["--migrate", "all", "-o", "c.json", "--help"][..],
+            "migrate",
+        ),
+        (
+            &["-o", "c.json", "--migrate", "all", "--help"][..],
+            "outputCache",
+        ),
+        (
+            &["--no-output-cache", "--migrate", "all", "-h"][..],
+            "outputCache",
+        ),
+    ] {
+        // Act
+        let result = message(args);
+
+        // Assert
+        assert_eq!(
+            result,
+            format!("Arguments {option} and help are mutually exclusive"),
+            "{args:?}"
+        );
+    }
+}

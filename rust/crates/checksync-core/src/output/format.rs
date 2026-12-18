@@ -30,6 +30,10 @@ const YELLOW: Code = Code {
     open: "\u{1b}[33m",
     close: "\u{1b}[39m",
 };
+const GREEN: Code = Code {
+    open: "\u{1b}[32m",
+    close: "\u{1b}[39m",
+};
 const BLUE: Code = Code {
     open: "\u{1b}[34m",
     close: "\u{1b}[39m",
@@ -118,6 +122,18 @@ impl Format {
         )
     }
 
+    /// Styles a heading, such as one in the help text.
+    #[must_use]
+    pub fn heading(self, text: &str) -> String {
+        self.paint(&[BOLD, GREEN], text)
+    }
+
+    /// Styles code, such as an option's name in the help text.
+    #[must_use]
+    pub fn code(self, text: &str) -> String {
+        self.paint(&[BOLD, YELLOW], text)
+    }
+
     /// Shows a path relative to `cwd`, the working folder, as Node.js's `path.relative` would.
     ///
     /// The path can end with a line number, such as `a.js:3`.
@@ -179,6 +195,42 @@ mod tests {
 
     const PLAIN: Format = Format { color: false };
     const COLOR: Format = Format { color: true };
+
+    #[test]
+    fn leaves_a_heading_plain_without_color() {
+        // Act
+        let result = PLAIN.heading("text");
+
+        // Assert
+        assert_eq!(result, "text");
+    }
+
+    #[test]
+    fn colors_a_heading() {
+        // Act
+        let result = COLOR.heading("text");
+
+        // Assert
+        assert_eq!(result, "\u{1b}[1m\u{1b}[32mtext\u{1b}[39m\u{1b}[22m");
+    }
+
+    #[test]
+    fn leaves_code_plain_without_color() {
+        // Act
+        let result = PLAIN.code("text");
+
+        // Assert
+        assert_eq!(result, "text");
+    }
+
+    #[test]
+    fn colors_code() {
+        // Act
+        let result = COLOR.code("text");
+
+        // Assert
+        assert_eq!(result, "\u{1b}[1m\u{1b}[33mtext\u{1b}[39m\u{1b}[22m");
+    }
 
     #[test]
     fn labels_a_verbose_message() {

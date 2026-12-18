@@ -19,8 +19,10 @@ pub(crate) enum ArgsError {
         /// The options' names, without their dashes, each once, in the order given.
         names: Vec<String>,
     },
-    /// `--output-cache` was given with an option it can't be used with.
+    /// Two options that can't be used together were given.
     Conflict {
+        /// The name the message gives the first option, such as `outputCache`.
+        option: &'static str,
         /// The name the message gives the option it can't be used with, such
         /// as `updateTags`.
         with: &'static str,
@@ -45,8 +47,8 @@ impl fmt::Display for ArgsError {
                 };
                 write!(f, "Unknown {noun}: {}", names.join(", "))
             }
-            Self::Conflict { with } => {
-                write!(f, "Arguments outputCache and {with} are mutually exclusive")
+            Self::Conflict { option, with } => {
+                write!(f, "Arguments {option} and {with} are mutually exclusive")
             }
             Self::InvalidMigrate { given } => write!(
                 f,
@@ -75,14 +77,18 @@ enum Flag {
     Json,
     UpdateTags,
     DryRun,
+    Help,
+    Version,
 }
 
 impl Flag {
-    /// Each boolean option, with its long names and its letter.
-    const ALL: [(Self, &'static [&'static str], char); 3] = [
-        (Self::Json, &["json"], 'j'),
-        (Self::UpdateTags, &["update-tags", "updateTags"], 'u'),
-        (Self::DryRun, &["dry-run", "dryRun"], 'n'),
+    /// Each boolean option, with its long names and its letters.
+    const ALL: [(Self, &'static [&'static str], &'static [char]); 5] = [
+        (Self::Json, &["json"], &['j']),
+        (Self::UpdateTags, &["update-tags", "updateTags"], &['u']),
+        (Self::DryRun, &["dry-run", "dryRun"], &['n']),
+        (Self::Help, &["help"], &['h', '?']),
+        (Self::Version, &["version"], &[]),
     ];
 
     /// Returns the option with a long name, if one has it.
@@ -103,7 +109,7 @@ impl Flag {
     fn lettered(letter: char) -> Option<Self> {
         Self::ALL
             .iter()
-            .find(|&&(_, _, short)| short == letter)
+            .find(|(_, _, letters)| letters.contains(&letter))
             .map(|&(flag, _, _)| flag)
     }
 }
@@ -115,12 +121,18 @@ impl Args {
             Flag::Json => self.json = value,
             Flag::UpdateTags => self.update_tags = value,
             Flag::DryRun => self.dry_run = value,
+            Flag::Help => self.help = value,
+            Flag::Version => self.version = value,
         }
     }
 }
 
 /// What a command line asks checksync to do.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a separate switch on the command line"
+)]
 pub(crate) struct Args {
     /// The globs of the files to check, each once, in the order first given.
     pub(crate) globs: Vec<String>,
@@ -132,6 +144,11 @@ pub(crate) struct Args {
     /// Whether to only report the fixes that would be made, as `--dry-run`
     /// or `-n` asks.
     pub(crate) dry_run: bool,
+    /// Whether to write the help text instead of checking, as `--help`, `-h`
+    /// or `-?` asks.
+    pub(crate) help: bool,
+    /// Whether to write the version instead of checking, as `--version` asks.
+    pub(crate) version: bool,
     /// The file to write the marker cache to, as `--output-cache` or `-o`
     /// asks, which is empty when the option has no value.
     pub(crate) output_cache: Option<String>,
@@ -147,12 +164,12 @@ pub(crate) struct Args {
 /// `args` are the arguments after the program's own path. Every argument
 /// that doesn't start with `-` is a glob, as is every argument after `--`
 /// and a lone `-`. The only options recognized so far are the booleans
-/// `--json` (`-j`), `--update-tags` (`-u`) and `--dry-run` (`-n`), and the
-/// strings `--output-cache` (`-o`) and `--migrate`. A boolean option takes
-/// `true` or `false`: after `=`, or as the next argument, and `--no-` before
-/// its name turns it off. Dashed names also have their camel case alias, such as
-/// `--updateTags`, and a letter works as a long name, such as `--u`. A
-/// group of letters, such as `-un`, works like this: only the last
+/// `--json` (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help`
+/// (`-h` or `-?`) and `--version`, and the strings `--output-cache` (`-o`)
+/// and `--migrate`. A boolean option takes `true` or `false`: after `=`, or
+/// as the next argument, and `--no-` before its name turns it off. Dashed
+/// names also have their camel case alias, such as `--updateTags`, and a
+/// letter works as a long name, such as `--u`. A group of letters, such as `-un`, works like this: only the last
 /// letter takes the next argument as its value, as in `-un false`, and a
 /// letter followed by `=`, a number or a symbol takes the rest of the group,
 /// as in `-un=false` or `-u5`. A letter followed by a dot, as in `-u.x`,
@@ -173,64 +190,67 @@ pub(crate) struct Args {
 /// [`ArgsError::InvalidMigrate`] naming every value of `--migrate` that
 /// isn't `all` or `missing`, with `--no-migrate` as the value `false`, or
 /// else [`ArgsError::Conflict`] when `--output-cache` is given with
-/// `--update-tags` or `--dry-run`, on or off, naming `--update-tags` when
-/// both are.
+/// `--update-tags`, `--dry-run`, `--help` or `--version`, or `--migrate`
+/// with `--help` or `--version`, on or off. Of `--output-cache` and
+/// `--migrate`, the one given first is named, and of the options it
+/// conflicts with, the first in that order.
 pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, ArgsError> {
     let mut parsed = Args::default();
     let mut globs = IndexSet::new();
-    let mut names = IndexSet::new();
+    let mut given = Given::default();
     let mut migrate = None;
     let mut invalid_migrate = Vec::new();
-    // Every boolean option given, on or off.
-    let mut flags_given = HashSet::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
             globs.extend(args.by_ref());
         } else if let Some((flag, value)) = long_flag(&arg) {
             parsed.set(flag, flag_value(value, &mut args));
-            flags_given.insert(flag);
+            given.flags.insert(flag);
         } else if let Some(flag) = arg.strip_prefix("--no-").and_then(Flag::named) {
             parsed.set(flag, false);
-            flags_given.insert(flag);
+            given.flags.insert(flag);
         } else if let Some(value) = long_output_cache(&arg, &mut args) {
             parsed.output_cache = Some(value);
+            given.exclusive.insert(Exclusive::OutputCache);
         } else if arg == "--migrate" || arg.starts_with("--migrate=") {
-            let given = string_value(arg.split_once('=').map(|(_, value)| value), &mut args);
-            match given.as_str() {
+            let value = string_value(arg.split_once('=').map(|(_, value)| value), &mut args);
+            match value.as_str() {
                 "all" => migrate = Some(Migrate::All),
                 "missing" => migrate = Some(Migrate::Missing),
-                _ => invalid_migrate.push(json_string(&given)),
+                _ => invalid_migrate.push(json_string(&value)),
             }
+            given.exclusive.insert(Exclusive::Migrate);
         } else if arg
             .strip_prefix("--no-")
             .is_some_and(|name| OUTPUT_CACHE_NAMES.contains(&name))
         {
             // Negated, it still writes the cache, to the default path.
             parsed.output_cache = Some(String::new());
+            given.exclusive.insert(Exclusive::OutputCache);
         } else if arg == "--no-migrate" {
             invalid_migrate.push("false".to_owned());
         } else if let Some(long) = arg.strip_prefix("--") {
             let name = long.split_once('=').map_or(long, |(name, _)| name);
-            names.insert(name.to_owned());
+            given.names.insert(name.to_owned());
             if name.contains('-') {
-                names.insert(camel_case(name));
+                given.names.insert(camel_case(name));
             }
         } else if let Some(flag) = dotted_flag(&arg) {
             parsed.set(flag, true);
-            flags_given.insert(flag);
+            given.flags.insert(flag);
         } else if let Some(group) = arg
             .strip_prefix('-')
             .filter(|group| !group.is_empty() && !is_negative_number(&arg))
         {
-            short_group(group, &mut args, &mut parsed, &mut names, &mut flags_given);
+            short_group(group, &mut args, &mut parsed, &mut given);
         } else {
             globs.insert(arg);
         }
     }
-    if !names.is_empty() {
+    if !given.names.is_empty() {
         return Err(ArgsError::Unknown {
-            names: names.into_iter().collect(),
+            names: given.names.into_iter().collect(),
         });
     }
     if !invalid_migrate.is_empty() {
@@ -238,13 +258,14 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             given: invalid_migrate,
         });
     }
-    // `--update-tags` is named first when both conflicting options are given.
-    if parsed.output_cache.is_some()
-        && let Some(with) = [(Flag::UpdateTags, "updateTags"), (Flag::DryRun, "dryRun")]
-            .into_iter()
-            .find_map(|(flag, name)| flags_given.contains(&flag).then_some(name))
-    {
-        return Err(ArgsError::Conflict { with });
+    if let Some((option, with)) = given.exclusive.iter().find_map(|&option| {
+        option
+            .conflicts()
+            .iter()
+            .find(|(flag, _)| given.flags.contains(flag))
+            .map(|&(_, with)| (option.name(), with))
+    }) {
+        return Err(ArgsError::Conflict { option, with });
     }
     parsed.globs = globs.into_iter().collect();
     parsed.migrate = migrate;
@@ -270,16 +291,16 @@ fn dotted_flag(arg: &str) -> Option<Flag> {
 /// the rest after any character other than a letter, digit or `_`. A letter
 /// that takes a value ends the group. The last letter takes its value from
 /// the next argument, unless it's `-`. Letters that aren't options, `=`
-/// among them, go in `names`, and boolean options in `flags_given`.
+/// among them, are recorded in `given`, as are the options it gives.
 fn short_group(
     group: &str,
     args: &mut Peekable<impl Iterator<Item = String>>,
     parsed: &mut Args,
-    names: &mut IndexSet<String>,
-    flags_given: &mut HashSet<Flag>,
+    given: &mut Given,
 ) {
     let mut set = |letter: char, value: LetterValue<'_>| {
         if letter == 'o' {
+            given.exclusive.insert(Exclusive::OutputCache);
             parsed.output_cache = Some(match value {
                 LetterValue::Default => String::new(),
                 LetterValue::Rest(value) => value.to_owned(),
@@ -294,9 +315,9 @@ fn short_group(
                 LetterValue::Next => flag_value(None, args),
             };
             parsed.set(flag, value);
-            flags_given.insert(flag);
+            given.flags.insert(flag);
         } else {
-            names.insert(letter.to_string());
+            given.names.insert(letter.to_string());
         }
     };
     let letters: Vec<char> = group.chars().collect();
@@ -325,6 +346,17 @@ fn short_group(
     if last != '-' {
         set(last, LetterValue::Next);
     }
+}
+
+/// What a command line gives besides the values of its options.
+#[derive(Default)]
+struct Given {
+    /// The names of unknown options, each once, in the order first given.
+    names: IndexSet<String>,
+    /// The boolean options given, on or off.
+    flags: HashSet<Flag>,
+    /// The options with conflicts given, in the order first given.
+    exclusive: IndexSet<Exclusive>,
 }
 
 /// Where a letter in a group gets its value.
@@ -392,6 +424,37 @@ fn string_value(inline: Option<&str>, args: &mut Peekable<impl Iterator<Item = S
         None => args
             .next_if(|next| !next.starts_with('-') || is_negative_number(next))
             .unwrap_or_default(),
+    }
+}
+
+/// A string option that can't be used with certain boolean options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Exclusive {
+    OutputCache,
+    Migrate,
+}
+
+impl Exclusive {
+    /// Returns the name messages give the option.
+    fn name(self) -> &'static str {
+        match self {
+            Self::OutputCache => "outputCache",
+            Self::Migrate => "migrate",
+        }
+    }
+
+    /// Returns the options this can't be used with, and the names messages
+    /// give them, in the order they're checked.
+    fn conflicts(self) -> &'static [(Flag, &'static str)] {
+        match self {
+            Self::OutputCache => &[
+                (Flag::UpdateTags, "updateTags"),
+                (Flag::DryRun, "dryRun"),
+                (Flag::Help, "help"),
+                (Flag::Version, "version"),
+            ],
+            Self::Migrate => &[(Flag::Help, "help"), (Flag::Version, "version")],
+        }
     }
 }
 

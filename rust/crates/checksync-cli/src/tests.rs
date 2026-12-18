@@ -3,9 +3,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use checksync_core::ExitCode;
+use checksync_core::{ExitCode, Format, VERSION};
 use tempfile::TempDir;
 
+use super::help::help_text;
 use super::platform::version_line;
 use super::run;
 
@@ -245,4 +246,41 @@ fn checks_as_usual_with_a_migrate_mode_but_no_mappings() {
 
     // Assert
     assert_eq!(code, ExitCode::Success);
+}
+
+#[test]
+fn writes_only_the_version_when_asked() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let result = run_in(&["checksync", "--version", "--help"], Ok(cwd));
+
+    // Assert
+    assert_eq!(
+        result,
+        (
+            format!("{VERSION}\n"),
+            format!("{}\n", version_line()),
+            ExitCode::Success
+        )
+    );
+}
+
+#[test]
+fn writes_only_the_help_text_when_asked() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (out, _, code) = run_in(&["checksync", "-?"], Ok(cwd));
+
+    // Assert
+    assert_eq!(
+        (out, code),
+        (
+            format!("{}\n", help_text(Format::new(false))),
+            ExitCode::Success
+        )
+    );
 }
