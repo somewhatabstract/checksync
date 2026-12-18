@@ -215,7 +215,7 @@ mod tests {
     use super::MarkerCache;
     use super::real_path::real_path;
     use crate::errors::ErrorDetails;
-    use crate::options::Options;
+    use crate::options::{AutoFix, Options};
 
     pub(super) fn options() -> Options {
         Options {
@@ -227,6 +227,7 @@ mod tests {
             root_marker: None,
             migration: None,
             json: false,
+            auto_fix: AutoFix::Off,
         }
     }
 

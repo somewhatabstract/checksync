@@ -1,8 +1,4 @@
 //! Applying the fixes for a file's tags to the file itself.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "autofix applies fixes in a later change")
-)]
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};

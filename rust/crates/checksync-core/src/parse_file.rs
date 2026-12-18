@@ -180,7 +180,7 @@ mod tests {
     use super::ParsedFile;
     use crate::calc_checksum::calc_checksum;
     use crate::errors::ErrorDetails;
-    use crate::options::Options;
+    use crate::options::{AutoFix, Options};
 
     fn options() -> Options {
         Options {
@@ -192,6 +192,7 @@ mod tests {
             root_marker: None,
             migration: None,
             json: false,
+            auto_fix: AutoFix::Off,
         }
     }
 
