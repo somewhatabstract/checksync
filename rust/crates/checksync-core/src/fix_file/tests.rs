@@ -121,16 +121,166 @@ fn deletes_a_deleted_line() {
 }
 
 #[test]
-fn ends_every_line_with_a_line_feed() {
+fn keeps_the_ending_of_each_line_left_alone() {
     // Arrange
-    let (_dir, file) = file_with("a\r\n// old\rb");
+    let (_dir, file) = file_with("a\r\nb\rc\n// old\n");
+    let fix = replace(4, "// old", "// new");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\r\nb\rc\n// new\n");
+}
+
+#[test]
+fn keeps_the_ending_of_a_replaced_line() {
+    // Arrange
+    let (_dir, file) = file_with("// old\r\nb\n");
+    let fix = replace(1, "// old", "// new");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"// new\r\nb\n");
+}
+
+#[test]
+fn removes_the_ending_of_a_deleted_line() {
+    // Arrange
+    let (_dir, file) = file_with("a\n// old\r\nb\n");
+    let fix = delete(2, "// old");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\nb\n");
+}
+
+#[test]
+fn keeps_a_missing_final_line_break() {
+    // Arrange
+    let (_dir, file) = file_with("// old\nb");
+    let fix = replace(1, "// old", "// new");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"// new\nb");
+}
+
+#[test]
+fn keeps_a_missing_final_line_break_on_a_replaced_line() {
+    // Arrange
+    let (_dir, file) = file_with("a\n// old");
     let fix = replace(2, "// old", "// new");
 
     // Act
     fix_file(&file, &[&fix], false).unwrap();
 
     // Assert
-    assert_eq!(fs::read_to_string(&file).unwrap(), "a\n// new\nb\n");
+    assert_eq!(fs::read(&file).unwrap(), b"a\n// new");
+}
+
+#[test]
+fn leaves_the_line_before_a_deleted_last_line_as_it_was() {
+    // Arrange
+    let (_dir, file) = file_with("a\n\n// old");
+    let fix = delete(3, "// old");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\n\n");
+}
+
+#[test]
+fn keeps_an_empty_line_after_a_lone_carriage_return_apart() {
+    // Arrange
+    let (_dir, file) = file_with("a\r// old\n\nb");
+    let fix = delete(2, "// old");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\r\n\nb");
+}
+
+#[test]
+fn keeps_an_empty_replacement_after_a_lone_carriage_return_apart() {
+    // Arrange
+    let (_dir, file) = file_with("a\r// x\n// old\n");
+    let delete_fix = delete(2, "// x");
+    let replace_fix = replace(3, "// old", "");
+
+    // Act
+    fix_file(&file, &[&delete_fix, &replace_fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\r\n\n");
+}
+
+#[test]
+fn leaves_a_line_after_a_lone_carriage_return_as_it_was() {
+    // Arrange
+    let (_dir, file) = file_with("a\r// old\nb\n");
+    let fix = delete(2, "// old");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"a\rb\n");
+}
+
+#[test]
+fn copies_bytes_that_are_not_utf8_as_they_are() {
+    // Arrange
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("a.txt");
+    fs::write(&file, b"\xff\n// old\n\xe2\x82").unwrap();
+    let fix = replace(2, "// old", "// new");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"\xff\n// new\n\xe2\x82");
+}
+
+#[test]
+fn matches_a_declaration_as_checksync_decodes_it() {
+    // Arrange
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("a.txt");
+    fs::write(&file, b"// old \xe2\x82\n").unwrap();
+    let fix = replace(1, "// old \u{fffd}", "// new");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"// new\n");
+}
+
+#[test]
+fn matches_a_last_line_as_checksync_decodes_it() {
+    // Arrange
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("a.txt");
+    fs::write(&file, b"// old \xe2\x82").unwrap();
+    let fix = replace(1, "// old ", "// new");
+
+    // Act
+    fix_file(&file, &[&fix], false).unwrap();
+
+    // Assert
+    assert_eq!(fs::read(&file).unwrap(), b"// new");
 }
 
 #[test]
