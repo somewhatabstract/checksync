@@ -86,7 +86,8 @@ fn run(
     };
     let options = Options::new(parsed.globs)
         .with_json(parsed.json)
-        .with_update_tags(parsed.update_tags, parsed.dry_run);
+        .with_update_tags(parsed.update_tags, parsed.dry_run)
+        .with_output_cache(parsed.output_cache);
     checksync_core::run(&options, &cwd, &launched_as, &mut log)
 }
 
