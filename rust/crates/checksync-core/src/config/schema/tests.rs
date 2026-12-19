@@ -1,0 +1,262 @@
+use serde_json::{Value, json};
+
+use super::{Schema, check_config, has_type};
+
+/// Returns the message for the first way `config` fails the configuration schema.
+fn failure(config: &Value) -> String {
+    check_config(config).unwrap_err().to_string()
+}
+
+/// Checks `value` against the schema `schema` gives.
+fn check(schema: &Value, value: &Value) -> Result<(), String> {
+    Schema::parse(schema)
+        .check(value)
+        .map_err(|failure| failure.to_string())
+}
+
+#[test]
+fn accepts_a_configuration_that_follows_the_schema() {
+    // Arrange
+    let config = json!({
+        "$schema": "./checksync.schema.json",
+        "$comment": "c",
+        "comments": ["//", "#"],
+        "excludeGlobs": ["**/node_modules/**"],
+        "rootMarker": ".root",
+        "json": true,
+        "migration": {"mode": "all", "mappings": [{"to": "u", "from": ["ab/"]}]},
+    });
+
+    // Act
+    let result = check_config(&config);
+
+    // Assert
+    assert_eq!(result, Ok(()));
+}
+
+#[test]
+fn describes_a_value_of_the_wrong_type() {
+    // Act
+    let result = failure(&json!({"comments": 5}));
+
+    // Assert
+    assert_eq!(
+        result,
+        "\"comments\" does not satisfy the schema's \"type\" rule"
+    );
+}
+
+#[test]
+fn describes_an_unknown_option() {
+    // Act
+    let result = failure(&json!({"notAnOption": 1}));
+
+    // Assert
+    assert_eq!(result, "\"notAnOption\" is not a known option");
+}
+
+#[test]
+fn describes_the_first_failure_in_the_order_the_keys_are_given() {
+    // Act
+    let result = failure(&json!({"zzz": 1, "json": "x", "comments": 5}));
+
+    // Assert
+    assert_eq!(
+        result,
+        "\"json\" does not satisfy the schema's \"type\" rule"
+    );
+}
+
+#[test]
+fn describes_an_item_by_its_index() {
+    // Act
+    let result = failure(&json!({"comments": ["a", 5, "a"]}));
+
+    // Assert
+    assert_eq!(
+        result,
+        "\"comments/1\" does not satisfy the schema's \"type\" rule"
+    );
+}
+
+#[test]
+fn describes_a_deeply_nested_failure() {
+    // Act
+    let result = failure(&json!({"migration": {"mappings": [{"to": "u", "from": [""]}]}}));
+
+    // Assert
+    assert_eq!(
+        result,
+        "\"migration/mappings/0/from/0\" does not satisfy the schema's \"minLength\" rule"
+    );
+}
+
+#[test]
+fn describes_an_unknown_nested_option() {
+    // Act
+    let result = failure(&json!({"migration": {"mappings": [{"from": ["a"], "to": "u", "x": 1}]}}));
+
+    // Assert
+    assert_eq!(result, "\"migration/mappings/0/x\" is not a known option");
+}
+
+#[test]
+fn describes_the_whole_configuration_when_it_fails() {
+    // Act
+    let result = failure(&json!([]));
+
+    // Assert
+    assert_eq!(
+        result,
+        "The configuration does not satisfy the schema's \"type\" rule"
+    );
+}
+
+#[test]
+fn names_each_rule_a_value_breaks() {
+    for (config, expected) in [
+        (
+            json!({"comments": ["a", "a"]}),
+            "\"comments\" does not satisfy the schema's \"uniqueItems\" rule",
+        ),
+        (
+            json!({"rootMarker": "a/b"}),
+            "\"rootMarker\" does not satisfy the schema's \"pattern\" rule",
+        ),
+        (
+            json!({"migration": {"mappings": []}}),
+            "\"migration/mappings\" does not satisfy the schema's \"minItems\" rule",
+        ),
+        (
+            json!({"migration": {"mode": "x", "mappings": []}}),
+            "\"migration/mode\" does not satisfy the schema's \"enum\" rule",
+        ),
+        (
+            json!({"migration": {}}),
+            "\"migration\" does not satisfy the schema's \"required\" rule",
+        ),
+    ] {
+        // Act
+        let result = failure(&config);
+
+        // Assert
+        assert_eq!(result, expected, "{config}");
+    }
+}
+
+#[test]
+fn applies_the_rules_in_the_order_the_schema_gives_them() {
+    // Arrange
+    let schema = json!({"required": ["a"], "type": "object"});
+
+    // Act
+    let result = check(&schema, &json!(5));
+
+    // Assert
+    assert_eq!(
+        result,
+        Err("The configuration does not satisfy the schema's \"type\" rule".to_owned())
+    );
+}
+
+#[test]
+fn passes_values_of_other_types_by_rules_for_one_type() {
+    // Arrange
+    let schema = json!({
+        "pattern": "^x$",
+        "minLength": 2,
+        "minItems": 2,
+        "uniqueItems": true,
+        "required": ["a"],
+        "properties": {"a": {"type": "string"}},
+        "additionalProperties": false,
+        "items": {"type": "string"},
+    });
+
+    // Act
+    let result = check(&schema, &json!(5));
+
+    // Assert
+    assert_eq!(result, Ok(()));
+}
+
+#[test]
+fn counts_characters_rather_than_bytes_for_a_minimum_length() {
+    // Arrange
+    let schema = json!({"minLength": 2});
+
+    // Act
+    let result = check(&schema, &json!("é"));
+
+    // Assert
+    assert!(result.is_err());
+}
+
+#[test]
+fn leaves_out_rules_that_allow_anything() {
+    // Arrange
+    let schema = json!({
+        "uniqueItems": false,
+        "additionalProperties": true,
+        "description": "d",
+        "format": "uri",
+    });
+
+    // Act
+    let result = check(&schema, &json!({"a": [1, 1]}));
+
+    // Assert
+    assert_eq!(result, Ok(()));
+}
+
+#[test]
+fn allows_only_the_given_properties_when_there_are_none() {
+    // Arrange
+    let schema = json!({"additionalProperties": false});
+
+    // Act
+    let result = check(&schema, &json!({"a": 1}));
+
+    // Assert
+    assert_eq!(result, Err("\"a\" is not a known option".to_owned()));
+}
+
+#[test]
+fn applies_no_rules_for_a_schema_that_is_not_an_object() {
+    // Arrange
+    let schema = json!(true);
+
+    // Act
+    let result = check(&schema, &json!(5));
+
+    // Assert
+    assert_eq!(result, Ok(()));
+}
+
+#[test]
+fn tells_each_json_type_apart() {
+    for (name, matching, other) in [
+        ("string", json!("a"), json!(1)),
+        ("boolean", json!(true), json!("a")),
+        ("array", json!([]), json!({})),
+        ("object", json!({}), json!([])),
+        ("number", json!(1.5), json!("1")),
+        ("integer", json!(2.0), json!(2.5)),
+        ("null", json!(null), json!(false)),
+    ] {
+        // Act
+        let result = (has_type(&matching, name), has_type(&other, name));
+
+        // Assert
+        assert_eq!(result, (true, false), "{name}");
+    }
+}
+
+#[test]
+fn matches_no_value_to_an_unknown_type() {
+    // Act
+    let result = has_type(&json!(1), "thing");
+
+    // Assert
+    assert!(!result);
+}
