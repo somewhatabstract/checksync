@@ -161,21 +161,22 @@ pub(crate) struct Args {
 
 /// Returns what a command line asks for.
 ///
-/// `args` are the arguments after the program's own path. Every argument
-/// that doesn't start with `-` is a glob, as is every argument after `--`
-/// and a lone `-`. The only options recognized so far are the booleans
-/// `--json` (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help`
-/// (`-h` or `-?`) and `--version`, and the strings `--output-cache` (`-o`)
-/// and `--migrate`. A boolean option takes `true` or `false`: after `=`, or
-/// as the next argument, and `--no-` before its name turns it off. Dashed
-/// names also have their camel case alias, such as `--updateTags`, and a
-/// letter works as a long name, such as `--u`. A group of letters, such as `-un`, works like this: only the last
-/// letter takes the next argument as its value, as in `-un false`, and a
-/// letter followed by `=`, a number or a symbol takes the rest of the group,
-/// as in `-un=false` or `-u5`. A letter followed by a dot, as in `-u.x`,
-/// turns its option on. A negative number, such as `-5`, is a glob.
-/// A string option's value is either after `=` or the next argument, unless
-/// that's an option rather than a negative number, and is empty otherwise.
+/// `args` are the arguments after the program's own path. Every argument that
+/// doesn't start with `-` is a glob, as is every argument after `--` and a
+/// lone `-`. The only options recognized so far are the booleans `--json`
+/// (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help` (`-h` or
+/// `-?`) and `--version`, and the strings `--output-cache` (`-o`) and
+/// `--migrate`. A boolean option takes `true` or `false`: after `=`, or as
+/// the next argument, and `--no-` before its name turns it off. Dashed names
+/// also have their camel case alias, such as `--updateTags`, and a letter
+/// works as a long name, such as `--u`. A group of letters, such as `-un`,
+/// works like this: only the last letter takes the next argument as its
+/// value, as in `-un false`, and a letter followed by `=`, a number or a
+/// symbol takes the rest of the group, as in `-un=false` or `-u5`. A letter
+/// followed by a dot, as in `-u.x`, turns its option on. A negative number,
+/// such as `-5`, is a glob. A string option's value is either after `=` or
+/// the next argument, unless that's an option rather than a negative number,
+/// and is empty otherwise.
 ///
 /// `--no-output-cache` writes the cache to the default path. When
 /// `--output-cache` is given more than once, the last path is used, and
