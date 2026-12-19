@@ -1,15 +1,15 @@
 //! Migrating sync-tag targets from one location to another.
 
 use indexmap::IndexMap;
+use serde::Deserialize;
 
 mod config;
 
+pub(crate) use config::MigrationConfig;
+
 /// Which tags a migration applies to.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the command line builds it in a later change")
-)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum MigrationMode {
     /// Every tag whose target a mapping matches.
     All,
