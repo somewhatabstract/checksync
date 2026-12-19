@@ -8,11 +8,11 @@ mod platform;
 
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use checksync_core::{ExitCode, Format, Log, Logger, Options, VERSION};
 
-use args::parse_args;
+use args::{Args, parse_args};
 use color::use_color;
 use github::annotation_workspace;
 use help::help_text;
@@ -51,7 +51,7 @@ fn main() -> std::process::ExitCode {
 /// from the process's working folder, not from `cwd`. With `--json`, nothing
 /// is annotated, since annotations would break the JSON. With `--version`
 /// or `--help`, only the version or the help text is written, to `out`, and
-/// nothing is checked.
+/// nothing is checked. With `--verbose`, the exit code is written last.
 ///
 /// The running version and platform are written to `err` before anything
 /// else, even when the command line is wrong, since a stale binary that
@@ -76,6 +76,28 @@ fn run(
             return ExitCode::UnknownArgs;
         }
     };
+    log = log.with_verbose(parsed.verbose);
+    // `--json` leaves annotations off: they're written to the standard
+    // output, where they'd break the JSON.
+    if let Some(workspace) = annotate_from.filter(|_| !parsed.json) {
+        log = log.annotating(workspace);
+    }
+    let code = run_parsed(parsed, cwd, &launched_as, &mut log);
+    log.verbose(&|| Some(format!("Exiting with code {}: {}", code as u8, code.name())));
+    code
+}
+
+/// Does what a command line that was read without problems asks, and
+/// returns the exit code.
+///
+/// `cwd` is the working folder, or the error from reading it, and
+/// `launched_as` is the path checksync was started from.
+fn run_parsed(
+    parsed: Args,
+    cwd: io::Result<PathBuf>,
+    launched_as: &Path,
+    log: &mut dyn Log,
+) -> ExitCode {
     if parsed.version {
         log.log(VERSION);
         return ExitCode::Success;
@@ -85,11 +107,6 @@ fn run(
         log.log(&help);
         return ExitCode::Success;
     }
-    // `--json` leaves annotations off: they're written to the standard
-    // output, where they'd break the JSON.
-    if let Some(workspace) = annotate_from.filter(|_| !parsed.json) {
-        log = log.annotating(workspace);
-    }
     let cwd = match cwd {
         Ok(cwd) => cwd,
         Err(error) => {
@@ -97,11 +114,23 @@ fn run(
             return ExitCode::Catastrophic;
         }
     };
-    let options = Options::new(parsed.globs)
+    let mut options = Options::new(parsed.globs)
         .with_json(parsed.json)
+        // An empty marker would name every folder, so it means the default.
+        .with_root_marker(parsed.root_marker.filter(|marker| !marker.is_empty()))
+        .with_allow_empty_tags(parsed.allow_empty_tags)
         .with_update_tags(parsed.update_tags, parsed.dry_run)
         .with_output_cache(parsed.output_cache);
-    checksync_core::run(&options, &cwd, &launched_as, &mut log)
+    if let Some(comments) = parsed.comments {
+        options = options.with_comments(
+            comments
+                .split(' ')
+                .filter(|comment| !comment.is_empty())
+                .map(str::to_owned)
+                .collect(),
+        );
+    }
+    checksync_core::run(&options, &cwd, launched_as, log)
 }
 
 #[cfg(test)]
