@@ -247,7 +247,8 @@ fn checks_schema_details_that_are_given() {
     // Assert
     assert_eq!(
         err,
-        "Error    config.json\n\"$schemaVersion\" does not satisfy the schema's \"pattern\" rule\n\n"
+        "Error    config.json\n\
+         \"$schemaVersion\" does not satisfy the schema's \"pattern\" rule\n\n"
     );
 }
 
