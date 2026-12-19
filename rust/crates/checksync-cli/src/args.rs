@@ -241,7 +241,8 @@ pub(crate) struct Args {
 ///
 /// `--no-output-cache` writes the cache to the default path. When
 /// `--output-cache` is given more than once, the last path is used, and
-/// `-o.x` uses `.x` as the path.
+/// `-o.x` uses `.x` as the path. Likewise, `-c.x` and `-m.x` use `.x` as
+/// their value.
 ///
 /// When `--comments` or `--root-marker` is given more than once, the last
 /// value is used, and `--no-comments` or `--no-root-marker` leaves the

@@ -309,14 +309,35 @@ fn starts_tags_with_the_comments_given() {
 #[test]
 fn finds_the_root_by_the_root_marker_given() {
     // Arrange
-    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
-    fs::write(cwd.join("marker"), "").unwrap();
+    let (_dir, cwd) = root(&[]);
+    fs::create_dir(cwd.join("sub")).unwrap();
+    for (name, text) in [IN_SYNC, B, ("marker", "")] {
+        fs::write(cwd.join("sub").join(name), text).unwrap();
+    }
 
     // Act
-    let (out, _, _) = run_in(&["checksync", "-m", "marker", "a.js"], Ok(cwd));
+    let (_, _, code) = run_in(&["checksync", "-m", "marker", "sub/a.js"], Ok(cwd));
 
     // Assert
-    assert!(out.ends_with("\n  checksync -m \"marker\" -u a.js\n"));
+    assert_eq!(code, ExitCode::Success);
+}
+
+#[test]
+fn uses_the_default_root_marker_for_an_empty_one() {
+    // Arrange
+    let (_dir, cwd) = root(&[]);
+    fs::create_dir(cwd.join("sub")).unwrap();
+    let a = "// sync-start:x 102760893 sub/b.js\nline\n// sync-end:x\n";
+    let b = "// sync-start:x 102760893 sub/a.js\nline\n// sync-end:x\n";
+    for (name, text) in [("a.js", a), ("b.js", b)] {
+        fs::write(cwd.join("sub").join(name), text).unwrap();
+    }
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "-m", "", "sub/a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(code, ExitCode::Success);
 }
 
 #[test]
@@ -328,10 +349,25 @@ fn allows_empty_tags_when_asked() {
     ]);
 
     // Act
-    let (out, _, _) = run_in(&["checksync", "--allow-empty-tags", "a.js"], Ok(cwd));
+    let (_, err, _) = run_in(&["checksync", "--allow-empty-tags", "a.js"], Ok(cwd));
 
     // Assert
-    assert!(!out.contains("has no content"));
+    assert!(!err.contains("has no content"));
+}
+
+#[test]
+fn refuses_empty_tags_by_default() {
+    // Arrange
+    let (_dir, cwd) = root(&[
+        ("a.js", "// sync-start:x 0 b.js\n// sync-end:x\n"),
+        ("b.js", "// sync-start:x 0 a.js\n// sync-end:x\n"),
+    ]);
+
+    // Act
+    let (_, err, _) = run_in(&["checksync", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(err.contains("has no content"));
 }
 
 #[test]

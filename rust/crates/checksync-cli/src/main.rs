@@ -116,7 +116,8 @@ fn run_parsed(
     };
     let mut options = Options::new(parsed.globs)
         .with_json(parsed.json)
-        .with_root_marker(parsed.root_marker)
+        // An empty marker would name every folder, so it means the default.
+        .with_root_marker(parsed.root_marker.filter(|marker| !marker.is_empty()))
         .with_allow_empty_tags(parsed.allow_empty_tags)
         .with_update_tags(parsed.update_tags, parsed.dry_run)
         .with_output_cache(parsed.output_cache);
