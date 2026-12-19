@@ -284,3 +284,79 @@ fn writes_only_the_help_text_when_asked() {
         )
     );
 }
+
+#[test]
+fn starts_tags_with_the_comments_given() {
+    // Arrange
+    let (_dir, cwd) = root(&[
+        ("a.js", "-- sync-start:x 1 b.js\nline\n-- sync-end:x\n"),
+        (
+            "b.js",
+            "-- sync-start:x 102760893 a.js\nline\n-- sync-end:x\n",
+        ),
+    ]);
+
+    // Act
+    let (out, _, code) = run_in(&["checksync", "--comments=-- ;", "a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(
+        (out.ends_with("\n  checksync -c \"-- ;\" -u a.js\n"), code),
+        (true, ExitCode::DesynchronizedBlocks)
+    );
+}
+
+#[test]
+fn finds_the_root_by_the_root_marker_given() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+    fs::write(cwd.join("marker"), "").unwrap();
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "-m", "marker", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(out.ends_with("\n  checksync -m \"marker\" -u a.js\n"));
+}
+
+#[test]
+fn allows_empty_tags_when_asked() {
+    // Arrange
+    let (_dir, cwd) = root(&[
+        ("a.js", "// sync-start:x 0 b.js\n// sync-end:x\n"),
+        ("b.js", "// sync-start:x 0 a.js\n// sync-end:x\n"),
+    ]);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--allow-empty-tags", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(!out.contains("has no content"));
+}
+
+#[test]
+fn writes_the_exit_code_last_when_verbose() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--verbose", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(out.ends_with("Verbose  Exiting with code 3: DESYNCHRONIZED_BLOCKS\n"));
+}
+
+#[test]
+fn writes_the_exit_code_after_the_version_when_verbose() {
+    // Arrange
+    let (_dir, cwd) = root(&[]);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--version", "--verbose"], Ok(cwd));
+
+    // Assert
+    assert_eq!(
+        out,
+        format!("{VERSION}\nVerbose  Exiting with code 0: SUCCESS\n")
+    );
+}

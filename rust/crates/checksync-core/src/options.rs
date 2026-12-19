@@ -104,6 +104,33 @@ impl Options {
         }
     }
 
+    /// Returns these settings, with tags starting with one of `comments`, such as `//`.
+    #[must_use]
+    pub fn with_comments(self, comments: Vec<String>) -> Self {
+        Self { comments, ..self }
+    }
+
+    /// Returns these settings, with the root folder marked by a file named `root_marker`.
+    ///
+    /// `None` uses the default marker, `package.json`.
+    #[must_use]
+    pub fn with_root_marker(self, root_marker: Option<String>) -> Self {
+        Self {
+            root_marker,
+            ..self
+        }
+    }
+
+    /// Returns these settings, allowing tagged blocks with no content when
+    /// `allow_empty_tags` is `true`.
+    #[must_use]
+    pub fn with_allow_empty_tags(self, allow_empty_tags: bool) -> Self {
+        Self {
+            allow_empty_tags,
+            ..self
+        }
+    }
+
     /// Returns these settings, fixing tags when `update_tags` is `true`.
     ///
     /// With `dry_run` as well, the fixes that would be made are reported but
@@ -173,6 +200,42 @@ mod tests {
                 output_cache: None,
             }
         );
+    }
+
+    #[test]
+    fn takes_the_comments_given() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_comments(vec!["--".to_owned()]);
+
+        // Assert
+        assert_eq!(options.comments, ["--"]);
+    }
+
+    #[test]
+    fn takes_the_root_marker_given() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_root_marker(Some(".git".to_owned()));
+
+        // Assert
+        assert_eq!(options.root_marker.as_deref(), Some(".git"));
+    }
+
+    #[test]
+    fn allows_empty_tags_when_asked() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_allow_empty_tags(true);
+
+        // Assert
+        assert!(options.allow_empty_tags);
     }
 
     #[test]
