@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{MAIN_SEPARATOR_STR, Path, PathBuf};
 
 use checksync_core::{ExitCode, Format, VERSION};
 use tempfile::TempDir;
@@ -19,6 +19,12 @@ fn root(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
         fs::write(path.join(name), text).unwrap();
     }
     (dir, path)
+}
+
+/// Returns `text` with each `/` in it as the platform's path separator, as
+/// paths in messages are written.
+fn native(text: &str) -> String {
+    text.replace('/', MAIN_SEPARATOR_STR)
 }
 
 /// Runs the command line `args` in `cwd`, and returns what was written and the exit code.
@@ -482,7 +488,7 @@ fn checks_the_files_below_the_starting_folder_from_the_configuration_folder() {
     let (out, _, _) = run_in(&["checksync"], Ok(root.join("sub")));
 
     // Assert
-    assert!(out.starts_with("Mismatch sub/a.js:1\n"), "{out}");
+    assert!(out.starts_with(&native("Mismatch sub/a.js:1\n")), "{out}");
 }
 
 #[test]
@@ -494,7 +500,7 @@ fn names_the_launch_path_relative_to_the_configuration_folder() {
     let (out, _, _) = run_in(&["./cs"], Ok(root.join("sub")));
 
     // Assert
-    assert!(out.contains("  sub/cs -u sub/a.js\n"), "{out}");
+    assert!(out.contains(&native("  sub/cs -u sub/a.js\n")), "{out}");
 }
 
 #[test]
@@ -506,7 +512,7 @@ fn keeps_a_bare_launch_command_as_it_is() {
     let (out, _, _) = run_in(&["checksync"], Ok(root.join("sub")));
 
     // Assert
-    assert!(out.contains("  checksync -u sub/a.js\n"), "{out}");
+    assert!(out.contains(&native("  checksync -u sub/a.js\n")), "{out}");
 }
 
 #[test]
@@ -542,7 +548,7 @@ fn ignores_the_configuration_file_for_no_config() {
     let (out, _, _) = run_in(&["checksync", "--no-config"], Ok(root));
 
     // Assert
-    assert!(out.starts_with("Mismatch sub/a.js:1\n"), "{out}");
+    assert!(out.starts_with(&native("Mismatch sub/a.js:1\n")), "{out}");
 }
 
 #[test]
@@ -591,7 +597,7 @@ fn finds_the_configuration_file_from_the_folder_given() {
     let (out, _, _) = run_in(&["checksync", "--cwd", "sub"], Ok(root));
 
     // Assert
-    assert!(out.starts_with("Mismatch sub/a.js:1\n"), "{out}");
+    assert!(out.starts_with(&native("Mismatch sub/a.js:1\n")), "{out}");
 }
 
 #[test]
@@ -603,7 +609,7 @@ fn names_the_launch_path_relative_to_the_folder_given() {
     let (out, _, _) = run_in(&["./cs", "--cwd", "sub", "--no-config"], Ok(root));
 
     // Assert
-    assert!(out.contains("  ../cs -u a.js\n"), "{out}");
+    assert!(out.contains(&native("  ../cs -u a.js\n")), "{out}");
 }
 
 #[test]
