@@ -10,7 +10,6 @@ use crate::lines::{decode_utf8, split_lines};
 use crate::marker_parser::MarkerParser;
 use crate::node_path::node_relative;
 use crate::options::Options;
-use crate::relative_path::{DEFAULT_ROOT_MARKER, closesdir};
 use crate::separators::normalize_separators;
 use crate::types::{Marker, Markers, ParseEvent, ParsedMarker, RootMarkerError, TargetType};
 
@@ -39,11 +38,11 @@ impl ParsedFile {
     /// Reads a file's sync markers.
     ///
     /// `file` is the file's absolute path. Target paths are resolved against
-    /// the file's root, the closest folder at or above it that contains the
-    /// root marker. A file that can't be read gives a
-    /// [`could_not_parse`](ErrorDetails::could_not_parse) error, with no
-    /// markers, references or line count; the error's message is the
-    /// operating system's.
+    /// the file's root: the root folder the options give, or else the closest
+    /// folder at or above the file that contains the root marker. A file that
+    /// can't be read gives a [`could_not_parse`](ErrorDetails::could_not_parse)
+    /// error, with no markers, references or line count; the error's message
+    /// is the operating system's.
     ///
     /// # Errors
     ///
@@ -54,11 +53,7 @@ impl ParsedFile {
         file: &Path,
         read_only: bool,
     ) -> Result<Self, RootMarkerError> {
-        let marker_name = options
-            .root_marker
-            .as_deref()
-            .unwrap_or(DEFAULT_ROOT_MARKER);
-        let root = closesdir(file, marker_name)?;
+        let root = options.root_of(file)?;
         let file_text = file.to_string_lossy();
         // The bytes are only needed until the lines are split out.
         let lines = match fs::read(file) {
@@ -190,6 +185,7 @@ mod tests {
             comments: vec!["//".to_owned()],
             allow_empty_tags: false,
             root_marker: None,
+            root: None,
             migration: None,
             json: false,
             auto_fix: AutoFix::Off,
@@ -502,6 +498,7 @@ mod tests {
         ]);
         let options = Options {
             root_marker: Some("marker.txt".to_owned()),
+            root: None,
             ..options()
         };
 
@@ -520,6 +517,7 @@ mod tests {
         // Arrange
         let options = Options {
             root_marker: Some("no-such-marker-anywhere.txt".to_owned()),
+            root: None,
             ..options()
         };
 

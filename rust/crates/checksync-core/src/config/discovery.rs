@@ -12,19 +12,27 @@ const CONFIG_FILE_NAMES: [&str; 2] = [".checksyncrc", ".checksyncrc.json"];
 ///
 /// `cwd` is an absolute path.
 ///
-/// A configuration file beside the root marker wins: the closest folder at
-/// or above `cwd` that contains `root_marker`, or [`DEFAULT_ROOT_MARKER`]
-/// when that's `None`, is checked first. Otherwise the configuration file
-/// closest to `cwd`, in it or a folder above it, is used. Where one folder
-/// has a file of each name, `.checksyncrc` wins. Each step of the search is
-/// written to `log` as a verbose message.
+/// The root folder is checked first, and a configuration file there wins.
+/// The root folder is `root` when it's given, and otherwise the closest
+/// folder at or above `cwd` that contains `root_marker`, or
+/// [`DEFAULT_ROOT_MARKER`] when that's `None`. Otherwise the configuration
+/// file closest to `cwd`, in it or a folder above it, is used. Where one
+/// folder has a file of each name, `.checksyncrc` wins. Each step of the
+/// search is written to `log` as a verbose message.
 pub(crate) fn find_config_file(
     cwd: &Path,
+    root: Option<&Path>,
     root_marker: Option<&str>,
     log: &mut dyn Log,
 ) -> Option<PathBuf> {
-    log.verbose(&|| Some("Looking for configuration file based on root marker...".to_owned()));
-    match closesdir(cwd, root_marker.unwrap_or(DEFAULT_ROOT_MARKER)) {
+    let root = if let Some(root) = root {
+        log.verbose(&|| Some("Looking for configuration file in the root folder...".to_owned()));
+        Ok(root.to_path_buf())
+    } else {
+        log.verbose(&|| Some("Looking for configuration file based on root marker...".to_owned()));
+        closesdir(cwd, root_marker.unwrap_or(DEFAULT_ROOT_MARKER))
+    };
+    match root {
         Ok(root) => {
             for path in CONFIG_FILE_NAMES.map(|name| root.join(name)) {
                 log.verbose(&|| Some(format!("Checking {}...", path.display())));
@@ -85,9 +93,40 @@ mod tests {
     /// Finds the configuration file for `cwd`, and returns it with the verbose messages written.
     fn find(cwd: &Path, root_marker: Option<&str>) -> (Option<PathBuf>, String) {
         let mut log = Logger::new(Vec::new(), Vec::new(), Format::new(false), true);
-        let found = find_config_file(cwd, root_marker, &mut log);
+        let found = find_config_file(cwd, None, root_marker, &mut log);
         let (out, _) = log.into_streams();
         (found, String::from_utf8(out).unwrap())
+    }
+
+    #[test]
+    fn finds_the_file_in_the_root_folder_given() {
+        // Arrange
+        let (_dir, root) = folder(&["package.json", "r/.checksyncrc", "r/a/.checksyncrc"]);
+        let mut log = Logger::new(Vec::new(), Vec::new(), Format::new(false), true);
+
+        // Act
+        let found = find_config_file(&root.join("r/a"), Some(&root.join("r")), None, &mut log);
+
+        // Assert
+        assert_eq!(found, Some(root.join("r/.checksyncrc")));
+    }
+
+    #[test]
+    fn says_it_looks_in_the_root_folder_given() {
+        // Arrange
+        let (_dir, root) = folder(&["r/.checksyncrc"]);
+        let mut log = Logger::new(Vec::new(), Vec::new(), Format::new(false), true);
+
+        // Act
+        find_config_file(&root, Some(&root.join("r")), None, &mut log);
+
+        // Assert
+        let (out, _) = log.into_streams();
+        assert!(
+            String::from_utf8(out)
+                .unwrap()
+                .starts_with("Verbose  Looking for configuration file in the root folder...\n")
+        );
     }
 
     #[test]

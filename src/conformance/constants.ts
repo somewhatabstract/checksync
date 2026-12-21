@@ -313,4 +313,16 @@ export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
             stdout: removeJsonField(result.stdout, "platform"),
         }),
     },
+    {
+        description:
+            "The Rust checksync's help describes `--root` (#2315), an " +
+            "option it adds, as a block of lines that ends in a blank line.",
+        remove: (result) => ({
+            ...result,
+            stdout: result.stdout.replace(
+                /^ {4}--root {2,}.*\r?\n(?: {10,}.*\r?\n)*\r?\n/gm,
+                "",
+            ),
+        }),
+    },
 ];

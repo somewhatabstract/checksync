@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use crate::migration::MigrationOptions;
 
+mod root;
+
 /// The file the marker cache is written to when no path is given.
 const DEFAULT_CACHE_PATH: &str = "cache.json";
 
@@ -26,6 +28,11 @@ pub struct Options {
     ///
     /// `None` uses the default, [`crate::relative_path::DEFAULT_ROOT_MARKER`].
     pub(crate) root_marker: Option<String>,
+    /// The root folder of sync-tag paths, which is absolute and has its
+    /// links resolved.
+    ///
+    /// When it's set, it's used instead of looking for the root marker.
+    pub(crate) root: Option<PathBuf>,
     /// The migration to suggest for tags whose targets it matches, if any.
     pub(crate) migration: Option<MigrationOptions>,
     /// Whether to write the problems found as JSON rather than as text.
@@ -72,6 +79,7 @@ impl Options {
             comments: ["#", "//", "{/*"].map(str::to_owned).to_vec(),
             allow_empty_tags: false,
             root_marker: None,
+            root: None,
             migration: None,
             json: false,
             auto_fix: AutoFix::Off,
@@ -140,6 +148,16 @@ impl Options {
             root_marker,
             ..self
         }
+    }
+
+    /// Returns these settings, with `root` as the root folder of sync-tag
+    /// paths instead of the folder the root marker marks.
+    ///
+    /// `root` is absolute, with its links resolved. `None` uses the root
+    /// marker.
+    #[must_use]
+    pub(crate) fn with_root(self, root: Option<PathBuf>) -> Self {
+        Self { root, ..self }
     }
 
     /// Returns these settings, allowing tagged blocks with no content when
@@ -215,6 +233,7 @@ mod tests {
                 comments: vec!["#".to_owned(), "//".to_owned(), "{/*".to_owned()],
                 allow_empty_tags: false,
                 root_marker: None,
+                root: None,
                 migration: None,
                 json: false,
                 auto_fix: AutoFix::Off,

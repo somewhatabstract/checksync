@@ -129,6 +129,7 @@ fn run_parsed(
         migrate: parsed.migrate,
         output_cache: parsed.output_cache,
         config: parsed.config,
+        root: parsed.root.map(PathBuf::from),
     };
     let start = match parsed.cwd {
         Some(folder) => match enter_folder(&cwd, Path::new(&folder), log) {

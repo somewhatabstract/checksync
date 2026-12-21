@@ -12,7 +12,7 @@ use crate::errors::{ErrorCode, ErrorDetails};
 use crate::exit_code::ExitCode;
 use crate::node_path::node_relative;
 use crate::options::{AutoFix, Options};
-use crate::relative_path::{DEFAULT_ROOT_MARKER, root_relative_path};
+use crate::relative_path::DEFAULT_ROOT_MARKER;
 use crate::types::RootMarkerError;
 use autofix::FixFileError;
 use report::JsonReport;
@@ -152,7 +152,9 @@ impl<'a> OutputSink<'a> {
         errors: &[ErrorDetails],
         failure: Option<&RootMarkerError>,
     ) -> Result<(), SinkError> {
-        let key = root_relative_path(file, self.options.root_marker.as_deref())
+        let key = self
+            .options
+            .root_relative(file)
             .unwrap_or_else(|_| file.to_path_buf());
         if let Some(other_file) = self.files_by_key.get(&key) {
             return Err(SinkError::DifferentRoots(DifferentRootsError {
@@ -381,7 +383,8 @@ impl<'a> OutputSink<'a> {
     /// Returns the command that updates the tags of the files with fixable problems.
     ///
     /// It has the comment styles when they aren't the default ones, and the
-    /// root marker when one is configured, so that it finds the same tags.
+    /// root folder, relative to the working folder, or else the root marker
+    /// when one is configured, so that it finds the same tags.
     fn full_launch_string(&self) -> String {
         let mut parts = vec![self.launch_string.to_owned()];
         let comments = js_sorted(&self.options.comments).join(" ");
@@ -389,7 +392,16 @@ impl<'a> OutputSink<'a> {
             parts.push("-c".to_owned());
             parts.push(format!("\"{comments}\""));
         }
-        if let Some(root_marker) = &self.options.root_marker {
+        if let Some(root) = &self.options.root {
+            let relative = self.cwd_relative(root);
+            let relative = if relative.as_os_str().is_empty() {
+                ".".into()
+            } else {
+                relative.to_string_lossy().into_owned()
+            };
+            parts.push("--root".to_owned());
+            parts.push(format!("\"{relative}\""));
+        } else if let Some(root_marker) = &self.options.root_marker {
             parts.push("-m".to_owned());
             parts.push(format!("\"{root_marker}\""));
         }
