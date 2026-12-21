@@ -130,7 +130,8 @@ impl<'a> OutputSink<'a> {
     /// Reports one file's problems, and the root that stopped checking it, if one did.
     ///
     /// The problems are reported in order. A `failure` is written as an error
-    /// after them, without a stack trace.
+    /// after them, without a stack trace, and annotated unless the options
+    /// ask for JSON.
     ///
     /// When the options ask to fix tags, and every problem can be fixed, the
     /// file is fixed after that.
@@ -173,14 +174,18 @@ impl<'a> OutputSink<'a> {
                 self.cwd_relative(file).display()
             );
             self.log.error(&message);
-            let message = failure.to_string();
-            self.log.annotate(&Annotation {
-                level: Level::Error,
-                file: &self.cwd.join(file),
-                line: None,
-                title: "checksync",
-                message: &message,
-            });
+            // Annotations are written to the standard output, where they'd
+            // break the JSON.
+            if !self.options.json {
+                let message = failure.to_string();
+                self.log.annotate(&Annotation {
+                    level: Level::Error,
+                    file: &self.cwd.join(file),
+                    line: None,
+                    title: "checksync",
+                    message: &message,
+                });
+            }
         }
         let fixed = self.fix(file, errors).map_err(SinkError::Fix)?;
         // A file without problems isn't remembered, so a file with the same

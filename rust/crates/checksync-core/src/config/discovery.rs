@@ -18,10 +18,6 @@ const CONFIG_FILE_NAMES: [&str; 2] = [".checksyncrc", ".checksyncrc.json"];
 /// closest to `cwd`, in it or a folder above it, is used. Where one folder
 /// has a file of each name, `.checksyncrc` wins. Each step of the search is
 /// written to `log` as a verbose message.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "configuration files are found in a later change")
-)]
 pub(crate) fn find_config_file(
     cwd: &Path,
     root_marker: Option<&str>,

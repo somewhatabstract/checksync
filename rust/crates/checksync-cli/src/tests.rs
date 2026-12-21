@@ -453,3 +453,119 @@ fn reads_no_ignore_files_for_the_negated_option() {
     // Assert
     assert_eq!(code, ExitCode::ParseErrors);
 }
+
+/// Creates a checksync root with a configuration file holding `config`, and
+/// a folder, `sub`, holding two files whose tags point at each other, one of
+/// them with the wrong checksum. Returns the root with its links resolved.
+fn configured_root(config: &str) -> (TempDir, PathBuf) {
+    let (dir, path) = root(&[(".checksyncrc", config)]);
+    fs::create_dir(path.join("sub")).unwrap();
+    fs::write(
+        path.join("sub/a.js"),
+        "// sync-start:x 1 sub/b.js\nline\n// sync-end:x\n",
+    )
+    .unwrap();
+    fs::write(
+        path.join("sub/b.js"),
+        "// sync-start:x 102760893 sub/a.js\nline\n// sync-end:x\n",
+    )
+    .unwrap();
+    (dir, path)
+}
+
+#[test]
+fn checks_the_files_below_the_starting_folder_from_the_configuration_folder() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["checksync"], Ok(root.join("sub")));
+
+    // Assert
+    assert!(out.starts_with("Mismatch sub/a.js:1\n"), "{out}");
+}
+
+#[test]
+fn names_the_launch_path_relative_to_the_configuration_folder() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["./cs"], Ok(root.join("sub")));
+
+    // Assert
+    assert!(out.contains("  sub/cs -u sub/a.js\n"), "{out}");
+}
+
+#[test]
+fn keeps_a_bare_launch_command_as_it_is() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["checksync"], Ok(root.join("sub")));
+
+    // Assert
+    assert!(out.contains("  checksync -u sub/a.js\n"), "{out}");
+}
+
+#[test]
+fn uses_the_settings_of_the_configuration_file() {
+    // Arrange
+    let (_dir, root) = configured_root(r#"{"json": true}"#);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync"], Ok(root));
+
+    // Assert
+    assert!(out.starts_with("{\n    \"version\": "), "{out}");
+}
+
+#[test]
+fn does_not_annotate_json_the_configuration_file_asks_for() {
+    // Arrange
+    let (_dir, root) = configured_root(r#"{"json": true}"#);
+
+    // Act
+    let (out, _, _) = run_annotating(&["checksync"], Ok(root.clone()), Some(root));
+
+    // Assert
+    assert!(!out.contains("::"), "{out}");
+}
+
+#[test]
+fn ignores_the_configuration_file_for_no_config() {
+    // Arrange
+    let (_dir, root) = configured_root(r#"{"json": true}"#);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--no-config"], Ok(root));
+
+    // Assert
+    assert!(out.starts_with("Mismatch sub/a.js:1\n"), "{out}");
+}
+
+#[test]
+fn uses_the_configuration_file_given() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+    fs::write(root.join("sub/rc.json"), r#"{"json": true}"#).unwrap();
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--config", "sub/rc.json"], Ok(root));
+
+    // Assert
+    assert!(out.starts_with("{\n    \"version\": "), "{out}");
+}
+
+#[test]
+fn reports_a_configuration_file_that_cannot_be_used() {
+    // Arrange
+    let (_dir, root) = configured_root(r#"{"nope": true}"#);
+
+    // Act
+    let (_, _, code) = run_in(&["checksync"], Ok(root));
+
+    // Assert
+    assert_eq!(code, ExitCode::BadConfig);
+}

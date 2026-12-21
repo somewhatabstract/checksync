@@ -10,7 +10,7 @@ pub(crate) use config::MigrationConfig;
 /// Which tags a migration applies to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub(crate) enum MigrationMode {
+pub enum MigrationMode {
     /// Every tag whose target a mapping matches.
     All,
     /// Only tags whose target has no tag pointing back.
