@@ -597,7 +597,7 @@ fn finds_the_configuration_file_from_the_folder_given() {
     let (out, _, _) = run_in(&["checksync", "--cwd", "sub"], Ok(root));
 
     // Assert
-    assert!(out.starts_with("Mismatch sub/a.js:1\n"), "{out}");
+    assert!(out.starts_with(&native("Mismatch sub/a.js:1\n")), "{out}");
 }
 
 #[test]
@@ -609,7 +609,7 @@ fn names_the_launch_path_relative_to_the_folder_given() {
     let (out, _, _) = run_in(&["./cs", "--cwd", "sub", "--no-config"], Ok(root));
 
     // Assert
-    assert!(out.contains("  ../cs -u a.js\n"), "{out}");
+    assert!(out.contains(&native("  ../cs -u a.js\n")), "{out}");
 }
 
 #[test]
