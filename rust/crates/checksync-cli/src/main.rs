@@ -54,7 +54,10 @@ fn main() -> std::process::ExitCode {
 /// whether `--json` or the configuration file asks for it, nothing is
 /// annotated, since annotations would break the JSON. With `--version`
 /// or `--help`, only the version or the help text is written, to `out`, and
-/// nothing is checked. With `--verbose`, the exit code is written last.
+/// nothing is checked. Likewise, with `--print-config`, only the resolved
+/// settings are written, as the JSON of a configuration file, and
+/// `--verbose` is ignored. Otherwise, with `--verbose`, the exit code is
+/// written last.
 ///
 /// The running version and platform are written to `err` before anything
 /// else, even when the command line is wrong, since a stale binary that
@@ -79,7 +82,9 @@ fn run(
             return ExitCode::UnknownArgs;
         }
     };
-    log = log.with_verbose(parsed.verbose);
+    // Verbose messages go to the standard output, where they'd break the
+    // printed settings.
+    log = log.with_verbose(parsed.verbose && !parsed.print_config);
     if let Some(workspace) = annotate_from {
         log = log.annotating(workspace);
     }
@@ -142,6 +147,10 @@ fn run_parsed(
         Ok(resolved) => resolved,
         Err(code) => return code,
     };
+    if parsed.print_config {
+        log.log(&options.to_config_json(&run_folder));
+        return ExitCode::Success;
+    }
     // A path that checksync was started from is relative to the folder it
     // started in, which the run may not be in. A bare command name isn't a
     // path, so it stays as it is.

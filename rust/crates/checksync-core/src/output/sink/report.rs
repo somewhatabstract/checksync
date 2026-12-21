@@ -2,10 +2,10 @@
 
 use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
-use serde_json::ser::PrettyFormatter;
 
 use crate::errors::ErrorDetails;
 use crate::js::js_object_keys;
+use crate::json_text::indented_json;
 use crate::release::{VERSION, platform};
 
 /// The JSON report of the problems in a run's files.
@@ -47,14 +47,7 @@ impl<'a> JsonReport<'a> {
     ///
     /// It's indented by four spaces.
     pub(super) fn to_json(&self) -> String {
-        let mut json = Vec::new();
-        let mut serializer = serde_json::Serializer::with_formatter(
-            &mut json,
-            PrettyFormatter::with_indent(b"    "),
-        );
-        self.serialize(&mut serializer)
-            .expect("a report is always valid JSON");
-        String::from_utf8(json).expect("serde_json writes UTF-8")
+        indented_json(self)
     }
 }
 

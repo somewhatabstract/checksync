@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use crate::migration::MigrationOptions;
 
+mod config_json;
 mod root;
 
 /// The file the marker cache is written to when no path is given.

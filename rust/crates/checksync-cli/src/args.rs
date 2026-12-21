@@ -79,6 +79,7 @@ impl Args {
             Flag::Version => self.version = value,
             Flag::AllowEmptyTags => self.allow_empty_tags = Some(value),
             Flag::Verbose => self.verbose = value,
+            Flag::PrintConfig => self.print_config = value,
         }
     }
 
@@ -112,6 +113,10 @@ impl Args {
 
 /// What a command line asks checksync to do.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a separate option, set on or off by its own name"
+)]
 pub(crate) struct Args {
     /// The globs of the files to check, each once, in the order first given.
     pub(crate) globs: Vec<String>,
@@ -134,6 +139,9 @@ pub(crate) struct Args {
     pub(crate) allow_empty_tags: Option<bool>,
     /// Whether to write verbose messages, as `--verbose` asks.
     pub(crate) verbose: bool,
+    /// Whether to write the resolved settings as a configuration file
+    /// instead of checking, as `--print-config` asks.
+    pub(crate) print_config: bool,
     /// The space-separated strings that can start a tag's line, as
     /// `--comments` or `-c` gives them.
     pub(crate) comments: Option<String>,
@@ -167,22 +175,22 @@ pub(crate) struct Args {
 ///
 /// `args` are the arguments after the program's own path. Every argument that
 /// doesn't start with `-` is a glob, as is every argument after `--` and a
-/// lone `-`. The only options recognized so far are the booleans `--json`
-/// (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help` (`-h` or
-/// `-?`), `--version`, `--allow-empty-tags` (`-a`) and `--verbose`, and the
-/// strings `--comments` (`-c`), `--root-marker` (`-m`), `--ignore` (`-i`),
-/// `--ignore-files`, `--config`, `--cwd`, `--root`, `--output-cache` (`-o`) and
-/// `--migrate`. A boolean option takes `true` or `false`: after `=`, or as
-/// the next argument, and `--no-` before its name turns it off. Dashed names
-/// also have their camel case alias, such as `--updateTags`, and a letter
+/// lone `-`. The options recognized are the booleans `--json` (`-j`),
+/// `--update-tags` (`-u`), `--dry-run` (`-n`), `--help` (`-h` or `-?`),
+/// `--version`, `--allow-empty-tags` (`-a`), `--verbose` and `--print-config`,
+/// and the strings `--comments` (`-c`), `--root-marker` (`-m`), `--ignore`
+/// (`-i`), `--ignore-files`, `--config`, `--cwd`, `--root`, `--output-cache`
+/// (`-o`) and `--migrate`. A boolean option takes `true` or `false`: after `=`,
+/// or as the next argument, and `--no-` before its name turns it off. Dashed
+/// names also have their camel case alias, such as `--updateTags`, and a letter
 /// works as a long name, such as `--u`. A group of letters, such as `-un`,
-/// works like this: only the last letter takes the next argument as its
-/// value, as in `-un false`, and a letter followed by `=`, a number or a
-/// symbol takes the rest of the group, as in `-un=false` or `-u5`. A letter
-/// followed by a dot, as in `-u.x`, turns its option on. A negative number,
-/// such as `-5`, is a glob. A string option's value is either after `=` or
-/// the next argument, unless that's an option rather than a negative number,
-/// and is empty otherwise.
+/// works like this: only the last letter takes the next argument as its value,
+/// as in `-un false`, and a letter followed by `=`, a number or a symbol takes
+/// the rest of the group, as in `-un=false` or `-u5`. A letter followed by a
+/// dot, as in `-u.x`, turns its option on. A negative number, such as `-5`, is
+/// a glob. A string option's value is either after `=` or the next argument,
+/// unless that's an option rather than a negative number, and is empty
+/// otherwise.
 ///
 /// `--no-output-cache` writes the cache to the default path. When
 /// `--output-cache` is given more than once, the last path is used, and

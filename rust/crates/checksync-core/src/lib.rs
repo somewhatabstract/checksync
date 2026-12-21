@@ -15,6 +15,7 @@ mod get_normalized_path_info;
 mod gitignore;
 mod glob;
 mod js;
+mod json_text;
 mod lines;
 mod marker_cache;
 mod marker_parser;
