@@ -1,19 +1,16 @@
 args: ["__examples__/migrate_missing_target/**"]
-exit code: 2
+exit code: 3
 --- stdout ---
-
-🛑  Unfixable errors found. Fix the errors in these files and try again.
-  __examples__/migrate_missing_target/example.js
---- stderr ---
-Error    __examples__/migrate_missing_target/example.js:3
-Sync-start for 'migrate_missing_target' points to '__examples__/migrate_missing_target/missing_target.py', which does not exist or is a directory
-
-Error    __examples__/migrate_missing_target/example.js:4
-Sync-start for 'migrate_missing_target2' points to '__examples__/migrate_missing_target/subfolder/missing_target.py', which does not exist or is a directory
-
-Error    __examples__/migrate_missing_target/example.js:3
+Migrate  __examples__/migrate_missing_target/example.js:3
 No return tag named 'migrate_missing_target' in '__examples__/migrate_missing_target/missing_target.py'
+Recommend migration to remote target 'https://example.com/1/missing_target.py' and update checksum to 1291658605.
 
-Error    __examples__/migrate_missing_target/example.js:4
+Migrate  __examples__/migrate_missing_target/example.js:4
 No return tag named 'migrate_missing_target2' in '__examples__/migrate_missing_target/subfolder/missing_target.py'
+Recommend migration to remote target 'https://example.com/2/missing_target.py' and update checksum to 1291658605.
 
+
+🛠  Desynchronized blocks detected. Check them and update as required before resynchronizing:
+  
+  checksync -u __examples__/migrate_missing_target/example.js
+--- stderr ---
