@@ -84,7 +84,7 @@ describe("#formatTranscript", () => {
         );
     });
 
-    it("should keep stderr whole when it is only one line", () => {
+    it("should note the rest as not recorded when stderr is only one line", () => {
         // Arrange
         const caseWithFirstLine = {...testCase, stderrFirstLineOnly: true};
         const result = {exitCode: 6, stdout: "", stderr: "Error    a.json\n"};
@@ -93,10 +93,12 @@ describe("#formatTranscript", () => {
         const transcript = formatTranscript(caseWithFirstLine, result);
 
         // Assert
-        expect(transcript).toEndWith("--- stderr ---\nError    a.json\n");
+        expect(transcript).toEndWith(
+            "--- stderr ---\nError    a.json\n(rest not recorded)\n",
+        );
     });
 
-    it("should keep a single line without a newline as it is", () => {
+    it("should end a first line without a newline before the note", () => {
         // Arrange
         const caseWithFirstLine = {...testCase, stderrFirstLineOnly: true};
         const result = {exitCode: 6, stdout: "", stderr: "Error"};
@@ -106,7 +108,19 @@ describe("#formatTranscript", () => {
 
         // Assert
         expect(transcript).toEndWith(
-            "--- stderr ---\nError\n\\ No newline at end of stderr\n",
+            "--- stderr ---\nError\n(rest not recorded)\n",
         );
+    });
+
+    it("should keep empty stderr empty when the case asks for the first line", () => {
+        // Arrange
+        const caseWithFirstLine = {...testCase, stderrFirstLineOnly: true};
+        const result = {exitCode: 0, stdout: "", stderr: ""};
+
+        // Act
+        const transcript = formatTranscript(caseWithFirstLine, result);
+
+        // Assert
+        expect(transcript).toEndWith("--- stderr ---\n");
     });
 });
