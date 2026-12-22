@@ -78,7 +78,7 @@ jobs:
         fi
         files=$(git diff --name-only --no-renames HEAD^1 HEAD)
         pattern='^(rust/|__conformance__/|__examples__/|src/conformance/'
-        pattern+='|bin/conformance\.ts$|src/error-codes\.ts$'
+        pattern+='|bin/conformance\.ts$|src/error-codes\.ts$|src/checksync\.schema\.json$'
         pattern+='|\.gitattributes$|\.github/workflows/rust\.yml$)'
         if grep -qE "$pattern" <<< "$files"; then
           echo "rust=true" >> "$GITHUB_OUTPUT"

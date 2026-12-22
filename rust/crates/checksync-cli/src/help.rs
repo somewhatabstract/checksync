@@ -178,6 +178,10 @@ configuration file.
 
     `rootMarker`          Equivalent to using the `--root-marker` option.
 
+    `root`                Equivalent to using the `--root` option, except
+                        relative to the configuration file. Cannot be used
+                        with `rootMarker`.
+
 Example:
     `{
         "autoFix": true,

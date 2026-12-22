@@ -756,3 +756,19 @@ fn reports_a_configuration_file_that_cannot_be_used_when_printing_the_settings()
     // Assert
     assert_eq!(code, ExitCode::BadConfig);
 }
+
+#[test]
+fn makes_tag_paths_relative_to_the_root_folder_of_the_configuration_file() {
+    // Arrange
+    let (_dir, root) = root(&[(".checksyncrc", r#"{"root": "lib"}"#)]);
+    fs::create_dir(root.join("lib")).unwrap();
+    for (name, text) in [IN_SYNC, B] {
+        fs::write(root.join("lib").join(name), text).unwrap();
+    }
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "lib/*.js"], Ok(root));
+
+    // Assert
+    assert_eq!(out, "🎉  Everything is in sync!\n");
+}

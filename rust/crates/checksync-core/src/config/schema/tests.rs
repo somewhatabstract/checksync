@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Schema, check_config, has_type};
+use super::{SCHEMA_JSON, Schema, check_config, has_type};
 
 /// Returns the message for the first way `config` fails the configuration schema.
 fn failure(config: &Value) -> String {
@@ -12,6 +12,25 @@ fn check(schema: &Value, value: &Value) -> Result<(), String> {
     Schema::parse(schema)
         .check(value)
         .map_err(|failure| failure.to_string())
+}
+
+/// The schema this one copies, which has every setting but the root folder.
+const SHARED_SCHEMA_JSON: &str = include_str!("../../../../../../src/checksync.schema.json");
+
+#[test]
+fn adds_only_the_root_folder_to_the_shared_schema() {
+    // Arrange
+    let mut schema: Value = serde_json::from_str(SCHEMA_JSON).unwrap();
+    let shared: Value = serde_json::from_str(SHARED_SCHEMA_JSON).unwrap();
+
+    // Act
+    schema["properties"]
+        .as_object_mut()
+        .unwrap()
+        .shift_remove("root");
+
+    // Assert
+    assert_eq!(schema, shared);
 }
 
 #[test]

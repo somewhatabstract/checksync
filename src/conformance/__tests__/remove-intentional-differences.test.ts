@@ -81,7 +81,7 @@ describe("#removeIntentionalDifferences", () => {
         expect(stdout).toBe('{\n    "version": "12.0.0"\n}\n');
     });
 
-    it.each(["--print-config", "--root"])(
+    it.each(["--print-config", "--root", "root"])(
         "should remove the help for %s, which only the Rust has",
         (option) => {
             // Arrange
@@ -101,4 +101,18 @@ describe("#removeIntentionalDifferences", () => {
             );
         },
     );
+
+    it("should keep the help for rootMarker", () => {
+        // Arrange
+        const stdout =
+            "    rootMarker          The marker.\n\n" +
+            "    root                The folder.\n\n";
+        const result = {exitCode: 0, stdout, stderr: ""};
+
+        // Act
+        const removed = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(removed.stdout).toBe("    rootMarker          The marker.\n\n");
+    });
 });
