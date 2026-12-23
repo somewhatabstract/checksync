@@ -3,17 +3,19 @@
 mod args;
 mod color;
 mod github;
+mod help;
 mod platform;
 
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 
-use checksync_core::{ExitCode, Format, Log, Logger, Options};
+use checksync_core::{ExitCode, Format, Log, Logger, Options, VERSION};
 
 use args::parse_args;
 use color::use_color;
 use github::annotation_workspace;
+use help::help_text;
 use platform::version_line;
 
 fn main() -> std::process::ExitCode {
@@ -47,7 +49,9 @@ fn main() -> std::process::ExitCode {
 /// is a folder, each problem is also annotated for GitHub Actions, with its
 /// file's path relative to that folder. A relative or empty folder is taken
 /// from the process's working folder, not from `cwd`. With `--json`, nothing
-/// is annotated, since annotations would break the JSON.
+/// is annotated, since annotations would break the JSON. With `--version`
+/// or `--help`, only the version or the help text is written, to `out`, and
+/// nothing is checked.
 ///
 /// The running version and platform are written to `err` before anything
 /// else, even when the command line is wrong, since a stale binary that
@@ -72,6 +76,15 @@ fn run(
             return ExitCode::UnknownArgs;
         }
     };
+    if parsed.version {
+        log.log(VERSION);
+        return ExitCode::Success;
+    }
+    if parsed.help {
+        let help = help_text(log.format());
+        log.log(&help);
+        return ExitCode::Success;
+    }
     // `--json` leaves annotations off: they're written to the standard
     // output, where they'd break the JSON.
     if let Some(workspace) = annotate_from.filter(|_| !parsed.json) {
