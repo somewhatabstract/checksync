@@ -111,6 +111,7 @@ cli/help
 cli/help-short-alias
 cli/help-question-mark-alias
 cli/version
+cli/config-merging-comments-argument
 cli/config-merging-migration-mode-argument
 cli/conflicting-options
 cli/invalid-choice
