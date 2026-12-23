@@ -122,15 +122,24 @@ fn run_parsed(
         .with_update_tags(parsed.update_tags, parsed.dry_run)
         .with_output_cache(parsed.output_cache);
     if let Some(comments) = parsed.comments {
-        options = options.with_comments(
-            comments
-                .split(' ')
-                .filter(|comment| !comment.is_empty())
-                .map(str::to_owned)
-                .collect(),
-        );
+        options = options.with_comments(split_list(&comments, ' '));
+    }
+    if let Some(ignore) = parsed.ignore {
+        options = options.with_exclude_globs(split_list(&ignore, ';'));
+    }
+    if let Some(ignore_files) = parsed.ignore_files {
+        options = options.with_ignore_files(split_list(&ignore_files, ';'));
     }
     checksync_core::run(&options, &cwd, launched_as, log)
+}
+
+/// Returns the items of a list given as one argument, split at `separator`,
+/// leaving out empty ones.
+fn split_list(list: &str, separator: char) -> Vec<String> {
+    list.split(separator)
+        .filter(|item| !item.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 #[cfg(test)]

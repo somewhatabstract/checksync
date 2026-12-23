@@ -11,6 +11,10 @@ use std::iter::Peekable;
 
 use indexmap::IndexSet;
 
+use names::{Exclusive, Flag, OUTPUT_CACHE_NAMES, Text};
+
+mod names;
+
 /// Why a command line can't be run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ArgsError {
@@ -71,57 +75,6 @@ pub(crate) enum Migrate {
     Missing,
 }
 
-/// A boolean option.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Flag {
-    Json,
-    UpdateTags,
-    DryRun,
-    Help,
-    Version,
-    AllowEmptyTags,
-    Verbose,
-}
-
-impl Flag {
-    /// Each boolean option, with its long names and its letters.
-    const ALL: [(Self, &'static [&'static str], &'static [char]); 7] = [
-        (Self::Json, &["json"], &['j']),
-        (Self::UpdateTags, &["update-tags", "updateTags"], &['u']),
-        (Self::DryRun, &["dry-run", "dryRun"], &['n']),
-        (Self::Help, &["help"], &['h', '?']),
-        (Self::Version, &["version"], &[]),
-        (
-            Self::AllowEmptyTags,
-            &["allow-empty-tags", "allowEmptyTags"],
-            &['a'],
-        ),
-        (Self::Verbose, &["verbose"], &[]),
-    ];
-
-    /// Returns the option with a long name, if one has it.
-    ///
-    /// An option's letter is a long name too, so `--u` is `--update-tags`.
-    fn named(name: &str) -> Option<Self> {
-        let mut letters = name.chars();
-        match (letters.next(), letters.next()) {
-            (Some(letter), None) => Self::lettered(letter),
-            _ => Self::ALL
-                .iter()
-                .find(|(_, names, _)| names.contains(&name))
-                .map(|&(flag, _, _)| flag),
-        }
-    }
-
-    /// Returns the option with a letter, if one has it.
-    fn lettered(letter: char) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .find(|(_, _, letters)| letters.contains(&letter))
-            .map(|&(flag, _, _)| flag)
-    }
-}
-
 impl Args {
     /// Sets a boolean option.
     fn set(&mut self, flag: Flag, value: bool) {
@@ -141,38 +94,18 @@ impl Args {
         match text {
             Text::Comments => self.comments = value,
             Text::RootMarker => self.root_marker = value,
+            Text::Ignore => self.ignore = value,
+            Text::IgnoreFiles => self.ignore_files = value,
         }
     }
-}
 
-/// A string option whose value is passed on as it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Text {
-    Comments,
-    RootMarker,
-}
-
-impl Text {
-    /// Each such option, with its long names and its letter.
-    const ALL: [(Self, &'static [&'static str], char); 2] = [
-        (Self::Comments, &["comments", "c"], 'c'),
-        (Self::RootMarker, &["root-marker", "rootMarker", "m"], 'm'),
-    ];
-
-    /// Returns the option with a long name, if one has it.
-    fn named(name: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .find(|(_, names, _)| names.contains(&name))
-            .map(|&(text, _, _)| text)
-    }
-
-    /// Returns the option with a letter, if one has it.
-    fn lettered(letter: char) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .find(|&&(_, _, short)| short == letter)
-            .map(|&(text, _, _)| text)
+    /// Sets a string option as `--no-` before its name asks.
+    ///
+    /// `--no-ignore-files` uses no ignore files, and the others are left to
+    /// their defaults.
+    fn negate_text(&mut self, text: Text) {
+        let value = (text == Text::IgnoreFiles).then(String::new);
+        self.set_text(text, value);
     }
 }
 
@@ -209,6 +142,12 @@ pub(crate) struct Args {
     /// The name of the file that marks the root folder, as `--root-marker`
     /// or `-m` gives it.
     pub(crate) root_marker: Option<String>,
+    /// The semicolon-separated globs of files to leave out, as `--ignore` or
+    /// `-i` gives them.
+    pub(crate) ignore: Option<String>,
+    /// The semicolon-separated paths and globs of ignore files, as
+    /// `--ignore-files` gives them, which is empty for `--no-ignore-files`.
+    pub(crate) ignore_files: Option<String>,
     /// The file to write the marker cache to, as `--output-cache` or `-o`
     /// asks, which is empty when the option has no value.
     pub(crate) output_cache: Option<String>,
@@ -226,27 +165,28 @@ pub(crate) struct Args {
 /// lone `-`. The only options recognized so far are the booleans `--json`
 /// (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help` (`-h` or
 /// `-?`), `--version`, `--allow-empty-tags` (`-a`) and `--verbose`, and the
-/// strings `--comments` (`-c`), `--root-marker` (`-m`), `--output-cache`
-/// (`-o`) and `--migrate`. A boolean option takes `true` or `false`: after
-/// `=`, or as the next argument, and `--no-` before its name turns it off.
-/// Dashed names also have their camel case alias, such as `--updateTags`, and
-/// a letter works as a long name, such as `--u`. A group of letters, such as
-/// `-un`, works like this: only the last letter takes the next argument as
-/// its value, as in `-un false`, and a letter followed by `=`, a number or a
-/// symbol takes the rest of the group, as in `-un=false` or `-u5`. A letter
-/// followed by a dot, as in `-u.x`, turns its option on. A negative number,
-/// such as `-5`, is a glob. A string option's value is either after `=` or
-/// the next argument, unless that's an option rather than a negative number,
-/// and is empty otherwise.
+/// strings `--comments` (`-c`), `--root-marker` (`-m`), `--ignore` (`-i`),
+/// `--ignore-files`, `--output-cache` (`-o`) and `--migrate`. A boolean
+/// option takes `true` or `false`: after `=`, or as the next argument, and
+/// `--no-` before its name turns it off. Dashed names also have their camel
+/// case alias, such as `--updateTags`, and a letter works as a long name,
+/// such as `--u`. A group of letters, such as `-un`, works like this: only
+/// the last letter takes the next argument as its value, as in `-un false`,
+/// and a letter followed by `=`, a number or a symbol takes the rest of the
+/// group, as in `-un=false` or `-u5`. A letter followed by a dot, as in
+/// `-u.x`, turns its option on. A negative number, such as `-5`, is a glob. A
+/// string option's value is either after `=` or the next argument, unless
+/// that's an option rather than a negative number, and is empty otherwise.
 ///
 /// `--no-output-cache` writes the cache to the default path. When
 /// `--output-cache` is given more than once, the last path is used, and
-/// `-o.x` uses `.x` as the path. Likewise, `-c.x` and `-m.x` use `.x` as
-/// their value.
+/// `-o.x` uses `.x` as the path. Likewise, `-c.x`, `-m.x` and `-i.x` use
+/// `.x` as their value.
 ///
-/// When `--comments` or `--root-marker` is given more than once, the last
-/// value is used, and `--no-comments` or `--no-root-marker` leaves the
-/// option to its default. When `--migrate` is given more than once with
+/// When `--comments`, `--root-marker`, `--ignore` or `--ignore-files` is
+/// given more than once, the last value is used. `--no-ignore-files` uses
+/// no ignore files, and `--no-` before the others' names leaves the option
+/// to its default. When `--migrate` is given more than once with
 /// valid values, the last one is used.
 ///
 /// # Errors
@@ -278,7 +218,7 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
         } else if let Some((text, value)) = long_text(&arg) {
             parsed.set_text(text, Some(string_value(value, &mut args)));
         } else if let Some(text) = arg.strip_prefix("--no-").and_then(Text::named) {
-            parsed.set_text(text, None);
+            parsed.negate_text(text);
         } else if let Some(value) = long_output_cache(&arg, &mut args) {
             parsed.output_cache = Some(value);
             given.exclusive.insert(Exclusive::OutputCache);
@@ -506,40 +446,6 @@ fn string_value(inline: Option<&str>, args: &mut Peekable<impl Iterator<Item = S
             .unwrap_or_default(),
     }
 }
-
-/// A string option that can't be used with certain boolean options.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Exclusive {
-    OutputCache,
-    Migrate,
-}
-
-impl Exclusive {
-    /// Returns the name messages give the option.
-    fn name(self) -> &'static str {
-        match self {
-            Self::OutputCache => "outputCache",
-            Self::Migrate => "migrate",
-        }
-    }
-
-    /// Returns the options this can't be used with, and the names messages
-    /// give them, in the order they're checked.
-    fn conflicts(self) -> &'static [(Flag, &'static str)] {
-        match self {
-            Self::OutputCache => &[
-                (Flag::UpdateTags, "updateTags"),
-                (Flag::DryRun, "dryRun"),
-                (Flag::Help, "help"),
-                (Flag::Version, "version"),
-            ],
-            Self::Migrate => &[(Flag::Help, "help"), (Flag::Version, "version")],
-        }
-    }
-}
-
-/// The long names of `--output-cache`.
-const OUTPUT_CACHE_NAMES: [&str; 3] = ["output-cache", "outputCache", "o"];
 
 /// Returns the value of `--output-cache` when a long argument names it, as
 /// [`string_value`] takes it.

@@ -396,3 +396,60 @@ fn writes_the_exit_code_after_the_version_when_verbose() {
         format!("{VERSION}\nVerbose  Exiting with code 0: SUCCESS\n")
     );
 }
+
+/// A file whose tag is broken, wherever it is.
+const BROKEN: &str = "// sync-start:x 1 missing.js\nline\n// sync-end:x\n";
+
+#[test]
+fn uses_the_last_ignore_globs_given() {
+    // Arrange
+    let (_dir, cwd) = root(&[("a.js", BROKEN), ("b.js", BROKEN)]);
+
+    // Act
+    let (_, _, code) = run_in(
+        &["checksync", "-i", "a.js;b.js", "*.js", "-i", "a.js"],
+        Ok(cwd),
+    );
+
+    // Assert
+    assert_eq!(code, ExitCode::ParseErrors);
+}
+
+#[test]
+fn leaves_out_every_file_the_ignore_globs_match() {
+    // Arrange
+    let (_dir, cwd) = root(&[("a.js", BROKEN), ("b.js", BROKEN)]);
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "-i", "a.js;;b.js", "*.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(code, ExitCode::NoFiles);
+}
+
+#[test]
+fn reads_the_ignore_files_given() {
+    // Arrange
+    let (_dir, cwd) = root(&[("a.js", BROKEN), ("b.js", BROKEN), ("my.ignore", "*.js\n")]);
+
+    // Act
+    let (_, _, code) = run_in(
+        &["checksync", "--ignore-files", "my.ignore;", "*.js"],
+        Ok(cwd),
+    );
+
+    // Assert
+    assert_eq!(code, ExitCode::NoFiles);
+}
+
+#[test]
+fn reads_no_ignore_files_for_the_negated_option() {
+    // Arrange
+    let (_dir, cwd) = root(&[("a.js", BROKEN), (".gitignore", "a.js\n")]);
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "--no-ignore-files", "a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(code, ExitCode::ParseErrors);
+}

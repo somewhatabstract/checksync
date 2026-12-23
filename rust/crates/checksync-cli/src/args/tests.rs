@@ -1200,3 +1200,58 @@ fn writes_verbose_messages_for_the_long_option() {
     // Assert
     assert_eq!(result, Ok(true));
 }
+
+#[test]
+fn leaves_the_ignore_options_to_their_defaults() {
+    // Act
+    let result = parse(&[]).map(|args| (args.ignore, args.ignore_files));
+
+    // Assert
+    assert_eq!(result, Ok((None, None)));
+}
+
+#[test]
+fn takes_the_ignore_globs_for_each_name_of_the_option() {
+    for args in [
+        &["--ignore", "a/**;b"][..],
+        &["--ignore=a/**;b"][..],
+        &["--i", "a/**;b"][..],
+        &["-i", "a/**;b"][..],
+        &["-i=a/**;b"][..],
+    ] {
+        // Act
+        let result = parse(args).map(|args| args.ignore);
+
+        // Assert
+        assert_eq!(result, Ok(Some("a/**;b".to_owned())), "{args:?}");
+    }
+}
+
+#[test]
+fn takes_the_ignore_files_for_each_name_of_the_option() {
+    for args in [&["--ignore-files", "a;b"][..], &["--ignoreFiles=a;b"][..]] {
+        // Act
+        let result = parse(args).map(|args| args.ignore_files);
+
+        // Assert
+        assert_eq!(result, Ok(Some("a;b".to_owned())), "{args:?}");
+    }
+}
+
+#[test]
+fn uses_no_ignore_files_for_the_negated_option() {
+    // Act
+    let result = parse(&["--ignore-files", "a", "--no-ignore-files"]).map(|args| args.ignore_files);
+
+    // Assert
+    assert_eq!(result, Ok(Some(String::new())));
+}
+
+#[test]
+fn leaves_the_negated_ignore_option_to_its_default() {
+    // Act
+    let result = parse(&["-i", "a", "--no-ignore"]).map(|args| args.ignore);
+
+    // Assert
+    assert_eq!(result, Ok(None));
+}
