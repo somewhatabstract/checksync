@@ -271,6 +271,67 @@ describe("#loadConfigurationFile", () => {
         );
     });
 
+    it.each([
+        "a",
+        "x/**",
+        "**/*.js",
+        "*.md",
+        "src/**/*.{js,ts}",
+        "foo*/bar",
+        "src/",
+    ])("should accept the relative glob %s", async (glob) => {
+        // Arrange
+        const NullLogger = new Logger(null, true);
+        jest.spyOn(FS, "readFile").mockImplementationOnce((path, cb) => {
+            cb(
+                null,
+                Buffer.from(
+                    JSON.stringify({
+                        includeGlobs: [glob],
+                        excludeGlobs: [glob],
+                        ignoreFiles: [glob],
+                    }),
+                ),
+            );
+        });
+
+        // Act
+        const result = await loadConfigurationFile("FILE", NullLogger);
+
+        // Assert
+        expect(result).toEqual({
+            includeGlobs: [glob],
+            excludeGlobs: [glob],
+            ignoreFiles: [glob],
+        });
+    });
+
+    it.each(["includeGlobs", "excludeGlobs", "ignoreFiles"])(
+        "should refuse an absolute path in %s",
+        async (option) => {
+            // Arrange
+            const NullLogger = new Logger(null, true);
+            const errorSpy = jest.spyOn(NullLogger, "error");
+            jest.spyOn(FS, "readFile").mockImplementationOnce((path, cb) => {
+                cb(null, Buffer.from(JSON.stringify({[option]: ["/abs/**"]})));
+            });
+
+            // Act
+            try {
+                await loadConfigurationFile("FILE", NullLogger);
+            } catch (e: any) {
+                // Don't care for this test case.
+            }
+
+            // Assert
+            expect(errorSpy).toHaveBeenCalledWith(
+                expect.stringContaining(
+                    `"${option}/0" does not satisfy the schema's "pattern" rule`,
+                ),
+            );
+        },
+    );
+
     it("should return the configuration if it is valid", async () => {
         // Arrange
         const NullLogger = new Logger(null, true);
