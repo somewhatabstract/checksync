@@ -1241,6 +1241,26 @@ fn writes_verbose_messages_for_the_long_option() {
 }
 
 #[test]
+fn prints_the_settings_for_each_name_of_the_option() {
+    for args in [&["--print-config"][..], &["--printConfig"][..]] {
+        // Act
+        let result = parse(args).map(|args| args.print_config);
+
+        // Assert
+        assert_eq!(result, Ok(true), "{args:?}");
+    }
+}
+
+#[test]
+fn does_not_print_the_settings_by_default() {
+    // Act
+    let result = parse(&[]).map(|args| args.print_config);
+
+    // Assert
+    assert_eq!(result, Ok(false));
+}
+
+#[test]
 fn leaves_the_ignore_options_to_their_defaults() {
     // Act
     let result = parse(&[]).map(|args| (args.ignore, args.ignore_files));

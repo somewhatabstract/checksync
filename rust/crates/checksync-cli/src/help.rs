@@ -118,6 +118,11 @@ Where:
                        useful when the default value for `--ignore-file` is
                        not wanted.
 
+    `--print-config`     Outputs the fully resolved configuration as JSON,
+                       using the configuration file's keys, and exits
+                       without checking any files. The output can be saved
+                       as a configuration file.
+
     `--root`             The root directory used to interpret and generate
                        target paths for sync-start tags. Relative to the
                        current working directory (or the `--cwd` folder).

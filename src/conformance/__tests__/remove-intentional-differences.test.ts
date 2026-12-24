@@ -81,23 +81,26 @@ describe("#removeIntentionalDifferences", () => {
         expect(stdout).toBe('{\n    "version": "12.0.0"\n}\n');
     });
 
-    it("should remove the help for an option only the Rust has", () => {
-        // Arrange
-        const stdout =
-            "    --cwd   Before.\n\n" +
-            "    --root             The root directory.\n" +
-            "                       More about it.\n\n" +
-            "    --root-marker,-m   After.\n";
-        const result = {exitCode: 0, stdout, stderr: ""};
+    it.each(["--print-config", "--root"])(
+        "should remove the help for %s, which only the Rust has",
+        (option) => {
+            // Arrange
+            const stdout =
+                "    --cwd   Before.\n\n" +
+                `    ${option.padEnd(17)}  The option.\n` +
+                "                       More about it.\n\n" +
+                "    --root-marker,-m   After.\n";
+            const result = {exitCode: 0, stdout, stderr: ""};
 
-        // Act
-        const removed = removeIntentionalDifferences(result);
+            // Act
+            const removed = removeIntentionalDifferences(result);
 
-        // Assert
-        expect(removed.stdout).toBe(
-            "    --cwd   Before.\n\n    --root-marker,-m   After.\n",
-        );
-    });
+            // Assert
+            expect(removed.stdout).toBe(
+                "    --cwd   Before.\n\n    --root-marker,-m   After.\n",
+            );
+        },
+    );
 
     it("should remove the plain JSON name from the configuration file names in the help", () => {
         // Arrange
