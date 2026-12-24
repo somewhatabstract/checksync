@@ -144,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_closest_file_of_either_name() {
+    fn finds_the_closest_file_of_any_name() {
         // Arrange
         let (_dir, root) = folder(&[".checksyncrc", "a/.checksyncrc.json", "a/b/x"]);
 
