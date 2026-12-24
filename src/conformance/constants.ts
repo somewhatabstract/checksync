@@ -326,4 +326,17 @@ export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
             ),
         }),
     },
+    {
+        description:
+            "The Rust checksync also reads a configuration file named " +
+            "`checksync.json`, after `.checksyncrc` and `.checksyncrc.json`, " +
+            "so its `--help` lists that name too (#2618).",
+        remove: (result) => ({
+            ...result,
+            stdout: result.stdout.replace(
+                /^( {27}\.checksyncrc\.json\r?\n) {27}checksync\.json\r?\n/m,
+                "$1",
+            ),
+        }),
+    },
 ];

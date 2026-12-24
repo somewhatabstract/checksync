@@ -78,6 +78,7 @@ Where:
                        are considered:
                            `.checksyncrc`
                            `.checksyncrc.json`
+                           `checksync.json`
 
                        Paths within the config file are resolved relative to
                        the location of the config file.
