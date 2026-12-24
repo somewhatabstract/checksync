@@ -98,4 +98,32 @@ describe("#removeIntentionalDifferences", () => {
             "    --cwd   Before.\n\n    --root-marker,-m   After.\n",
         );
     });
+
+    it("should remove the plain JSON name from the configuration file names in the help", () => {
+        // Arrange
+        const names = `${" ".repeat(27)}.checksyncrc\n${" ".repeat(27)}.checksyncrc.json\n`;
+        const result = {
+            exitCode: 0,
+            stdout: `${names}${" ".repeat(27)}checksync.json\n`,
+            stderr: "",
+        };
+
+        // Act
+        const {stdout} = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(stdout).toBe(names);
+    });
+
+    it("should keep a plain JSON name that doesn't follow the configuration file names", () => {
+        // Arrange
+        const stdout = `${" ".repeat(27)}checksync.json\n`;
+        const result = {exitCode: 0, stdout, stderr: ""};
+
+        // Act
+        const removed = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(removed.stdout).toBe(stdout);
+    });
 });
