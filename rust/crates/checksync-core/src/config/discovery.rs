@@ -6,7 +6,7 @@ use crate::output::Log;
 use crate::relative_path::{DEFAULT_ROOT_MARKER, closesdir};
 
 /// The names a configuration file can have, in the order they're preferred.
-const CONFIG_FILE_NAMES: [&str; 2] = [".checksyncrc", ".checksyncrc.json"];
+const CONFIG_FILE_NAMES: [&str; 3] = [".checksyncrc", ".checksyncrc.json", "checksync.json"];
 
 /// Returns the configuration file that applies to the working folder `cwd`, if there is one.
 ///
@@ -16,8 +16,9 @@ const CONFIG_FILE_NAMES: [&str; 2] = [".checksyncrc", ".checksyncrc.json"];
 /// or above `cwd` that contains `root_marker`, or [`DEFAULT_ROOT_MARKER`]
 /// when that's `None`, is checked first. Otherwise the configuration file
 /// closest to `cwd`, in it or a folder above it, is used. Where one folder
-/// has a file of each name, `.checksyncrc` wins. Each step of the search is
-/// written to `log` as a verbose message.
+/// has more than one, `.checksyncrc` wins, then `.checksyncrc.json`, then
+/// `checksync.json`. Each step of the search is written to `log` as a
+/// verbose message.
 pub(crate) fn find_config_file(
     cwd: &Path,
     root_marker: Option<&str>,
@@ -160,6 +161,42 @@ mod tests {
 
         // Assert
         assert_eq!(found, Some(root.join("a/.checksyncrc")));
+    }
+
+    #[test]
+    fn finds_a_plain_json_name_beside_the_root_marker() {
+        // Arrange
+        let (_dir, root) = folder(&["package.json", "checksync.json", "a/.checksyncrc"]);
+
+        // Act
+        let (found, _) = find(&root.join("a"), None);
+
+        // Assert
+        assert_eq!(found, Some(root.join("checksync.json")));
+    }
+
+    #[test]
+    fn finds_a_plain_json_name_in_the_closest_folder() {
+        // Arrange
+        let (_dir, root) = folder(&[".checksyncrc", "a/checksync.json", "a/b/x"]);
+
+        // Act
+        let (found, _) = find(&root.join("a/b"), Some(".none"));
+
+        // Assert
+        assert_eq!(found, Some(root.join("a/checksync.json")));
+    }
+
+    #[test]
+    fn prefers_the_dot_names_to_the_plain_json_name() {
+        // Arrange
+        let (_dir, root) = folder(&["a/.checksyncrc.json", "a/checksync.json"]);
+
+        // Act
+        let (found, _) = find(&root.join("a"), Some(".none"));
+
+        // Assert
+        assert_eq!(found, Some(root.join("a/.checksyncrc.json")));
     }
 
     #[test]
