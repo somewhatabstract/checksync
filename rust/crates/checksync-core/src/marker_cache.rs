@@ -226,6 +226,7 @@ mod tests {
             comments: vec!["//".to_owned()],
             allow_empty_tags: false,
             root_marker: None,
+            root: None,
             migration: None,
             json: false,
             auto_fix: AutoFix::Off,
@@ -394,6 +395,7 @@ mod tests {
         let file = root.join("a.js");
         let options = Options {
             root_marker: Some("no-such-marker-anywhere.txt".to_owned()),
+            root: None,
             ..options()
         };
 

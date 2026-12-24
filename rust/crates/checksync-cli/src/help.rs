@@ -118,6 +118,13 @@ Where:
                        useful when the default value for `--ignore-file` is
                        not wanted.
 
+    `--root`             The root directory used to interpret and generate
+                       target paths for sync-start tags. Relative to the
+                       current working directory (or the `--cwd` folder).
+                       When given, it is also the first place a
+                       configuration file is looked for. Cannot be used
+                       with `--root-marker`.
+
     `--root-marker,-m`   By default, the root directory (used to generate
                        interpret and generate target paths for sync-start
                        tags) for your project is determined by the nearest

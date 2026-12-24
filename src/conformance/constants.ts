@@ -315,6 +315,18 @@ export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
     },
     {
         description:
+            "The Rust checksync's help describes `--root` (#2315), an " +
+            "option it adds, as a block of lines that ends in a blank line.",
+        remove: (result) => ({
+            ...result,
+            stdout: result.stdout.replace(
+                /^ {4}--root {2,}.*\r?\n(?: {10,}.*\r?\n)*\r?\n/gm,
+                "",
+            ),
+        }),
+    },
+    {
+        description:
             "The Rust checksync also reads a configuration file named " +
             "`checksync.json`, after `.checksyncrc` and `.checksyncrc.json`, " +
             "so its `--help` lists that name too (#2618).",

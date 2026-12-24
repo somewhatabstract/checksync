@@ -24,6 +24,7 @@ fn options() -> Options {
         comments: vec!["//".to_owned(), "#".to_owned(), "{/*".to_owned()],
         allow_empty_tags: false,
         root_marker: None,
+        root: None,
         migration: None,
         json: false,
         auto_fix: AutoFix::Off,
@@ -304,6 +305,7 @@ fn names_the_configured_root_marker_when_refusing_a_file() {
     }
     let options = Options {
         root_marker: Some(".root".to_owned()),
+        root: None,
         ..options()
     };
     let mut log = logger();
@@ -349,6 +351,7 @@ fn tells_files_without_a_root_apart_by_their_whole_paths() {
     let dir = TempDir::new().unwrap();
     let options = Options {
         root_marker: Some("checksync-test-marker-that-is-nowhere".to_owned()),
+        root: None,
         ..options()
     };
     let mut log = logger();
@@ -519,6 +522,7 @@ fn gives_the_comments_and_root_marker_in_the_command_when_configured() {
     let options = Options {
         comments: vec!["--".to_owned(), "//".to_owned()],
         root_marker: Some(".root".to_owned()),
+        root: None,
         ..options()
     };
     let files = [(
@@ -534,6 +538,56 @@ fn gives_the_comments_and_root_marker_in_the_command_when_configured() {
         out.lines().last(),
         Some("  checksync -c \"-- //\" -m \".root\" -u a.js")
     );
+}
+
+#[test]
+fn gives_the_root_folder_instead_of_the_root_marker_in_the_command() {
+    // Arrange
+    let dir = TempDir::new().unwrap();
+    let options = Options {
+        root_marker: Some(".root".to_owned()),
+        root: Some(dir.path().join("lib")),
+        ..options()
+    };
+    let files = [(
+        dir.path().join("lib/a.js"),
+        vec![fixable(ErrorCode::MismatchedChecksum, "A", 1)],
+    )];
+
+    // Act
+    let ((out, _), _) = run(dir.path(), &options, &files);
+
+    // Assert
+    assert_eq!(
+        out.lines().last(),
+        Some(
+            format!(
+                "  checksync --root \"lib\" -u {}",
+                Path::new("lib").join("a.js").display()
+            )
+            .as_str()
+        )
+    );
+}
+
+#[test]
+fn gives_the_working_folder_as_the_root_folder_in_the_command() {
+    // Arrange
+    let dir = TempDir::new().unwrap();
+    let options = Options {
+        root: Some(dir.path().to_path_buf()),
+        ..options()
+    };
+    let files = [(
+        dir.path().join("a.js"),
+        vec![fixable(ErrorCode::MismatchedChecksum, "A", 1)],
+    )];
+
+    // Act
+    let ((out, _), _) = run(dir.path(), &options, &files);
+
+    // Assert
+    assert_eq!(out.lines().last(), Some("  checksync --root \".\" -u a.js"));
 }
 
 #[test]
