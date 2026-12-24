@@ -30,7 +30,8 @@ pub(super) fn check_config(config: &Value) -> Result<(), SchemaFailure> {
 /// Only the rules a configuration file's schema uses are applied: `type`,
 /// `enum`, `pattern`, `minLength`, `minItems`, `uniqueItems`, `required`,
 /// `properties`, `additionalProperties` and `items`. Other keywords, such as
-/// `description` or `format`, are left out.
+/// `description` or `format`, are left out. A test checks that the
+/// configuration schema gives no rule that isn't applied.
 #[derive(Debug)]
 pub(super) struct Schema {
     rules: Vec<Rule>,
