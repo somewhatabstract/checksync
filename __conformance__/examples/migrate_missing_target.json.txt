@@ -1,45 +1,42 @@
 args: ["--json","__examples__/migrate_missing_target/**"]
-exit code: 2
+exit code: 3
 --- stdout ---
 {
     "files": {
         "__examples__/migrate_missing_target/example.js": [
             {
-                "code": "file-does-not-exist",
+                "code": "pending-migration",
+                "fix": {
+                    "declaration": "// sync-start:migrate_missing_target 12345 __examples__/migrate_missing_target/missing_target.py",
+                    "description": "Migrated sync-tag 'migrate_missing_target'. Target changed from '__examples__/migrate_missing_target/missing_target.py' to 'https://example.com/1/missing_target.py'. Checksum updated from 12345 to 1291658605",
+                    "line": 3,
+                    "text": "// sync-start:migrate_missing_target 1291658605 https://example.com/1/missing_target.py",
+                    "type": "replace"
+                },
                 "location": {
                     "line": 3
                 },
                 "markerID": "migrate_missing_target",
-                "reason": "Sync-start for 'migrate_missing_target' points to '__examples__/migrate_missing_target/missing_target.py', which does not exist or is a directory"
+                "reason": "No return tag named 'migrate_missing_target' in '__examples__/migrate_missing_target/missing_target.py'. Recommend migration to remote target 'https://example.com/1/missing_target.py' and update checksum to 1291658605."
             },
             {
-                "code": "file-does-not-exist",
+                "code": "pending-migration",
+                "fix": {
+                    "declaration": "// sync-start:migrate_missing_target2 __examples__/migrate_missing_target/subfolder/missing_target.py",
+                    "description": "Migrated sync-tag 'migrate_missing_target2'. Target changed from '__examples__/migrate_missing_target/subfolder/missing_target.py' to 'https://example.com/2/missing_target.py'. Checksum updated from no checksum to 1291658605",
+                    "line": 4,
+                    "text": "// sync-start:migrate_missing_target2 1291658605 https://example.com/2/missing_target.py",
+                    "type": "replace"
+                },
                 "location": {
                     "line": 4
                 },
                 "markerID": "migrate_missing_target2",
-                "reason": "Sync-start for 'migrate_missing_target2' points to '__examples__/migrate_missing_target/subfolder/missing_target.py', which does not exist or is a directory"
-            },
-            {
-                "code": "no-return-tag",
-                "location": {
-                    "line": 3
-                },
-                "markerID": "migrate_missing_target",
-                "reason": "No return tag named 'migrate_missing_target' in '__examples__/migrate_missing_target/missing_target.py'"
-            },
-            {
-                "code": "no-return-tag",
-                "location": {
-                    "line": 4
-                },
-                "markerID": "migrate_missing_target2",
-                "reason": "No return tag named 'migrate_missing_target2' in '__examples__/migrate_missing_target/subfolder/missing_target.py'"
+                "reason": "No return tag named 'migrate_missing_target2' in '__examples__/migrate_missing_target/subfolder/missing_target.py'. Recommend migration to remote target 'https://example.com/2/missing_target.py' and update checksum to 1291658605."
             }
         ]
     },
-    "launchString": "checksync -u ",
+    "launchString": "checksync -u __examples__/migrate_missing_target/example.js",
     "version": "0.0.0"
 }
 --- stderr ---
-Error    🛑  Unfixable errors found. Fix the errors and try again.
