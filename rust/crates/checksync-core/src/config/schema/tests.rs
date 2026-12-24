@@ -33,6 +33,51 @@ fn adds_only_the_root_folder_to_the_shared_schema() {
     assert_eq!(schema, shared);
 }
 
+/// Keywords that only describe a schema, so the checker leaves them out on
+/// purpose.
+const ANNOTATIONS: [&str; 7] = [
+    "$schema",
+    "$comment",
+    "title",
+    "description",
+    "default",
+    "examples",
+    "format",
+];
+
+/// Returns the path of each keyword in `schema` that gives a rule the
+/// checker doesn't apply, such as `/properties/a/maxLength`.
+///
+/// It looks through the schemas that `properties` and `items` give, which are
+/// the only ones the checker reads.
+fn unapplied_keywords(schema: &Value) -> Vec<String> {
+    let mut found = Vec::new();
+    collect_unapplied_keywords(schema, "", &mut found);
+    found
+}
+
+/// Adds the path of each keyword in `schema`, found at `path`, that gives a
+/// rule the checker doesn't apply.
+fn collect_unapplied_keywords(schema: &Value, path: &str, found: &mut Vec<String>) {
+    let Some(keywords) = schema.as_object() else {
+        return;
+    };
+    for (keyword, value) in keywords {
+        let here = format!("{path}/{keyword}");
+        match keyword.as_str() {
+            "properties" => {
+                for (key, child) in value.as_object().into_iter().flatten() {
+                    collect_unapplied_keywords(child, &format!("{here}/{key}"), found);
+                }
+            }
+            "items" => collect_unapplied_keywords(value, &here, found),
+            _ if ANNOTATIONS.contains(&keyword.as_str()) => {}
+            _ if Schema::rule(keywords, keyword, value).is_none() => found.push(here),
+            _ => {}
+        }
+    }
+}
+
 #[test]
 fn accepts_a_configuration_that_follows_the_schema() {
     // Arrange
@@ -278,4 +323,63 @@ fn matches_no_value_to_an_unknown_type() {
 
     // Assert
     assert!(!result);
+}
+
+#[test]
+fn applies_every_rule_the_configuration_schema_gives() {
+    // Arrange
+    let schema: Value = serde_json::from_str(SCHEMA_JSON).unwrap();
+
+    // Act
+    let result = unapplied_keywords(&schema);
+
+    // Assert
+    assert_eq!(result, Vec::<String>::new());
+}
+
+#[test]
+fn finds_a_rule_the_checker_does_not_apply() {
+    // Arrange
+    let schema = json!({
+        "type": "object",
+        "properties": {"a": {"type": "array", "items": {"maxLength": 3}}},
+    });
+
+    // Act
+    let result = unapplied_keywords(&schema);
+
+    // Assert
+    assert_eq!(result, ["/properties/a/items/maxLength"]);
+}
+
+#[test]
+fn finds_a_rule_value_the_checker_does_not_apply() {
+    // Arrange
+    let schema = json!({"additionalProperties": {"type": "string"}});
+
+    // Act
+    let result = unapplied_keywords(&schema);
+
+    // Assert
+    assert_eq!(result, ["/additionalProperties"]);
+}
+
+#[test]
+fn does_not_count_annotations_as_rules() {
+    // Arrange
+    let schema = json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$comment": "c",
+        "title": "t",
+        "description": "d",
+        "default": 1,
+        "examples": [1],
+        "format": "uri",
+    });
+
+    // Act
+    let result = unapplied_keywords(&schema);
+
+    // Assert
+    assert_eq!(result, Vec::<String>::new());
 }
