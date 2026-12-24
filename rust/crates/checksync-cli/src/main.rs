@@ -10,7 +10,9 @@ use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-use checksync_core::{ExitCode, Format, GivenOptions, Log, Logger, VERSION, resolve_options};
+use checksync_core::{
+    ExitCode, Format, GivenOptions, Log, Logger, VERSION, enter_folder, resolve_options,
+};
 
 use args::{Args, parse_args};
 use color::use_color;
@@ -90,7 +92,8 @@ fn run(
 /// returns the exit code.
 ///
 /// `cwd` is the working folder, or the error from reading it, and
-/// `launched_as` is the path checksync was started from.
+/// `launched_as` is the path checksync was started from. With `--cwd`, the
+/// run starts in the folder it names instead, relative to `cwd`.
 fn run_parsed(
     parsed: Args,
     cwd: io::Result<PathBuf>,
@@ -127,7 +130,14 @@ fn run_parsed(
         output_cache: parsed.output_cache,
         config: parsed.config,
     };
-    let (options, run_folder) = match resolve_options(given, &cwd, log) {
+    let start = match parsed.cwd {
+        Some(folder) => match enter_folder(&cwd, Path::new(&folder), log) {
+            Ok(start) => start,
+            Err(code) => return code,
+        },
+        None => cwd.clone(),
+    };
+    let (options, run_folder) = match resolve_options(given, &start, log) {
         Ok(resolved) => resolved,
         Err(code) => return code,
     };
