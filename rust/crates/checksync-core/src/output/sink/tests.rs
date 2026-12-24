@@ -669,6 +669,27 @@ fn annotates_the_whole_file_with_the_root_that_stopped_checking_it() {
 }
 
 #[test]
+fn does_not_annotate_the_root_that_stopped_checking_a_file_with_json() {
+    // Arrange
+    let (_dir, root) = real_folder();
+    let failure = RootMarkerError::NotFound {
+        marker: "m".to_owned(),
+        from: PathBuf::from("/x"),
+    };
+    let options = options().with_json(true);
+    let mut log = logger().annotating(root.clone());
+    let mut sink = OutputSink::new(&options, &root, "checksync", &mut log);
+
+    // Act
+    sink.add_file(&root.join("a.js"), &[], Some(&failure))
+        .unwrap();
+    drop(sink);
+
+    // Assert
+    assert_eq!(streams(log).0, "");
+}
+
+#[test]
 fn annotates_a_relative_file_as_relative_to_the_working_folder() {
     // Arrange
     let (_dir, root) = real_folder();
