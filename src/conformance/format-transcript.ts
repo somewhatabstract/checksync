@@ -15,14 +15,21 @@ const formatStream = (name: string, content: string): string => {
 };
 
 /**
- * Keep the first line of some output, noting whether anything followed it.
+ * Keep the first line of some output, noting that nothing after it was
+ * recorded.
+ *
+ * The note is written whether or not anything followed the first line, so
+ * that a checksync that writes extra detail after it, such as a stack trace,
+ * and one that doesn't, record the same transcript.
  */
 const keepFirstLine = (content: string): string => {
-    const newline = content.indexOf("\n");
-    if (newline < 0 || newline === content.length - 1) {
+    if (content === "") {
         return content;
     }
-    return `${content.slice(0, newline + 1)}(rest not recorded)\n`;
+    const newline = content.indexOf("\n");
+    const firstLine =
+        newline < 0 ? `${content}\n` : content.slice(0, newline + 1);
+    return `${firstLine}(rest not recorded)\n`;
 };
 
 /**

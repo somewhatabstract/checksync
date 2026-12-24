@@ -154,3 +154,4 @@ cli/single-file-in-sync
 cli/single-file-missing
 cli/single-file-own-tags-broken
 cli/unknown-option
+cli/multiple-roots
