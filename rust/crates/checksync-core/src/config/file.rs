@@ -27,6 +27,8 @@ pub(crate) struct ConfigFile {
     pub allow_empty_tags: Option<bool>,
     /// The name of the file that marks the root folder.
     pub root_marker: Option<String>,
+    /// The root folder of sync-tag paths, relative to the file's folder.
+    pub root: Option<String>,
     /// Whether to write the problems found as JSON.
     pub json: Option<bool>,
     /// Whether to fix tags.
@@ -47,6 +49,7 @@ struct RawConfig {
     comments: Option<Vec<String>>,
     allow_empty_tags: Option<bool>,
     root_marker: Option<String>,
+    root: Option<String>,
     json: Option<bool>,
     auto_fix: Option<bool>,
     dry_run: Option<bool>,
@@ -73,15 +76,16 @@ impl ConfigFile {
     ///
     /// A relative `path` is relative to `cwd`, the working folder. The file
     /// must hold a JSON object that follows checksync's configuration
-    /// schema, and a migration it gives must map each prefix to one
-    /// replacement. Each problem is written to `log` as an error that names
-    /// the file. Each step is also written as a verbose message.
+    /// schema, give at most one of a root folder and a root marker, and a
+    /// migration it gives must map each prefix to one replacement. Each
+    /// problem is written to `log` as an error that names the file. Each
+    /// step is also written as a verbose message.
     ///
     /// # Errors
     ///
     /// Returns [`ConfigError`] when the file can't be read, isn't JSON, isn't
-    /// an object, fails the schema, or maps a migration prefix to more than
-    /// one replacement.
+    /// an object, fails the schema, gives both a root folder and a root
+    /// marker, or maps a migration prefix to more than one replacement.
     pub(crate) fn load(path: &Path, cwd: &Path, log: &mut dyn Log) -> Result<Self, ConfigError> {
         log.verbose(&|| Some(format!("Loading configuration from {}", path.display())));
         let read = |log: &mut dyn Log| -> Result<Self, Vec<String>> {
@@ -97,6 +101,11 @@ impl ConfigFile {
             check_config(&json).map_err(|failure| vec![failure.to_string()])?;
             let raw: RawConfig =
                 serde_json::from_value(json).expect("a configuration that follows the schema");
+            if raw.root.is_some() && raw.root_marker.is_some() {
+                return Err(vec![
+                    "The options root and rootMarker are mutually exclusive".to_owned(),
+                ]);
+            }
             let migration = MigrationOptions::from_config(raw.migration.as_ref())
                 .map_err(|error| [error.problems.clone(), vec![error.to_string()]].concat())?;
             log.verbose(&|| Some("Configuration is valid".to_owned()));
@@ -107,6 +116,7 @@ impl ConfigFile {
                 comments: raw.comments,
                 allow_empty_tags: raw.allow_empty_tags,
                 root_marker: raw.root_marker,
+                root: raw.root,
                 json: raw.json,
                 auto_fix: raw.auto_fix,
                 dry_run: raw.dry_run,

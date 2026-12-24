@@ -62,6 +62,7 @@ fn reads_each_setting() {
             comments: Some(vec!["//".to_owned()]),
             allow_empty_tags: Some(true),
             root_marker: Some(".root".to_owned()),
+            root: None,
             json: Some(true),
             auto_fix: Some(true),
             dry_run: Some(false),
@@ -70,6 +71,48 @@ fn reads_each_setting() {
                 mappings: IndexMap::from([("ab/".to_owned(), "u/".to_owned())]),
             }),
         })
+    );
+}
+
+#[test]
+fn reads_the_root_folder() {
+    // Arrange
+    let (_dir, cwd) = folder(r#"{"root": "lib"}"#);
+
+    // Act
+    let (result, _, _) = load(Path::new("config.json"), &cwd);
+
+    // Assert
+    assert_eq!(result.map(|config| config.root), Ok(Some("lib".to_owned())));
+}
+
+#[test]
+fn refuses_both_a_root_folder_and_a_root_marker() {
+    // Arrange
+    let (_dir, cwd) = folder(r#"{"root": "lib", "rootMarker": ".git"}"#);
+
+    // Act
+    let (_, _, err) = load(Path::new("config.json"), &cwd);
+
+    // Assert
+    assert!(
+        err.contains("The options root and rootMarker are mutually exclusive"),
+        "{err}"
+    );
+}
+
+#[test]
+fn refuses_an_empty_root_folder() {
+    // Arrange
+    let (_dir, cwd) = folder(r#"{"root": ""}"#);
+
+    // Act
+    let (_, _, err) = load(Path::new("config.json"), &cwd);
+
+    // Assert
+    assert_eq!(
+        err,
+        "Error    config.json\n\"root\" does not satisfy the schema's \"minLength\" rule\n\n"
     );
 }
 

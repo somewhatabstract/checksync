@@ -8,7 +8,7 @@ use regex::Regex;
 use serde_json::Value;
 
 /// The JSON schema that configuration files follow.
-const SCHEMA_JSON: &str = include_str!("../../../../../src/checksync.schema.json");
+const SCHEMA_JSON: &str = include_str!("../../checksync.schema.json");
 
 /// The schema that configuration files follow, read once.
 static CONFIG_SCHEMA: LazyLock<Schema> = LazyLock::new(|| {
