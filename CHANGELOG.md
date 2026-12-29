@@ -1,5 +1,20 @@
 # checksync
 
+## 11.1.0
+
+### Minor Changes
+
+- 0453a85: With `--json` and `--update-tags`, the JSON report has a `fixed` list naming the files that were rewritten
+
+### Patch Changes
+
+- 8b926de: Find the configuration file when checksync runs in the folder it is installed in
+- c4f7da6: Fix mistakes in the `--help` text: the example configuration is now valid JSON, `--comments` shows its real default (`//`, `#` and `{/*`), and misnamed options and garbled sentences are corrected
+- 272ca4f: With `--json` and `--update-tags`, the fix lines, the dry-run notice and the verbose auto-fix note are no longer written to stdout ahead of the JSON report (other `--verbose` lines still are)
+- 5be94cb: Autofix (`--update-tags`) now keeps each line's own line ending, rather than rewriting the whole file with `\n`. Lines it doesn't change are written back byte for byte, and a file without a final line break still has none unless its last line is deleted (#665).
+- 6f52705: Configuration files now accept any relative path or glob in `includeGlobs`, `excludeGlobs` and `ignoreFiles`, such as `**/*.js`, `x/**` or `src/`. Before, wildcards inside a name, one-letter names and trailing slashes failed validation. Only paths that start with `/`, and empty strings, are refused now.
+- 0c42d33: With `--verbose`, a file being auto-fixed now says "File has errors; applying auto-fix" instead of wrongly saying it was skipping the fix
+
 ## 11.0.3
 
 ### Patch Changes
