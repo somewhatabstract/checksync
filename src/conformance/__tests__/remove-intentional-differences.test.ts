@@ -116,6 +116,38 @@ describe("#removeIntentionalDifferences", () => {
         expect(removed.stdout).toBe("    rootMarker          The marker.\n\n");
     });
 
+    it("should remove the help line saying the --root folder is searched first", () => {
+        // Arrange
+        const paths = `${" ".repeat(23)}Paths within the config file\n`;
+        const result = {
+            exitCode: 0,
+            stdout: `${" ".repeat(23)}If --root is given, that folder is searched first.\n\n${paths}`,
+            stderr: "",
+        };
+
+        // Act
+        const {stdout} = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(stdout).toBe(paths);
+    });
+
+    it("should remove the help line saying --root and --root-marker override the config", () => {
+        // Arrange
+        const options = "    allowEmptyTags\n";
+        const result = {
+            exitCode: 0,
+            stdout: `--root and --root-marker each override both root and rootMarker.\r\n\r\n${options}`,
+            stderr: "",
+        };
+
+        // Act
+        const {stdout} = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(stdout).toBe(options);
+    });
+
     it("should remove the plain JSON name from the configuration file names in the help", () => {
         // Arrange
         const names = `${" ".repeat(27)}.checksyncrc\n${" ".repeat(27)}.checksyncrc.json\n`;

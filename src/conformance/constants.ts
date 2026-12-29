@@ -328,6 +328,20 @@ export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
     },
     {
         description:
+            "The Rust checksync's help says that config discovery looks in " +
+            "the `--root` folder first, and that `--root` and " +
+            "`--root-marker` each override both `root` and `rootMarker`, " +
+            "each as a line followed by a blank line (#2802).",
+        remove: (result) => ({
+            ...result,
+            stdout: result.stdout.replace(
+                /^(?: {23}If --root is given, that folder is searched first\.|--root and --root-marker each override both root and rootMarker\.)\r?\n\r?\n/gm,
+                "",
+            ),
+        }),
+    },
+    {
+        description:
             "The Rust checksync also reads a configuration file named " +
             "`checksync.json`, after `.checksyncrc` and `.checksyncrc.json`, " +
             "so its `--help` lists that name too (#2618).",
