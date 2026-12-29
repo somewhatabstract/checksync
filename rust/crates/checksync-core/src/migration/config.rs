@@ -7,12 +7,12 @@
 use std::fmt;
 
 use indexmap::{IndexMap, IndexSet};
+use serde::Deserialize;
 
 use super::{MigrationMode, MigrationOptions};
-use crate::output::Log;
 
 /// The migration a configuration file gives.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct MigrationConfig {
     /// Which tags to migrate, if the file says.
     pub mode: Option<MigrationMode>,
@@ -21,7 +21,7 @@ pub(crate) struct MigrationConfig {
 }
 
 /// Target prefixes that a migration replaces with one other prefix.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct MigrationMapping {
     /// The prefixes to replace.
     pub from: Vec<String>,
@@ -31,8 +31,12 @@ pub(crate) struct MigrationMapping {
 
 /// Why a configuration's migration can't be used: a prefix is mapped to
 /// more than one replacement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct DuplicatePrefixesError;
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DuplicatePrefixesError {
+    /// A message for each such prefix that names its replacements, in the
+    /// order the prefixes first appear.
+    pub problems: Vec<String>,
+}
 
 impl fmt::Display for DuplicatePrefixesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -53,11 +57,9 @@ impl MigrationOptions {
     /// # Errors
     ///
     /// Returns [`DuplicatePrefixesError`] when any prefix maps to more than
-    /// one replacement, after writing an error to `log` for each such prefix
-    /// that names its replacements.
+    /// one replacement, describing each such prefix.
     pub(crate) fn from_config(
         config: Option<&MigrationConfig>,
-        log: &mut dyn Log,
     ) -> Result<Option<Self>, DuplicatePrefixesError> {
         let Some(config) = config.filter(|config| !config.mappings.is_empty()) else {
             return Ok(None);
@@ -71,22 +73,21 @@ impl MigrationOptions {
                     .insert(&mapping.to);
             }
         }
-        let mut duplicated = false;
+        let mut problems = Vec::new();
         let mut mappings = IndexMap::new();
         for (prefix, targets) in targets_by_prefix {
             if targets.len() == 1 {
                 mappings.insert(prefix.to_owned(), targets[0].to_owned());
             } else {
                 let targets: Vec<&str> = targets.into_iter().collect();
-                log.error(&format!(
+                problems.push(format!(
                     "Prefix {prefix} is mapped to multiple targets: {}",
                     targets.join(", ")
                 ));
-                duplicated = true;
             }
         }
-        if duplicated {
-            return Err(DuplicatePrefixesError);
+        if !problems.is_empty() {
+            return Err(DuplicatePrefixesError { problems });
         }
         Ok(Some(Self {
             mode: config.mode.unwrap_or(MigrationMode::Missing),
