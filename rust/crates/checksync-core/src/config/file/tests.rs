@@ -2,9 +2,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use indexmap::IndexMap;
+use rstest::rstest;
 use tempfile::TempDir;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{ConfigError, ConfigFile, is_empty};
 use crate::migration::{MigrationMode, MigrationOptions};
@@ -261,22 +262,19 @@ fn puts_each_sentence_of_a_problem_on_its_own_line() {
     assert!(!err.contains(". "));
 }
 
-#[test]
-fn takes_empty_schema_details_as_not_given() {
-    for text in [
-        r#"{"$schema": null, "$schemaVersion": ""}"#,
-        r#"{"$schema": false, "$schemaVersion": 0}"#,
-        r#"{"$schema": "", "$schemaVersion": false}"#,
-    ] {
-        // Arrange
-        let (_dir, cwd) = folder(text);
+#[rstest]
+#[case::null_and_empty_text(r#"{"$schema": null, "$schemaVersion": ""}"#)]
+#[case::false_and_zero(r#"{"$schema": false, "$schemaVersion": 0}"#)]
+#[case::empty_text_and_false(r#"{"$schema": "", "$schemaVersion": false}"#)]
+fn takes_empty_schema_details_as_not_given(#[case] text: &str) {
+    // Arrange
+    let (_dir, cwd) = folder(text);
 
-        // Act
-        let (result, _, _) = load(Path::new("config.json"), &cwd);
+    // Act
+    let (result, _, _) = load(Path::new("config.json"), &cwd);
 
-        // Assert
-        assert_eq!(result, Ok(ConfigFile::default()), "{text}");
-    }
+    // Assert
+    assert_eq!(result, Ok(ConfigFile::default()));
 }
 
 #[test]
@@ -295,24 +293,30 @@ fn checks_schema_details_that_are_given() {
     );
 }
 
-#[test]
-fn takes_only_null_false_zero_and_empty_text_as_empty() {
-    for (value, expected) in [
-        (json!(null), true),
-        (json!(false), true),
-        (json!(0), true),
-        (json!(-0.0), true),
-        (json!(""), true),
-        (json!(true), false),
-        (json!(1), false),
-        (json!("a"), false),
-        (json!([]), false),
-        (json!({}), false),
-    ] {
-        // Act
-        let result = is_empty(&value);
+#[rstest]
+#[case::null(json!(null))]
+#[case::false_value(json!(false))]
+#[case::zero(json!(0))]
+#[case::negative_zero(json!(-0.0))]
+#[case::empty_text(json!(""))]
+fn takes_null_false_zero_and_empty_text_as_empty(#[case] value: Value) {
+    // Act
+    let result = is_empty(&value);
 
-        // Assert
-        assert_eq!(result, expected, "{value}");
-    }
+    // Assert
+    assert!(result);
+}
+
+#[rstest]
+#[case::true_value(json!(true))]
+#[case::number(json!(1))]
+#[case::text(json!("a"))]
+#[case::empty_array(json!([]))]
+#[case::empty_object(json!({}))]
+fn takes_other_values_as_not_empty(#[case] value: Value) {
+    // Act
+    let result = is_empty(&value);
+
+    // Assert
+    assert!(!result);
 }

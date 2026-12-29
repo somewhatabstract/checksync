@@ -20,4 +20,5 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]
+rstest = { version = "0.29", default-features = false }
 tempfile = "3"

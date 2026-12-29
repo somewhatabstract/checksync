@@ -1,3 +1,4 @@
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{SCHEMA_JSON, Schema, check_config, has_type};
@@ -176,36 +177,33 @@ fn describes_the_whole_configuration_when_it_fails() {
     );
 }
 
-#[test]
-fn names_each_rule_a_value_breaks() {
-    for (config, expected) in [
-        (
-            json!({"comments": ["a", "a"]}),
-            "\"comments\" does not satisfy the schema's \"uniqueItems\" rule",
-        ),
-        (
-            json!({"rootMarker": "a/b"}),
-            "\"rootMarker\" does not satisfy the schema's \"pattern\" rule",
-        ),
-        (
-            json!({"migration": {"mappings": []}}),
-            "\"migration/mappings\" does not satisfy the schema's \"minItems\" rule",
-        ),
-        (
-            json!({"migration": {"mode": "x", "mappings": []}}),
-            "\"migration/mode\" does not satisfy the schema's \"enum\" rule",
-        ),
-        (
-            json!({"migration": {}}),
-            "\"migration\" does not satisfy the schema's \"required\" rule",
-        ),
-    ] {
-        // Act
-        let result = failure(&config);
+#[rstest]
+#[case::unique_items(
+    json!({"comments": ["a", "a"]}),
+    "\"comments\" does not satisfy the schema's \"uniqueItems\" rule"
+)]
+#[case::pattern(
+    json!({"rootMarker": "a/b"}),
+    "\"rootMarker\" does not satisfy the schema's \"pattern\" rule"
+)]
+#[case::min_items(
+    json!({"migration": {"mappings": []}}),
+    "\"migration/mappings\" does not satisfy the schema's \"minItems\" rule"
+)]
+#[case::enum_value(
+    json!({"migration": {"mode": "x", "mappings": []}}),
+    "\"migration/mode\" does not satisfy the schema's \"enum\" rule"
+)]
+#[case::required(
+    json!({"migration": {}}),
+    "\"migration\" does not satisfy the schema's \"required\" rule"
+)]
+fn names_each_rule_a_value_breaks(#[case] config: Value, #[case] expected: &str) {
+    // Act
+    let result = failure(&config);
 
-        // Assert
-        assert_eq!(result, expected, "{config}");
-    }
+    // Assert
+    assert_eq!(result, expected);
 }
 
 #[test]
@@ -297,23 +295,36 @@ fn applies_no_rules_for_a_schema_that_is_not_an_object() {
     assert_eq!(result, Ok(()));
 }
 
-#[test]
-fn tells_each_json_type_apart() {
-    for (name, matching, other) in [
-        ("string", json!("a"), json!(1)),
-        ("boolean", json!(true), json!("a")),
-        ("array", json!([]), json!({})),
-        ("object", json!({}), json!([])),
-        ("number", json!(1.5), json!("1")),
-        ("integer", json!(2.0), json!(2.5)),
-        ("null", json!(null), json!(false)),
-    ] {
-        // Act
-        let result = (has_type(&matching, name), has_type(&other, name));
+#[rstest]
+#[case::string("string", json!("a"))]
+#[case::boolean("boolean", json!(true))]
+#[case::array("array", json!([]))]
+#[case::object("object", json!({}))]
+#[case::number("number", json!(1.5))]
+#[case::integer("integer", json!(2.0))]
+#[case::null("null", json!(null))]
+fn matches_a_value_to_its_json_type(#[case] name: &str, #[case] value: Value) {
+    // Act
+    let result = has_type(&value, name);
 
-        // Assert
-        assert_eq!(result, (true, false), "{name}");
-    }
+    // Assert
+    assert!(result);
+}
+
+#[rstest]
+#[case::string("string", json!(1))]
+#[case::boolean("boolean", json!("a"))]
+#[case::array("array", json!({}))]
+#[case::object("object", json!([]))]
+#[case::number("number", json!("1"))]
+#[case::integer("integer", json!(2.5))]
+#[case::null("null", json!(false))]
+fn matches_no_value_to_another_json_type(#[case] name: &str, #[case] value: Value) {
+    // Act
+    let result = has_type(&value, name);
+
+    // Assert
+    assert!(!result);
 }
 
 #[test]

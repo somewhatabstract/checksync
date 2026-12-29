@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use checksync_core::{ConfigSource, MigrationMode};
+use rstest::rstest;
 
 use super::{Args, ArgsError, is_negative_number, is_number, parse_args};
 
@@ -506,61 +507,83 @@ fn checks_without_updating_tags_by_default() {
     );
 }
 
-#[test]
-fn updates_tags_for_each_name_of_the_option() {
-    for arg in ["--update-tags", "--updateTags", "-u"] {
-        // Arrange
-        let args = [arg, "a.js"];
+#[rstest]
+#[case::kebab_case("--update-tags")]
+#[case::camel_case("--updateTags")]
+#[case::letter("-u")]
+fn updates_tags_for_each_name_of_the_option(#[case] arg: &str) {
+    // Arrange
+    let args = [arg, "a.js"];
 
-        // Act
-        let result = parse(&args);
+    // Act
+    let result = parse(&args);
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.update_tags.unwrap_or_default()),
-            Ok(true),
-            "{arg}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(true)
+    );
+}
+
+#[rstest]
+#[case::kebab_case("--dry-run")]
+#[case::camel_case("--dryRun")]
+#[case::letter("-n")]
+fn does_a_dry_run_for_each_name_of_the_option(#[case] arg: &str) {
+    // Arrange
+    let args = [arg, "a.js"];
+
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.dry_run.unwrap_or_default()),
+        Ok(true)
+    );
+}
+
+#[rstest]
+#[case::inline(&["--update-tags=false"])]
+#[case::following(&["--update-tags", "false"])]
+fn turns_off_a_boolean_option_given_false(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(false)
+    );
+}
+
+#[rstest]
+#[case::kebab_case(&["-u", "--no-update-tags"])]
+#[case::camel_case(&["-u", "--no-updateTags"])]
+fn turns_off_an_option_negated_after_it_is_given(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(false)
+    );
 }
 
 #[test]
-fn does_a_dry_run_for_each_name_of_the_option() {
-    for arg in ["--dry-run", "--dryRun", "-n"] {
-        // Arrange
-        let args = [arg, "a.js"];
+fn turns_on_a_boolean_option_given_true() {
+    // Arrange
+    let args = ["--update-tags=true"];
 
-        // Act
-        let result = parse(&args);
+    // Act
+    let result = parse(&args);
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.dry_run.unwrap_or_default()),
-            Ok(true),
-            "{arg}"
-        );
-    }
-}
-
-#[test]
-fn takes_the_values_of_boolean_options() {
-    for (args, expected) in [
-        (&["--update-tags=false"][..], false),
-        (&["--update-tags", "false"][..], false),
-        (&["-u", "--no-update-tags"][..], false),
-        (&["-u", "--no-updateTags"][..], false),
-        (&["--update-tags=true"][..], true),
-    ] {
-        // Act
-        let result = parse(args);
-
-        // Assert
-        assert_eq!(
-            result.map(|args| args.update_tags.unwrap_or_default()),
-            Ok(expected),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(true)
+    );
 }
 
 #[test]
@@ -581,25 +604,19 @@ fn takes_combined_short_options() {
     );
 }
 
-#[test]
-fn takes_only_true_as_an_inline_value_of_a_boolean_option() {
-    for (arg, expected) in [
-        ("--update-tags=true", true),
-        ("--update-tags=1", false),
-        ("--update-tags=", false),
-        ("--json=yes", false),
-    ] {
-        // Act
-        let result = parse(&[arg]);
+#[rstest]
+#[case::number("--update-tags=1")]
+#[case::empty("--update-tags=")]
+#[case::word("--json=yes")]
+fn turns_off_a_boolean_option_given_an_inline_value_other_than_true(#[case] arg: &str) {
+    // Act
+    let result = parse(&[arg]);
 
-        // Assert
-        assert_eq!(
-            result
-                .map(|args| args.update_tags.unwrap_or_default() || args.json.unwrap_or_default()),
-            Ok(expected),
-            "{arg}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default() || args.json.unwrap_or_default()),
+        Ok(false)
+    );
 }
 
 #[test]
@@ -635,19 +652,32 @@ fn gives_a_following_value_to_the_last_of_a_group_of_letters() {
     );
 }
 
-#[test]
-fn takes_an_inline_value_for_a_short_boolean_option() {
-    for (arg, expected) in [("-u=false", false), ("-u=true", true), ("-nu=false", false)] {
-        // Act
-        let result = parse(&[arg]);
+#[rstest]
+#[case::alone("-u=false")]
+#[case::last_of_a_group("-nu=false")]
+fn turns_off_a_short_boolean_option_given_false(#[case] arg: &str) {
+    // Act
+    let result = parse(&[arg]);
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.update_tags.unwrap_or_default()),
-            Ok(expected),
-            "{arg}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(false)
+    );
+}
+
+#[rstest]
+#[case::alone("-u=true")]
+#[case::last_of_a_group("-nu=true")]
+fn turns_on_a_short_boolean_option_given_true(#[case] arg: &str) {
+    // Act
+    let result = parse(&[arg]);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(true)
+    );
 }
 
 #[test]
@@ -664,59 +694,80 @@ fn names_an_unknown_letter_with_an_inline_value() {
 
 #[test]
 fn takes_a_letter_as_a_long_name() {
-    for (args, expected) in [(&["--u"][..], true), (&["-u", "--no-u"][..], false)] {
-        // Act
-        let result = parse(args);
+    // Arrange
+    let args = ["--u"];
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.update_tags.unwrap_or_default()),
-            Ok(expected),
-            "{args:?}"
-        );
-    }
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(true)
+    );
 }
 
 #[test]
-fn gives_a_letter_the_rest_of_the_group_as_its_value() {
-    for (arg, expected) in [
-        ("-u5", false),
-        ("-u-", false),
-        ("-u-x", false),
-        ("-u-5", false),
-        ("-u1e3", false),
-        ("-uu5", false),
-        ("-u=5=6", false),
-        ("-nu=true", true),
-        ("-un5", true),
-    ] {
-        // Act
-        let result = parse(&[arg]);
+fn takes_a_letter_as_a_negated_long_name() {
+    // Arrange
+    let args = ["-u", "--no-u"];
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.update_tags.unwrap_or_default()),
-            Ok(expected),
-            "{arg}"
-        );
-    }
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(false)
+    );
+}
+
+#[rstest]
+#[case::digit("-u5")]
+#[case::dash("-u-")]
+#[case::dash_and_letter("-u-x")]
+#[case::negative_number("-u-5")]
+#[case::exponent("-u1e3")]
+#[case::digit_after_a_repeated_letter("-uu5")]
+#[case::two_equals_signs("-u=5=6")]
+fn gives_a_letter_the_rest_of_the_group_as_its_value(#[case] arg: &str) {
+    // Act
+    let result = parse(&[arg]);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(false)
+    );
 }
 
 #[test]
-fn names_the_unknown_letters_of_a_group() {
-    for (arg, expected) in [
-        ("-u=", "Unknown argument: ="),
-        ("-=", "Unknown argument: ="),
-        ("-=xz", "Unknown arguments: =, x, z"),
-        ("-u1.5x", "Unknown argument: 1"),
-        ("-1e3", "Unknown arguments: 1, e"),
-    ] {
-        // Act
-        let result = message(&[arg]);
+fn turns_on_a_letter_before_the_one_given_the_rest_of_the_group() {
+    // Arrange
+    let args = ["-un5"];
 
-        // Assert
-        assert_eq!(result, expected, "{arg}");
-    }
+    // Act
+    let result = parse(&args);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(true)
+    );
+}
+
+#[rstest]
+#[case::equals_sign_after_a_known_letter("-u=", "Unknown argument: =")]
+#[case::equals_sign_alone("-=", "Unknown argument: =")]
+#[case::equals_sign_first("-=xz", "Unknown arguments: =, x, z")]
+#[case::digit_after_a_known_letter("-u1.5x", "Unknown argument: 1")]
+#[case::digit_first("-1e3", "Unknown arguments: 1, e")]
+fn names_the_unknown_letters_of_a_group(#[case] arg: &str, #[case] expected: &str) {
+    // Act
+    let result = message(&[arg]);
+
+    // Assert
+    assert_eq!(result, expected);
 }
 
 #[test]
@@ -731,67 +782,79 @@ fn takes_a_negative_number_as_a_glob() {
     assert_eq!(result, vec!["-5", "-.5", "-1.5"]);
 }
 
-#[test]
-fn spots_numbers_after_a_letter() {
-    for (text, expected) in [
-        ("5", true),
-        ("-15", true),
-        ("1.", true),
-        ("1.5", true),
-        ("1e3", true),
-        ("1.5e-3", true),
-        ("", false),
-        ("-", false),
-        (".5", false),
-        ("1x", false),
-        ("1.5x", false),
-        ("1e", false),
-        ("1e-", false),
-        ("1e3x", false),
-    ] {
-        // Act
-        let result = is_number(text);
+#[rstest]
+#[case::integer("5")]
+#[case::negative_integer("-15")]
+#[case::trailing_dot("1.")]
+#[case::decimal("1.5")]
+#[case::exponent("1e3")]
+#[case::negative_exponent("1.5e-3")]
+fn spots_numbers_after_a_letter(#[case] text: &str) {
+    // Act
+    let result = is_number(text);
 
-        // Assert
-        assert_eq!(result, expected, "{text:?}");
-    }
+    // Assert
+    assert!(result);
 }
 
-#[test]
-fn spots_negative_numbers() {
-    for (arg, expected) in [
-        ("-5", true),
-        ("-1.5", true),
-        ("-.5", true),
-        ("5", false),
-        ("-", false),
-        ("-.", false),
-        ("-1.", false),
-        ("-1e3", false),
-        ("-x", false),
-        ("-1.5.5", false),
-    ] {
-        // Act
-        let result = is_negative_number(arg);
+#[rstest]
+#[case::empty("")]
+#[case::dash_alone("-")]
+#[case::leading_dot(".5")]
+#[case::letter_after_an_integer("1x")]
+#[case::letter_after_a_decimal("1.5x")]
+#[case::exponent_without_digits("1e")]
+#[case::negative_exponent_without_digits("1e-")]
+#[case::letter_after_an_exponent("1e3x")]
+fn rejects_other_text_after_a_letter(#[case] text: &str) {
+    // Act
+    let result = is_number(text);
 
-        // Assert
-        assert_eq!(result, expected, "{arg:?}");
-    }
+    // Assert
+    assert!(!result);
 }
 
-#[test]
-fn turns_on_an_option_whose_letter_starts_a_dotted_argument() {
-    for arg in ["-u.x", "-u.5", "-u.x=false"] {
-        // Act
-        let result = parse(&[arg]);
+#[rstest]
+#[case::integer("-5")]
+#[case::decimal("-1.5")]
+#[case::leading_dot("-.5")]
+fn spots_negative_numbers(#[case] arg: &str) {
+    // Act
+    let result = is_negative_number(arg);
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.update_tags.unwrap_or_default()),
-            Ok(true),
-            "{arg}"
-        );
-    }
+    // Assert
+    assert!(result);
+}
+
+#[rstest]
+#[case::positive("5")]
+#[case::dash_alone("-")]
+#[case::dash_and_dot("-.")]
+#[case::trailing_dot("-1.")]
+#[case::exponent("-1e3")]
+#[case::letter("-x")]
+#[case::two_dots("-1.5.5")]
+fn rejects_arguments_that_are_not_negative_numbers(#[case] arg: &str) {
+    // Act
+    let result = is_negative_number(arg);
+
+    // Assert
+    assert!(!result);
+}
+
+#[rstest]
+#[case::letter("-u.x")]
+#[case::digit("-u.5")]
+#[case::inline_value("-u.x=false")]
+fn turns_on_an_option_whose_letter_starts_a_dotted_argument(#[case] arg: &str) {
+    // Act
+    let result = parse(&[arg]);
+
+    // Assert
+    assert_eq!(
+        result.map(|args| args.update_tags.unwrap_or_default()),
+        Ok(true)
+    );
 }
 
 #[test]
@@ -830,63 +893,55 @@ fn writes_no_cache_by_default() {
     assert_eq!(result.map(|args| args.output_cache), Ok(None));
 }
 
-#[test]
-fn takes_the_cache_path_for_each_name_of_the_option() {
-    for args in [
-        &["--output-cache", "c.json"][..],
-        &["--outputCache=c.json"][..],
-        &["--o", "c.json"][..],
-        &["-o", "c.json"][..],
-        &["-o=c.json"][..],
-        &["-jo", "c.json"][..],
-    ] {
-        // Act
-        let result = parse(args);
+#[rstest]
+#[case::kebab_case(&["--output-cache", "c.json"])]
+#[case::camel_case_inline(&["--outputCache=c.json"])]
+#[case::letter_as_a_long_name(&["--o", "c.json"])]
+#[case::letter(&["-o", "c.json"])]
+#[case::letter_inline(&["-o=c.json"])]
+#[case::last_of_a_group(&["-jo", "c.json"])]
+fn takes_the_cache_path_for_each_name_of_the_option(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args);
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.output_cache),
-            Ok(Some("c.json".to_owned())),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result.map(|args| args.output_cache),
+        Ok(Some("c.json".to_owned()))
+    );
 }
 
-#[test]
-fn gives_the_cache_path_no_value_when_an_option_or_nothing_follows() {
-    for args in [&["-o", "--json"][..], &["--output-cache"][..], &["-oj"][..]] {
-        // Act
-        let result = parse(args);
+#[rstest]
+#[case::option_follows(&["-o", "--json"])]
+#[case::nothing_follows(&["--output-cache"])]
+#[case::letter_follows_in_the_group(&["-oj"])]
+fn gives_the_cache_path_no_value_when_an_option_or_nothing_follows(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args);
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.output_cache),
-            Ok(Some(String::new())),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result.map(|args| args.output_cache),
+        Ok(Some(String::new()))
+    );
 }
 
-#[test]
-fn refuses_the_cache_path_with_a_tag_update() {
-    for (args, with) in [
-        (&["-o", "c.json", "-u"][..], "updateTags"),
-        (&["-u", "--output-cache=c.json"][..], "updateTags"),
-        (&["-o", "c.json", "-n", "-u"][..], "updateTags"),
-        (&["-o", "c.json", "-n"][..], "dryRun"),
-        (&["-o", "c.json", "--no-update-tags"][..], "updateTags"),
-        (&["-o", "c.json", "--dry-run=false"][..], "dryRun"),
-    ] {
-        // Act
-        let result = message(args);
+#[rstest]
+#[case::update_after(&["-o", "c.json", "-u"], "updateTags")]
+#[case::update_before(&["-u", "--output-cache=c.json"], "updateTags")]
+#[case::dry_run_and_update(&["-o", "c.json", "-n", "-u"], "updateTags")]
+#[case::dry_run(&["-o", "c.json", "-n"], "dryRun")]
+#[case::negated_update(&["-o", "c.json", "--no-update-tags"], "updateTags")]
+#[case::dry_run_given_false(&["-o", "c.json", "--dry-run=false"], "dryRun")]
+fn refuses_the_cache_path_with_a_tag_update(#[case] args: &[&str], #[case] with: &str) {
+    // Act
+    let result = message(args);
 
-        // Assert
-        assert_eq!(
-            result,
-            format!("Arguments outputCache and {with} are mutually exclusive"),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result,
+        format!("Arguments outputCache and {with} are mutually exclusive")
+    );
 }
 
 #[test]
@@ -918,19 +973,19 @@ fn reports_an_invalid_migrate_value_before_a_conflict() {
     );
 }
 
-#[test]
-fn writes_the_cache_to_the_default_path_for_the_negated_option() {
-    for arg in ["--no-output-cache", "--no-outputCache", "--no-o"] {
-        // Act
-        let result = parse(&[arg, "a.js"]);
+#[rstest]
+#[case::kebab_case("--no-output-cache")]
+#[case::camel_case("--no-outputCache")]
+#[case::letter("--no-o")]
+fn writes_the_cache_to_the_default_path_for_the_negated_option(#[case] arg: &str) {
+    // Act
+    let result = parse(&[arg, "a.js"]);
 
-        // Assert
-        assert_eq!(
-            result.map(|args| (args.output_cache, args.globs)),
-            Ok((Some(String::new()), vec!["a.js".to_owned()])),
-            "{arg}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result.map(|args| (args.output_cache, args.globs)),
+        Ok((Some(String::new()), vec!["a.js".to_owned()]))
+    );
 }
 
 #[test]
@@ -963,45 +1018,40 @@ fn allows_the_cache_path_with_json() {
     );
 }
 
-#[test]
-fn takes_the_cache_path_after_a_letter() {
-    for (args, expected) in [
-        (&["-o", "-"][..], "-"),
-        (&["-o", "--", "a.js"][..], "--"),
-        (&["-o", "---x"][..], "---x"),
-        (&["-o", "-5"][..], "-5"),
-        (&["-o5"][..], "5"),
-        (&["-o-"][..], "-"),
-    ] {
-        // Act
-        let result = parse(args);
+#[rstest]
+#[case::dash(&["-o", "-"], "-")]
+#[case::two_dashes(&["-o", "--", "a.js"], "--")]
+#[case::three_dashes(&["-o", "---x"], "---x")]
+#[case::negative_number(&["-o", "-5"], "-5")]
+#[case::digit_in_the_group(&["-o5"], "5")]
+#[case::dash_in_the_group(&["-o-"], "-")]
+fn takes_the_cache_path_after_a_letter(#[case] args: &[&str], #[case] expected: &str) {
+    // Act
+    let result = parse(args);
 
-        // Assert
-        assert_eq!(
-            result.map(|args| args.output_cache),
-            Ok(Some(expected.to_owned())),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result.map(|args| args.output_cache),
+        Ok(Some(expected.to_owned()))
+    );
 }
 
-#[test]
-fn refuses_the_cache_path_with_a_tag_update_in_the_same_group() {
-    for (arg, with) in [
-        ("-uo", "updateTags"),
-        ("-ou", "updateTags"),
-        ("-no", "dryRun"),
-    ] {
-        // Act
-        let result = message(&[arg, "c.json"]);
+#[rstest]
+#[case::update_first("-uo", "updateTags")]
+#[case::update_last("-ou", "updateTags")]
+#[case::dry_run("-no", "dryRun")]
+fn refuses_the_cache_path_with_a_tag_update_in_the_same_group(
+    #[case] arg: &str,
+    #[case] with: &str,
+) {
+    // Act
+    let result = message(&[arg, "c.json"]);
 
-        // Assert
-        assert_eq!(
-            result,
-            format!("Arguments outputCache and {with} are mutually exclusive"),
-            "{arg}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result,
+        format!("Arguments outputCache and {with} are mutually exclusive")
+    );
 }
 
 #[test]
@@ -1028,22 +1078,19 @@ fn writes_neither_help_nor_the_version_by_default() {
     assert_eq!(result, Ok((false, false)));
 }
 
-#[test]
-fn writes_help_for_each_name_of_the_option() {
-    for args in [
-        &["--help"][..],
-        &["-h"][..],
-        &["-?"][..],
-        &["--h"][..],
-        &["--?"][..],
-        &["-j?"][..],
-    ] {
-        // Act
-        let result = parse(args).map(|args| args.help);
+#[rstest]
+#[case::long(&["--help"])]
+#[case::letter(&["-h"])]
+#[case::question_mark(&["-?"])]
+#[case::letter_as_a_long_name(&["--h"])]
+#[case::question_mark_as_a_long_name(&["--?"])]
+#[case::last_of_a_group(&["-j?"])]
+fn writes_help_for_each_name_of_the_option(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args).map(|args| args.help);
 
-        // Assert
-        assert_eq!(result, Ok(true), "{args:?}");
-    }
+    // Assert
+    assert_eq!(result, Ok(true));
 }
 
 #[test]
@@ -1064,70 +1111,52 @@ fn names_a_v_as_unknown() {
     assert_eq!(result, "Unknown argument: v");
 }
 
-#[test]
-fn refuses_the_cache_path_with_help_or_the_version() {
-    for (args, with) in [
-        (&["-o", "c.json", "--help"][..], "help"),
-        (&["-?", "--output-cache"][..], "help"),
-        (&["-o", "c.json", "--no-version"][..], "version"),
-        (&["-o", "c.json", "--version", "--help"][..], "help"),
-    ] {
-        // Act
-        let result = message(args);
+#[rstest]
+#[case::help(&["-o", "c.json", "--help"], "help")]
+#[case::help_first(&["-?", "--output-cache"], "help")]
+#[case::negated_version(&["-o", "c.json", "--no-version"], "version")]
+#[case::version_and_help(&["-o", "c.json", "--version", "--help"], "help")]
+fn refuses_the_cache_path_with_help_or_the_version(#[case] args: &[&str], #[case] with: &str) {
+    // Act
+    let result = message(args);
 
-        // Assert
-        assert_eq!(
-            result,
-            format!("Arguments outputCache and {with} are mutually exclusive"),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result,
+        format!("Arguments outputCache and {with} are mutually exclusive")
+    );
 }
 
-#[test]
-fn refuses_a_migration_with_help_or_the_version() {
-    for (args, with) in [
-        (&["--migrate", "all", "-h"][..], "help"),
-        (&["--version", "--migrate=missing"][..], "version"),
-    ] {
-        // Act
-        let result = message(args);
+#[rstest]
+#[case::help(&["--migrate", "all", "-h"], "help")]
+#[case::version(&["--version", "--migrate=missing"], "version")]
+fn refuses_a_migration_with_help_or_the_version(#[case] args: &[&str], #[case] with: &str) {
+    // Act
+    let result = message(args);
 
-        // Assert
-        assert_eq!(
-            result,
-            format!("Arguments migrate and {with} are mutually exclusive"),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result,
+        format!("Arguments migrate and {with} are mutually exclusive")
+    );
 }
 
-#[test]
-fn names_the_first_given_of_the_options_with_conflicts() {
-    for (args, option) in [
-        (
-            &["--migrate", "all", "-o", "c.json", "--help"][..],
-            "migrate",
-        ),
-        (
-            &["-o", "c.json", "--migrate", "all", "--help"][..],
-            "outputCache",
-        ),
-        (
-            &["--no-output-cache", "--migrate", "all", "-h"][..],
-            "outputCache",
-        ),
-    ] {
-        // Act
-        let result = message(args);
+#[rstest]
+#[case::migration(&["--migrate", "all", "-o", "c.json", "--help"], "migrate")]
+#[case::cache_path(&["-o", "c.json", "--migrate", "all", "--help"], "outputCache")]
+#[case::negated_cache_path(&["--no-output-cache", "--migrate", "all", "-h"], "outputCache")]
+fn names_the_first_given_of_the_options_with_conflicts(
+    #[case] args: &[&str],
+    #[case] option: &str,
+) {
+    // Act
+    let result = message(args);
 
-        // Assert
-        assert_eq!(
-            result,
-            format!("Arguments {option} and help are mutually exclusive"),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(
+        result,
+        format!("Arguments {option} and help are mutually exclusive")
+    );
 }
 
 #[test]
@@ -1146,54 +1175,45 @@ fn leaves_the_tag_options_to_their_defaults() {
     assert_eq!(result, Ok((None, None, false, false)));
 }
 
-#[test]
-fn takes_the_comments_for_each_name_of_the_option() {
-    for args in [
-        &["--comments", "# //"][..],
-        &["--comments=# //"][..],
-        &["--c", "# //"][..],
-        &["-c", "# //"][..],
-        &["-c=# //"][..],
-    ] {
-        // Act
-        let result = parse(args).map(|args| args.comments);
+#[rstest]
+#[case::long(&["--comments", "# //"])]
+#[case::long_inline(&["--comments=# //"])]
+#[case::letter_as_a_long_name(&["--c", "# //"])]
+#[case::letter(&["-c", "# //"])]
+#[case::letter_inline(&["-c=# //"])]
+fn takes_the_comments_for_each_name_of_the_option(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args).map(|args| args.comments);
 
-        // Assert
-        assert_eq!(result, Ok(Some("# //".to_owned())), "{args:?}");
-    }
+    // Assert
+    assert_eq!(result, Ok(Some("# //".to_owned())));
 }
 
-#[test]
-fn takes_the_root_marker_for_each_name_of_the_option() {
-    for args in [
-        &["--root-marker", ".git"][..],
-        &["--rootMarker=.git"][..],
-        &["--m", ".git"][..],
-        &["-m", ".git"][..],
-        &["-m.git"][..],
-    ] {
-        // Act
-        let result = parse(args).map(|args| args.root_marker);
+#[rstest]
+#[case::kebab_case(&["--root-marker", ".git"])]
+#[case::camel_case_inline(&["--rootMarker=.git"])]
+#[case::letter_as_a_long_name(&["--m", ".git"])]
+#[case::letter(&["-m", ".git"])]
+#[case::letter_and_value_together(&["-m.git"])]
+fn takes_the_root_marker_for_each_name_of_the_option(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args).map(|args| args.root_marker);
 
-        // Assert
-        assert_eq!(result, Ok(Some(".git".to_owned())), "{args:?}");
-    }
+    // Assert
+    assert_eq!(result, Ok(Some(".git".to_owned())));
 }
 
-#[test]
-fn gives_a_string_option_no_value_when_an_option_or_nothing_follows() {
-    for args in [
-        &["-c"][..],
-        &["-c", "-u"][..],
-        &["--comments", "-u"][..],
-        &["-cu"][..],
-    ] {
-        // Act
-        let result = parse(args).map(|args| args.comments);
+#[rstest]
+#[case::nothing_follows(&["-c"])]
+#[case::option_follows(&["-c", "-u"])]
+#[case::option_follows_the_long_name(&["--comments", "-u"])]
+#[case::letter_follows_in_the_group(&["-cu"])]
+fn gives_a_string_option_no_value_when_an_option_or_nothing_follows(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args).map(|args| args.comments);
 
-        // Assert
-        assert_eq!(result, Ok(Some(String::new())), "{args:?}");
-    }
+    // Assert
+    assert_eq!(result, Ok(Some(String::new())));
 }
 
 #[test]
@@ -1215,20 +1235,17 @@ fn leaves_a_negated_string_option_to_its_default() {
     assert_eq!(result, Ok((None, None)));
 }
 
-#[test]
-fn allows_empty_tags_for_each_name_of_the_option() {
-    for args in [
-        &["--allow-empty-tags"][..],
-        &["--allowEmptyTags"][..],
-        &["-a"][..],
-        &["-ju", "-a"][..],
-    ] {
-        // Act
-        let result = parse(args).map(|args| args.allow_empty_tags.unwrap_or_default());
+#[rstest]
+#[case::kebab_case(&["--allow-empty-tags"])]
+#[case::camel_case(&["--allowEmptyTags"])]
+#[case::letter(&["-a"])]
+#[case::letter_after_a_group(&["-ju", "-a"])]
+fn allows_empty_tags_for_each_name_of_the_option(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args).map(|args| args.allow_empty_tags.unwrap_or_default());
 
-        // Assert
-        assert_eq!(result, Ok(true), "{args:?}");
-    }
+    // Assert
+    assert_eq!(result, Ok(true));
 }
 
 #[test]
@@ -1240,15 +1257,15 @@ fn writes_verbose_messages_for_the_long_option() {
     assert_eq!(result, Ok(true));
 }
 
-#[test]
-fn prints_the_settings_for_each_name_of_the_option() {
-    for args in [&["--print-config"][..], &["--printConfig"][..]] {
-        // Act
-        let result = parse(args).map(|args| args.print_config);
+#[rstest]
+#[case::kebab_case("--print-config")]
+#[case::camel_case("--printConfig")]
+fn prints_the_settings_for_each_name_of_the_option(#[case] arg: &str) {
+    // Act
+    let result = parse(&[arg]).map(|args| args.print_config);
 
-        // Assert
-        assert_eq!(result, Ok(true), "{args:?}");
-    }
+    // Assert
+    assert_eq!(result, Ok(true));
 }
 
 #[test]
@@ -1269,32 +1286,29 @@ fn leaves_the_ignore_options_to_their_defaults() {
     assert_eq!(result, Ok((None, None)));
 }
 
-#[test]
-fn takes_the_ignore_globs_for_each_name_of_the_option() {
-    for args in [
-        &["--ignore", "a/**;b"][..],
-        &["--ignore=a/**;b"][..],
-        &["--i", "a/**;b"][..],
-        &["-i", "a/**;b"][..],
-        &["-i=a/**;b"][..],
-    ] {
-        // Act
-        let result = parse(args).map(|args| args.ignore);
+#[rstest]
+#[case::long(&["--ignore", "a/**;b"])]
+#[case::long_inline(&["--ignore=a/**;b"])]
+#[case::letter_as_a_long_name(&["--i", "a/**;b"])]
+#[case::letter(&["-i", "a/**;b"])]
+#[case::letter_inline(&["-i=a/**;b"])]
+fn takes_the_ignore_globs_for_each_name_of_the_option(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args).map(|args| args.ignore);
 
-        // Assert
-        assert_eq!(result, Ok(Some("a/**;b".to_owned())), "{args:?}");
-    }
+    // Assert
+    assert_eq!(result, Ok(Some("a/**;b".to_owned())));
 }
 
-#[test]
-fn takes_the_ignore_files_for_each_name_of_the_option() {
-    for args in [&["--ignore-files", "a;b"][..], &["--ignoreFiles=a;b"][..]] {
-        // Act
-        let result = parse(args).map(|args| args.ignore_files);
+#[rstest]
+#[case::kebab_case(&["--ignore-files", "a;b"])]
+#[case::camel_case_inline(&["--ignoreFiles=a;b"])]
+fn takes_the_ignore_files_for_each_name_of_the_option(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args).map(|args| args.ignore_files);
 
-        // Assert
-        assert_eq!(result, Ok(Some("a;b".to_owned())), "{args:?}");
-    }
+    // Assert
+    assert_eq!(result, Ok(Some("a;b".to_owned())));
 }
 
 #[test]
@@ -1349,19 +1363,15 @@ fn finds_the_configuration_file_by_default() {
     assert_eq!(result, Ok(ConfigSource::Find));
 }
 
-#[test]
-fn uses_the_configuration_file_given() {
-    for args in [&["--config", "rc.json"][..], &["--config=rc.json"]] {
-        // Act
-        let result = parse(args).map(|args| args.config);
+#[rstest]
+#[case::following(&["--config", "rc.json"])]
+#[case::inline(&["--config=rc.json"])]
+fn uses_the_configuration_file_given(#[case] args: &[&str]) {
+    // Act
+    let result = parse(args).map(|args| args.config);
 
-        // Assert
-        assert_eq!(
-            result,
-            Ok(ConfigSource::File(PathBuf::from("rc.json"))),
-            "{args:?}"
-        );
-    }
+    // Assert
+    assert_eq!(result, Ok(ConfigSource::File(PathBuf::from("rc.json"))));
 }
 
 #[test]

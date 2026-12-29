@@ -40,6 +40,9 @@ The code follows the Rust community's conventions: the standard library, RFC
   the `tests` module at the root of `checksync-core`. Tests of a crate's
   public API, such as running the `checksync` binary, live in its `tests/`
   folder. Each test has Arrange, Act and Assert sections and one expectation.
+  To check one rule against several values, use `rstest` with a named
+  `#[case::name(...)]` for each instead of a loop, so that one failing case
+  doesn't hide the others.
 - **Unsafe code** is forbidden in the workspace's lint settings.
 
 ## Commands

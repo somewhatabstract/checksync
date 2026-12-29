@@ -190,6 +190,8 @@ impl Options {
 mod tests {
     use std::path::PathBuf;
 
+    use rstest::rstest;
+
     use super::{AutoFix, Options};
 
     #[test]
@@ -315,23 +317,42 @@ mod tests {
         assert!(options.json);
     }
 
+    #[rstest]
+    #[case::alone(false)]
+    #[case::with_dry_run(true)]
+    fn leaves_tags_as_they_are_without_update_tags(#[case] dry_run: bool) {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_update_tags(false, dry_run);
+
+        // Assert
+        assert_eq!(options.auto_fix, AutoFix::Off);
+    }
+
     #[test]
-    fn takes_the_fix_mode_from_update_tags_and_dry_run() {
-        for (update_tags, dry_run, expected) in [
-            (false, false, AutoFix::Off),
-            (false, true, AutoFix::Off),
-            (true, false, AutoFix::On),
-            (true, true, AutoFix::DryRun),
-        ] {
-            // Arrange
-            let options = Options::new(Vec::new());
+    fn fixes_tags_with_update_tags() {
+        // Arrange
+        let options = Options::new(Vec::new());
 
-            // Act
-            let options = options.with_update_tags(update_tags, dry_run);
+        // Act
+        let options = options.with_update_tags(true, false);
 
-            // Assert
-            assert_eq!(options.auto_fix, expected, "{update_tags} {dry_run}");
-        }
+        // Assert
+        assert_eq!(options.auto_fix, AutoFix::On);
+    }
+
+    #[test]
+    fn only_says_what_it_would_fix_with_update_tags_and_dry_run() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_update_tags(true, true);
+
+        // Assert
+        assert_eq!(options.auto_fix, AutoFix::DryRun);
     }
 
     #[test]
