@@ -90,14 +90,6 @@
         "typescript": "^5.9.2",
         "yargs": "^17.7.2"
     },
-    "resolutions": {
-        "kind-of": "^6.0.3",
-        "ip": "^2.0.1",
-        "tar": "6.2.1",
-        "string-width": "^3",
-        "strip-ansi": "^6",
-        "wrap-ansi": "^7"
-    },
     "scripts": {
         "prepublishOnly": "pnpm clean && pnpm build",
         "typecheck": "tsc --noEmit --project src/tsconfig.json",
@@ -115,5 +107,5 @@
         "coverage": "jest --colors --config jest.config.js --coverage",
         "publish:ci": "git diff --stat --exit-code HEAD && pnpm build && changeset publish"
     },
-    "packageManager": "pnpm@10.5.2+sha512.da9dc28cd3ff40d0592188235ab25d3202add8a207afbedc682220e4a0029ffbff4562102b9e6e46b4e3f9e8bd53e6d05de48544b0c57d4b0179e22c76d1199b"
+    "packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0"
 }
