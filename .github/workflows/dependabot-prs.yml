@@ -39,14 +39,27 @@ jobs:
       # Finally, this sets the PR to allow auto-merging for patch and minor
       # updates if all checks pass.
       #
-      # This uses a Personal Access Token rather than the GITHUB_TOKEN because
-      # GitHub merges as whoever enabled auto-merge, and merges made with the
-      # GITHUB_TOKEN don't trigger other workflows, so main would get no CI,
-      # coverage or CodeQL run for the merge. This workflow runs on
-      # `pull_request`, so BOT_PA_TOKEN must be a Dependabot secret.
+      # This uses a token from our release bot, a GitHub App, rather than the
+      # GITHUB_TOKEN because GitHub merges as whoever enabled auto-merge, and
+      # merges made with the GITHUB_TOKEN don't trigger other workflows, so
+      # main would get no CI, coverage or CodeQL run for the merge. This
+      # workflow runs on `pull_request`, so the app's secrets must be
+      # Dependabot secrets as well as Actions secrets.
+      - name: Create release bot token
+        id: release-bot-token
+        if: ${{ steps.dependabot-metadata.outputs.update-type != 'version-update:semver-major' }}
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          # GitHub refuses to let an app merge changes to workflow files, such
+          # as updates to the actions they use, without this.
+          permission-workflows: write
       - name: Enable auto-merge for Dependabot PRs
         if: ${{ steps.dependabot-metadata.outputs.update-type != 'version-update:semver-major' }}
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GITHUB_TOKEN: ${{ secrets.BOT_PA_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.release-bot-token.outputs.token }}

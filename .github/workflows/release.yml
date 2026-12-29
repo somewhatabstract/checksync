@@ -78,20 +78,26 @@ jobs:
             exit 1
           fi
 
+      # A token from our release bot, a GitHub App, that expires within an hour.
+      # We use this rather than the GITHUB_TOKEN so that the release PR triggers
+      # our other actions.
+      - name: Create release bot token
+        id: release-bot-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create Release Pull Request or Publish to npm
         id: changesets
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           publish-script: pnpm publish:ci
-          # We use a Personal Access Token here rather than the GITHUB_TOKEN
-          # so that it will trigger our other actions. It's a fine-grained
-          # token, on the account of someone with write access, limited to
-          # this repository with read and write access to Contents and Pull
-          # requests. The same token is also a Dependabot secret, for
-          # auto-merging Dependabot PRs. The action pushes the release commit
-          # through the GitHub API with this token, so the checkout needs no
-          # credentials.
-          github-token: ${{ secrets.BOT_PA_TOKEN }}
+          # The action pushes the release commit through the GitHub API with
+          # this token, so the checkout needs no credentials.
+          github-token: ${{ steps.release-bot-token.outputs.token }}
         env:
           # This is used for the bundle analysis
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
