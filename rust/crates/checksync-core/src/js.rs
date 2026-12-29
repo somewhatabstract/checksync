@@ -123,18 +123,22 @@ fn js_json_string(value: &str) -> String {
 mod tests {
     use indexmap::IndexMap;
     use regex::Regex;
+    use rstest::rstest;
 
     use super::{
         JS_WHITESPACE_CLASS, is_js_whitespace, js_json_string_list, js_object_keys, js_trim,
     };
 
-    #[test]
-    fn accepts_ascii_whitespace() {
-        // Arrange
-        let chars = ['\t', '\n', '\u{B}', '\u{C}', '\r', ' '];
-
+    #[rstest]
+    #[case::tab('\t')]
+    #[case::line_feed('\n')]
+    #[case::vertical_tab('\u{B}')]
+    #[case::form_feed('\u{C}')]
+    #[case::carriage_return('\r')]
+    #[case::space(' ')]
+    fn accepts_ascii_whitespace(#[case] c: char) {
         // Act
-        let result = chars.iter().all(|&c| is_js_whitespace(c));
+        let result = is_js_whitespace(c);
 
         // Assert
         assert!(result);
@@ -152,28 +156,29 @@ mod tests {
         assert!(result);
     }
 
-    #[test]
-    fn accepts_unicode_space_separators() {
-        // Arrange
-        let chars = [
-            '\u{A0}', '\u{1680}', '\u{2000}', '\u{2005}', '\u{200A}', '\u{202F}', '\u{205F}',
-            '\u{3000}',
-        ];
-
+    #[rstest]
+    #[case::no_break_space('\u{A0}')]
+    #[case::ogham_space_mark('\u{1680}')]
+    #[case::en_quad('\u{2000}')]
+    #[case::four_per_em_space('\u{2005}')]
+    #[case::hair_space('\u{200A}')]
+    #[case::narrow_no_break_space('\u{202F}')]
+    #[case::medium_mathematical_space('\u{205F}')]
+    #[case::ideographic_space('\u{3000}')]
+    fn accepts_unicode_space_separators(#[case] c: char) {
         // Act
-        let result = chars.iter().all(|&c| is_js_whitespace(c));
+        let result = is_js_whitespace(c);
 
         // Assert
         assert!(result);
     }
 
-    #[test]
-    fn accepts_unicode_line_and_paragraph_separators() {
-        // Arrange
-        let chars = ['\u{2028}', '\u{2029}'];
-
+    #[rstest]
+    #[case::line('\u{2028}')]
+    #[case::paragraph('\u{2029}')]
+    fn accepts_unicode_line_and_paragraph_separators(#[case] c: char) {
         // Act
-        let result = chars.iter().all(|&c| is_js_whitespace(c));
+        let result = is_js_whitespace(c);
 
         // Assert
         assert!(result);
@@ -191,15 +196,16 @@ mod tests {
         assert!(!result);
     }
 
-    #[test]
-    fn rejects_characters_that_are_no_longer_or_never_were_spaces() {
-        // Arrange
-        // U+180E was a space separator before Unicode 6.3, and U+200B is a
-        // zero-width space, which isn't a space separator.
-        let chars = ['\u{180E}', '\u{200B}', 'a', '\0'];
-
+    // U+180E was a space separator before Unicode 6.3, and U+200B is a
+    // zero-width space, which isn't a space separator.
+    #[rstest]
+    #[case::space_separator_before_unicode_6_3('\u{180E}')]
+    #[case::zero_width_space('\u{200B}')]
+    #[case::letter('a')]
+    #[case::nul('\0')]
+    fn rejects_characters_that_are_no_longer_or_never_were_spaces(#[case] c: char) {
         // Act
-        let result = chars.iter().any(|&c| is_js_whitespace(c));
+        let result = is_js_whitespace(c);
 
         // Assert
         assert!(!result);

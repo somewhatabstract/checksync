@@ -47,6 +47,8 @@ impl From<ExitCode> for std::process::ExitCode {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::ExitCode;
 
     #[test]
@@ -61,23 +63,20 @@ mod tests {
         assert_eq!(result, std::process::ExitCode::from(6));
     }
 
-    #[test]
-    fn names_each_code_in_capitals() {
-        for (code, expected) in [
-            (ExitCode::Success, "SUCCESS"),
-            (ExitCode::NoFiles, "NO_FILES"),
-            (ExitCode::ParseErrors, "PARSE_ERRORS"),
-            (ExitCode::DesynchronizedBlocks, "DESYNCHRONIZED_BLOCKS"),
-            (ExitCode::UnknownArgs, "UNKNOWN_ARGS"),
-            (ExitCode::Catastrophic, "CATASTROPHIC"),
-            (ExitCode::BadConfig, "BAD_CONFIG"),
-            (ExitCode::BadCache, "BAD_CACHE"),
-        ] {
-            // Act
-            let name = code.name();
+    #[rstest]
+    #[case::success(ExitCode::Success, "SUCCESS")]
+    #[case::no_files(ExitCode::NoFiles, "NO_FILES")]
+    #[case::parse_errors(ExitCode::ParseErrors, "PARSE_ERRORS")]
+    #[case::desynchronized_blocks(ExitCode::DesynchronizedBlocks, "DESYNCHRONIZED_BLOCKS")]
+    #[case::unknown_args(ExitCode::UnknownArgs, "UNKNOWN_ARGS")]
+    #[case::catastrophic(ExitCode::Catastrophic, "CATASTROPHIC")]
+    #[case::bad_config(ExitCode::BadConfig, "BAD_CONFIG")]
+    #[case::bad_cache(ExitCode::BadCache, "BAD_CACHE")]
+    fn names_each_code_in_capitals(#[case] code: ExitCode, #[case] expected: &str) {
+        // Act
+        let name = code.name();
 
-            // Assert
-            assert_eq!(name, expected, "{code:?}");
-        }
+        // Assert
+        assert_eq!(name, expected);
     }
 }

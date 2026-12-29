@@ -2,6 +2,7 @@ use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 
+use rstest::rstest;
 use tempfile::TempDir;
 
 use super::{Rewritable, fix_file, fix_handle};
@@ -390,17 +391,19 @@ fn fails_for_a_file_that_cannot_be_opened() {
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::NotFound);
 }
 
-#[test]
-fn fails_when_a_step_fails() {
-    for step in [Step::Read, Step::Seek, Step::Write, Step::SetLen] {
-        // Arrange
-        let mut handle = FailingFile::new(step);
-        let fix = replace(1, "a", "b");
+#[rstest]
+#[case::read(Step::Read)]
+#[case::seek(Step::Seek)]
+#[case::write(Step::Write)]
+#[case::set_len(Step::SetLen)]
+fn fails_when_a_step_fails(#[case] step: Step) {
+    // Arrange
+    let mut handle = FailingFile::new(step);
+    let fix = replace(1, "a", "b");
 
-        // Act
-        let result = fix_handle(&mut handle, &[&fix], false);
+    // Act
+    let result = fix_handle(&mut handle, &[&fix], false);
 
-        // Assert
-        assert_eq!(result.unwrap_err().to_string(), "failed");
-    }
+    // Assert
+    assert_eq!(result.unwrap_err().to_string(), "failed");
 }
