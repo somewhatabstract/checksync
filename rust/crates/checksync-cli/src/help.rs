@@ -80,6 +80,8 @@ Where:
                            `.checksyncrc.json`
                            `checksync.json`
 
+                       If `--root` is given, that folder is searched first.
+
                        Paths within the config file are resolved relative to
                        the location of the config file.
 
@@ -157,6 +159,8 @@ A configuration file is a JSON file containing configuration options. All
 of the values are optional (defaults apply per the corresponding CLI arguments).
 Arguments supplied along with a configuration file will override the
 configuration file.
+
+`--root` and `--root-marker` each override both `root` and `rootMarker`.
 
     `allowEmptyTags`      Equivalent to using the `--allow-empty-tags` option.
 
