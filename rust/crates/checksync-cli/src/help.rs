@@ -27,7 +27,7 @@ target file, but there must be only one corresponding `sync-end` tag.
 
 Where:
 
-    `<comment>`       is one of the comment tokens provided by the `--comment`
+    `<comment>`       is one of the comment tokens provided by the `--comments`
                     argument
 
     `<marker_id>`     is the unique identifier for this marker
@@ -60,12 +60,13 @@ Where:
 
 ## Arguments
 
-    `--allowEmptyTags,-a`By default, empty tags are not allowed. Use this
+    `--allowEmptyTags,-a`
+                       By default, empty tags are not allowed. Use this
                        to allow empty tags.
 
     `--comments,-c`      A string containing space-separated tokens that
                        indicate the start of lines where tags appear.
-                       Defaults to `"// #"`.
+                       Defaults to `"// # {/*"`.
 
     `--config`           Path to a JSON file containing configuration options.
                        When not specified, checksync will look for a config
@@ -94,7 +95,7 @@ Where:
                        location is used to find a config file. If a config file
                        is found, the working directory will then change to
                        the location of that file, otherwise this argument's
-                       value is used when resolve the remainder of the given
+                       value is used when resolving the remainder of the given
                        arguments.
 
     `--dry-run,-n`       Ignored unless supplied with `--update-tags`.
@@ -108,7 +109,7 @@ Where:
                        identify .gitignore-format files defining patterns for
                        paths to be ignored. These will be combined with the
                        explicit `--ignore` globs.
-                       Ignored if `--no-ignore-file` is present.
+                       Ignored if `--no-ignore-files` is present.
                        Defaults to `.gitignore`.
 
     `--json,-j`          Output errors and violations as JSON.
@@ -117,8 +118,8 @@ Where:
                        Ignored if `--config` is supplied.
 
     `--no-ignore-files`  When `true`, does not use any ignore file. This is
-                       useful when the default value for `--ignore-file` is
-                       not wanted.
+                       useful when the default value for `--ignore-files`
+                       is not wanted.
 
     `--print-config`     Outputs the fully resolved configuration as JSON,
                        using the configuration file's keys, and exits
@@ -132,9 +133,9 @@ Where:
                        configuration file is looked for. Cannot be used
                        with `--root-marker`.
 
-    `--root-marker,-m`   By default, the root directory (used to generate
-                       interpret and generate target paths for sync-start
-                       tags) for your project is determined by the nearest
+    `--root-marker,-m`   By default, the root directory (used to interpret
+                       and generate target paths for sync-start tags)
+                       for your project is determined by the nearest
                        ancestor directory to the processed files that
                        contains a `package.json` file. If you want to
                        use a different file or directory to identify your
@@ -197,7 +198,7 @@ Example:
         "excludeGlobs": ["**/node_modules/**"],
         "rootMarker": ".gitignore",
         "json": false,
-        "allowEmptyTags", false
+        "allowEmptyTags": false
     }`
 "##;
 
