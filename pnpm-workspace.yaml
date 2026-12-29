@@ -1,0 +1,21 @@
+overrides:
+    kind-of: ^6.0.3
+    ip: ^2.0.1
+    tar: 6.2.1
+    string-width: ^3
+    strip-ansi: ^6
+    wrap-ansi: ^7
+
+# These packages work without their install scripts, so don't run them.
+allowBuilds:
+    "@hyperjump/json-pointer": false
+    "@hyperjump/json-schema": false
+    "@hyperjump/json-schema-core": false
+    "@hyperjump/pact": false
+    "@parcel/watcher": false
+    "@swc/core": false
+    unrs-resolver: false
+
+# Never publish without provenance. Otherwise pnpm publishes unsigned if npm
+# can't tell it that the package is public.
+provenance: true
