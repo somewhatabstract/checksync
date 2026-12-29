@@ -1,3 +1,5 @@
+min_version = "2026.8.11"
+
 [tools]
 node = "24"
 
