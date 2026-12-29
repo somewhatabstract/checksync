@@ -110,8 +110,8 @@ importers:
         specifier: ^1.3.1
         version: 1.3.1
       ancesdir:
-        specifier: ^8.0.0
-        version: 8.0.0
+        specifier: ^8.0.1
+        version: 8.0.1
       babel-jest:
         specifier: ^30.0.5
         version: 30.5.2(@babel/core@7.29.13)
@@ -2412,8 +2412,8 @@ packages:
     resolution: {integrity: sha512-/HG5YGvjDNZHcWdQe0Hs1YstOGMQ+XLZlPPo874TNuV2iswwGeTYjvU96LDTbI9a9yezHiLlvZ08phNAUafJ/w==}
     engines: {node: '>=20', npm: please-use-pnpm, yarn: please-use-pnpm}
 
-  ancesdir@8.0.0:
-    resolution: {integrity: sha512-fAu2KpVEtrq4kFrfMLOJLtc/DIgR6FGyicsZniXtTzgib9vSa2YpRaXhgPZhJ/5fkMC8P88iNuPoCX5I6/z2Dg==}
+  ancesdir@8.0.1:
+    resolution: {integrity: sha512-EHDK05VDrRnAUnaqHztJFbU8zAJSHofhdEKjb++a10jRoP1eKipl0Pv1ROqXyOLJunLmaO227BfxeTNRSQA61Q==}
     engines: {node: '>=24', npm: please-use-pnpm, yarn: please-use-pnpm}
 
   ansi-align@3.0.1:
@@ -7557,7 +7557,7 @@ snapshots:
 
   ancesdir@7.2.0: {}
 
-  ancesdir@8.0.0: {}
+  ancesdir@8.0.1: {}
 
   ansi-align@3.0.1:
     dependencies:
