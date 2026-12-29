@@ -16,6 +16,11 @@ allowBuilds:
     "@swc/core": false
     unrs-resolver: false
 
+# pnpm refuses versions published less than a day ago, in case they turn out to
+# be malicious. We publish ancesdir ourselves, so we can use it straight away.
+minimumReleaseAgeExclude:
+    - ancesdir
+
 # Never publish without provenance. Otherwise pnpm publishes unsigned if npm
 # can't tell it that the package is public.
 provenance: true
