@@ -29,6 +29,7 @@ mod separators;
 #[cfg(test)]
 mod tests;
 mod types;
+mod working_folder;
 
 pub use check_sync::run;
 pub use config::{ConfigSource, GivenOptions, resolve_options};
@@ -37,3 +38,4 @@ pub use migration::MigrationMode;
 pub use options::Options;
 pub use output::{Annotation, Format, Level, Log, Logger};
 pub use release::{VERSION, platform};
+pub use working_folder::enter_folder;

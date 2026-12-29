@@ -85,13 +85,13 @@ fn takes_everything_after_a_double_dash_as_globs() {
 #[test]
 fn names_one_unknown_option() {
     // Arrange
-    let args = ["--cwd", "a.js"];
+    let args = ["--bogus", "a.js"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown argument: cwd");
+    assert_eq!(result, "Unknown argument: bogus");
 }
 
 #[test]
@@ -109,13 +109,13 @@ fn names_a_dashed_option_with_its_camel_case_alias() {
 #[test]
 fn names_an_option_without_its_value() {
     // Arrange
-    let args = ["--cwd=sub"];
+    let args = ["--bogus=sub"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown argument: cwd");
+    assert_eq!(result, "Unknown argument: bogus");
 }
 
 #[test]
@@ -133,13 +133,13 @@ fn names_each_letter_of_short_options() {
 #[test]
 fn names_every_unknown_option_in_order() {
     // Arrange
-    let args = ["--cwd", "a.js", "-x"];
+    let args = ["--bogus", "a.js", "-x"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown arguments: cwd, x");
+    assert_eq!(result, "Unknown arguments: bogus, x");
 }
 
 #[test]
@@ -1369,4 +1369,22 @@ fn uses_the_configuration_file_given_after_the_negated_option() {
 
     // Assert
     assert_eq!(result, Ok(ConfigSource::File(PathBuf::from("rc.json"))));
+}
+
+#[test]
+fn works_in_the_folder_given() {
+    // Act
+    let result = parse(&["--cwd", "sub"]).map(|args| args.cwd);
+
+    // Assert
+    assert_eq!(result, Ok(Some("sub".to_owned())));
+}
+
+#[test]
+fn works_in_the_current_folder_for_the_negated_folder_option() {
+    // Act
+    let result = parse(&["--cwd", "sub", "--no-cwd"]).map(|args| args.cwd);
+
+    // Assert
+    assert_eq!(result, Ok(None));
 }

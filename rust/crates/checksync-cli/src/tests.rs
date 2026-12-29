@@ -135,14 +135,14 @@ fn reports_unknown_options() {
     let (_dir, cwd) = root(&[IN_SYNC, B]);
 
     // Act
-    let result = run_in(&["checksync", "--cwd", "a.js"], Ok(cwd));
+    let result = run_in(&["checksync", "--bogus", "a.js"], Ok(cwd));
 
     // Assert
     assert_eq!(
         result,
         (
             String::new(),
-            format!("{}\nError    Unknown argument: cwd\n", version_line()),
+            format!("{}\nError    Unknown argument: bogus\n", version_line()),
             ExitCode::UnknownArgs
         )
     );
@@ -574,4 +574,52 @@ fn reports_a_configuration_file_that_cannot_be_used() {
 
     // Assert
     assert_eq!(code, ExitCode::BadConfig);
+}
+
+#[test]
+fn works_in_the_folder_given() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--cwd", "sub", "--no-config"], Ok(root));
+
+    // Assert
+    assert!(out.starts_with("Mismatch a.js:1\n"), "{out}");
+}
+
+#[test]
+fn finds_the_configuration_file_from_the_folder_given() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--cwd", "sub"], Ok(root));
+
+    // Assert
+    assert!(out.starts_with(&native("Mismatch sub/a.js:1\n")), "{out}");
+}
+
+#[test]
+fn names_the_launch_path_relative_to_the_folder_given() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["./cs", "--cwd", "sub", "--no-config"], Ok(root));
+
+    // Assert
+    assert!(out.contains(&native("  ../cs -u a.js\n")), "{out}");
+}
+
+#[test]
+fn fails_for_a_folder_that_does_not_exist() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "--cwd", "missing"], Ok(root));
+
+    // Assert
+    assert_eq!(code, ExitCode::Catastrophic);
 }

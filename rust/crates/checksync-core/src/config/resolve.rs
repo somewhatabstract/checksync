@@ -1,6 +1,5 @@
 //! Combining the command line's options with a configuration file's.
 
-use std::io;
 use std::path::{Path, PathBuf};
 
 use super::{ConfigFile, find_config_file};
@@ -10,6 +9,7 @@ use crate::migration::{MigrationMode, MigrationOptions};
 use crate::node_path::{node_normalize, node_relative};
 use crate::options::Options;
 use crate::output::Log;
+use crate::working_folder::resolved_folder;
 
 /// Where a run's configuration file comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -160,21 +160,6 @@ fn config_folder(path: &Path, cwd: &Path, log: &mut dyn Log) -> PathBuf {
     });
     let folder = cwd.join(folder);
     resolved_folder(&folder).unwrap_or_else(|_| node_normalize(&folder))
-}
-
-/// Returns an absolute folder as the working folder reads once it's moved
-/// there, which resolves its links.
-#[cfg(not(windows))]
-fn resolved_folder(folder: &Path) -> io::Result<PathBuf> {
-    folder.canonicalize()
-}
-
-/// Returns an absolute folder as the working folder reads once it's moved
-/// there, which on Windows keeps its links.
-#[cfg(windows)]
-fn resolved_folder(folder: &Path) -> io::Result<PathBuf> {
-    std::fs::metadata(folder)?;
-    Ok(node_normalize(folder))
 }
 
 /// Returns the include globs that match every file below `start`, relative

@@ -90,6 +90,7 @@ impl Args {
             Text::RootMarker => self.root_marker = value,
             Text::Ignore => self.ignore = value,
             Text::IgnoreFiles => self.ignore_files = value,
+            Text::Cwd => self.cwd = value,
             Text::Config => {
                 self.config = value.map_or(ConfigSource::Skip, |path| {
                     ConfigSource::File(PathBuf::from(path))
@@ -155,6 +156,8 @@ pub(crate) struct Args {
     /// Where the configuration file comes from, as `--config` or
     /// `--no-config` asks.
     pub(crate) config: ConfigSource,
+    /// The folder to work in, as `--cwd` gives it.
+    pub(crate) cwd: Option<String>,
 }
 
 /// Returns what a command line asks for.
@@ -165,25 +168,26 @@ pub(crate) struct Args {
 /// (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help` (`-h` or
 /// `-?`), `--version`, `--allow-empty-tags` (`-a`) and `--verbose`, and the
 /// strings `--comments` (`-c`), `--root-marker` (`-m`), `--ignore` (`-i`),
-/// `--ignore-files`, `--config`, `--output-cache` (`-o`) and `--migrate`. A boolean
-/// option takes `true` or `false`: after `=`, or as the next argument, and
-/// `--no-` before its name turns it off. Dashed names also have their camel
-/// case alias, such as `--updateTags`, and a letter works as a long name,
-/// such as `--u`. A group of letters, such as `-un`, works like this: only
-/// the last letter takes the next argument as its value, as in `-un false`,
-/// and a letter followed by `=`, a number or a symbol takes the rest of the
-/// group, as in `-un=false` or `-u5`. A letter followed by a dot, as in
-/// `-u.x`, turns its option on. A negative number, such as `-5`, is a glob. A
-/// string option's value is either after `=` or the next argument, unless
-/// that's an option rather than a negative number, and is empty otherwise.
+/// `--ignore-files`, `--config`, `--cwd`, `--output-cache` (`-o`) and
+/// `--migrate`. A boolean option takes `true` or `false`: after `=`, or as
+/// the next argument, and `--no-` before its name turns it off. Dashed names
+/// also have their camel case alias, such as `--updateTags`, and a letter
+/// works as a long name, such as `--u`. A group of letters, such as `-un`,
+/// works like this: only the last letter takes the next argument as its
+/// value, as in `-un false`, and a letter followed by `=`, a number or a
+/// symbol takes the rest of the group, as in `-un=false` or `-u5`. A letter
+/// followed by a dot, as in `-u.x`, turns its option on. A negative number,
+/// such as `-5`, is a glob. A string option's value is either after `=` or
+/// the next argument, unless that's an option rather than a negative number,
+/// and is empty otherwise.
 ///
 /// `--no-output-cache` writes the cache to the default path. When
 /// `--output-cache` is given more than once, the last path is used, and
 /// `-o.x` uses `.x` as the path. Likewise, `-c.x`, `-m.x` and `-i.x` use
 /// `.x` as their value.
 ///
-/// When `--comments`, `--root-marker`, `--ignore`, `--ignore-files` or
-/// `--config` is given more than once, the last value is used.
+/// When `--comments`, `--root-marker`, `--ignore`, `--ignore-files`,
+/// `--config` or `--cwd` is given more than once, the last value is used.
 /// `--no-ignore-files` uses no ignore files, `--no-config` uses no
 /// configuration file, and `--no-` before the others' names leaves the
 /// option unset, so the configuration file or the default decides. When
