@@ -110,6 +110,27 @@ impl Options {
         Self { comments, ..self }
     }
 
+    /// Returns these settings, leaving out the files and folders that `exclude_globs` match.
+    #[must_use]
+    pub fn with_exclude_globs(self, exclude_globs: Vec<String>) -> Self {
+        Self {
+            exclude_globs,
+            ..self
+        }
+    }
+
+    /// Returns these settings, leaving out the files listed in the
+    /// `.gitignore`-style files that `ignore_files` names.
+    ///
+    /// With none, no ignore files are read.
+    #[must_use]
+    pub fn with_ignore_files(self, ignore_files: Vec<String>) -> Self {
+        Self {
+            ignore_files,
+            ..self
+        }
+    }
+
     /// Returns these settings, with the root folder marked by a file named `root_marker`.
     ///
     /// `None` uses the default marker, `package.json`.
@@ -212,6 +233,30 @@ mod tests {
 
         // Assert
         assert_eq!(options.comments, ["--"]);
+    }
+
+    #[test]
+    fn takes_the_exclude_globs_given() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_exclude_globs(vec!["a/**".to_owned()]);
+
+        // Assert
+        assert_eq!(options.exclude_globs, ["a/**"]);
+    }
+
+    #[test]
+    fn takes_the_ignore_files_given() {
+        // Arrange
+        let options = Options::new(Vec::new());
+
+        // Act
+        let options = options.with_ignore_files(Vec::new());
+
+        // Assert
+        assert!(options.ignore_files.is_empty());
     }
 
     #[test]
