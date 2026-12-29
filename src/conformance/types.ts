@@ -33,8 +33,8 @@ export type ConformanceCase = {
     cwd?: string;
 
     /**
-     * Whether to record only the first line of stderr, noting that more was
-     * left out.
+     * Whether to record only the first line of stderr, noting that nothing
+     * after it was recorded.
      *
      * For errors where checksync names the problem on the first line and
      * then passes on text from the runtime, such as a stack trace or a system
