@@ -79,16 +79,24 @@ enum Flag {
     DryRun,
     Help,
     Version,
+    AllowEmptyTags,
+    Verbose,
 }
 
 impl Flag {
     /// Each boolean option, with its long names and its letters.
-    const ALL: [(Self, &'static [&'static str], &'static [char]); 5] = [
+    const ALL: [(Self, &'static [&'static str], &'static [char]); 7] = [
         (Self::Json, &["json"], &['j']),
         (Self::UpdateTags, &["update-tags", "updateTags"], &['u']),
         (Self::DryRun, &["dry-run", "dryRun"], &['n']),
         (Self::Help, &["help"], &['h', '?']),
         (Self::Version, &["version"], &[]),
+        (
+            Self::AllowEmptyTags,
+            &["allow-empty-tags", "allowEmptyTags"],
+            &['a'],
+        ),
+        (Self::Verbose, &["verbose"], &[]),
     ];
 
     /// Returns the option with a long name, if one has it.
@@ -123,7 +131,48 @@ impl Args {
             Flag::DryRun => self.dry_run = value,
             Flag::Help => self.help = value,
             Flag::Version => self.version = value,
+            Flag::AllowEmptyTags => self.allow_empty_tags = value,
+            Flag::Verbose => self.verbose = value,
         }
+    }
+
+    /// Sets a string option, or with `None`, leaves it to the default.
+    fn set_text(&mut self, text: Text, value: Option<String>) {
+        match text {
+            Text::Comments => self.comments = value,
+            Text::RootMarker => self.root_marker = value,
+        }
+    }
+}
+
+/// A string option whose value is passed on as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Text {
+    Comments,
+    RootMarker,
+}
+
+impl Text {
+    /// Each such option, with its long names and its letter.
+    const ALL: [(Self, &'static [&'static str], char); 2] = [
+        (Self::Comments, &["comments", "c"], 'c'),
+        (Self::RootMarker, &["root-marker", "rootMarker", "m"], 'm'),
+    ];
+
+    /// Returns the option with a long name, if one has it.
+    fn named(name: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|(_, names, _)| names.contains(&name))
+            .map(|&(text, _, _)| text)
+    }
+
+    /// Returns the option with a letter, if one has it.
+    fn lettered(letter: char) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .find(|&&(_, _, short)| short == letter)
+            .map(|&(text, _, _)| text)
     }
 }
 
@@ -149,6 +198,17 @@ pub(crate) struct Args {
     pub(crate) help: bool,
     /// Whether to write the version instead of checking, as `--version` asks.
     pub(crate) version: bool,
+    /// Whether a tagged block may have no content, as `--allow-empty-tags`
+    /// or `-a` asks.
+    pub(crate) allow_empty_tags: bool,
+    /// Whether to write verbose messages, as `--verbose` asks.
+    pub(crate) verbose: bool,
+    /// The space-separated strings that can start a tag's line, as
+    /// `--comments` or `-c` gives them.
+    pub(crate) comments: Option<String>,
+    /// The name of the file that marks the root folder, as `--root-marker`
+    /// or `-m` gives it.
+    pub(crate) root_marker: Option<String>,
     /// The file to write the marker cache to, as `--output-cache` or `-o`
     /// asks, which is empty when the option has no value.
     pub(crate) output_cache: Option<String>,
@@ -165,13 +225,14 @@ pub(crate) struct Args {
 /// doesn't start with `-` is a glob, as is every argument after `--` and a
 /// lone `-`. The only options recognized so far are the booleans `--json`
 /// (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help` (`-h` or
-/// `-?`) and `--version`, and the strings `--output-cache` (`-o`) and
-/// `--migrate`. A boolean option takes `true` or `false`: after `=`, or as
-/// the next argument, and `--no-` before its name turns it off. Dashed names
-/// also have their camel case alias, such as `--updateTags`, and a letter
-/// works as a long name, such as `--u`. A group of letters, such as `-un`,
-/// works like this: only the last letter takes the next argument as its
-/// value, as in `-un false`, and a letter followed by `=`, a number or a
+/// `-?`), `--version`, `--allow-empty-tags` (`-a`) and `--verbose`, and the
+/// strings `--comments` (`-c`), `--root-marker` (`-m`), `--output-cache`
+/// (`-o`) and `--migrate`. A boolean option takes `true` or `false`: after
+/// `=`, or as the next argument, and `--no-` before its name turns it off.
+/// Dashed names also have their camel case alias, such as `--updateTags`, and
+/// a letter works as a long name, such as `--u`. A group of letters, such as
+/// `-un`, works like this: only the last letter takes the next argument as
+/// its value, as in `-un false`, and a letter followed by `=`, a number or a
 /// symbol takes the rest of the group, as in `-un=false` or `-u5`. A letter
 /// followed by a dot, as in `-u.x`, turns its option on. A negative number,
 /// such as `-5`, is a glob. A string option's value is either after `=` or
@@ -180,10 +241,13 @@ pub(crate) struct Args {
 ///
 /// `--no-output-cache` writes the cache to the default path. When
 /// `--output-cache` is given more than once, the last path is used, and
-/// `-o.x` uses `.x` as the path.
+/// `-o.x` uses `.x` as the path. Likewise, `-c.x` and `-m.x` use `.x` as
+/// their value.
 ///
-/// When `--migrate` is given more than once with valid values, the last one
-/// is used.
+/// When `--comments` or `--root-marker` is given more than once, the last
+/// value is used, and `--no-comments` or `--no-root-marker` leaves the
+/// option to its default. When `--migrate` is given more than once with
+/// valid values, the last one is used.
 ///
 /// # Errors
 ///
@@ -211,6 +275,10 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
         } else if let Some(flag) = arg.strip_prefix("--no-").and_then(Flag::named) {
             parsed.set(flag, false);
             given.flags.insert(flag);
+        } else if let Some((text, value)) = long_text(&arg) {
+            parsed.set_text(text, Some(string_value(value, &mut args)));
+        } else if let Some(text) = arg.strip_prefix("--no-").and_then(Text::named) {
+            parsed.set_text(text, None);
         } else if let Some(value) = long_output_cache(&arg, &mut args) {
             parsed.output_cache = Some(value);
             given.exclusive.insert(Exclusive::OutputCache);
@@ -302,13 +370,9 @@ fn short_group(
     let mut set = |letter: char, value: LetterValue<'_>| {
         if letter == 'o' {
             given.exclusive.insert(Exclusive::OutputCache);
-            parsed.output_cache = Some(match value {
-                LetterValue::Default => String::new(),
-                LetterValue::Rest(value) => value.to_owned(),
-                LetterValue::Next => args
-                    .next_if(|next| !is_short_option(next) || is_negative_number(next))
-                    .unwrap_or_default(),
-            });
+            parsed.output_cache = Some(letter_text(value, args));
+        } else if let Some(text) = Text::lettered(letter) {
+            parsed.set_text(text, Some(letter_text(value, args)));
         } else if let Some(flag) = Flag::lettered(letter) {
             let value = match value {
                 LetterValue::Default => true,
@@ -360,7 +424,22 @@ struct Given {
     exclusive: IndexSet<Exclusive>,
 }
 
+/// Returns the value of a string option's letter, which is empty by default.
+fn letter_text(
+    value: LetterValue<'_>,
+    args: &mut Peekable<impl Iterator<Item = String>>,
+) -> String {
+    match value {
+        LetterValue::Default => String::new(),
+        LetterValue::Rest(value) => value.to_owned(),
+        LetterValue::Next => args
+            .next_if(|next| !is_short_option(next) || is_negative_number(next))
+            .unwrap_or_default(),
+    }
+}
+
 /// Where a letter in a group gets its value.
+#[derive(Clone, Copy)]
 enum LetterValue<'a> {
     /// Nowhere: a boolean option is on, and `-o` is empty.
     Default,
@@ -468,24 +547,31 @@ fn long_output_cache(
     arg: &str,
     args: &mut Peekable<impl Iterator<Item = String>>,
 ) -> Option<String> {
-    let long = arg.strip_prefix("--")?;
-    let (name, value) = match long.split_once('=') {
-        Some((name, value)) => (name, Some(value)),
-        None => (long, None),
-    };
+    let (name, value) = split_long(arg)?;
     OUTPUT_CACHE_NAMES
         .contains(&name)
         .then(|| string_value(value, args))
 }
 
+/// Returns the string option a long argument names, and its value after `=`, if it has one.
+fn long_text(arg: &str) -> Option<(Text, Option<&str>)> {
+    let (name, value) = split_long(arg)?;
+    Text::named(name).map(|text| (text, value))
+}
+
 /// Returns the boolean option a long argument names, and its value after `=`, if it has one.
 fn long_flag(arg: &str) -> Option<(Flag, Option<&str>)> {
+    let (name, value) = split_long(arg)?;
+    Flag::named(name).map(|flag| (flag, value))
+}
+
+/// Returns the name of a long option, and its value after `=`, if it has one.
+fn split_long(arg: &str) -> Option<(&str, Option<&str>)> {
     let long = arg.strip_prefix("--")?;
-    let (name, value) = match long.split_once('=') {
+    Some(match long.split_once('=') {
         Some((name, value)) => (name, Some(value)),
         None => (long, None),
-    };
-    Flag::named(name).map(|flag| (flag, value))
+    })
 }
 
 /// Returns whether an argument is a negative number,

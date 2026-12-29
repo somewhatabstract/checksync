@@ -758,13 +758,13 @@ fn turns_on_an_option_whose_letter_starts_a_dotted_argument() {
 #[test]
 fn names_the_letter_of_another_dotted_argument() {
     // Arrange
-    let args = ["-a.b"];
+    let args = ["-z.b"];
 
     // Act
     let result = message(&args);
 
     // Assert
-    assert_eq!(result, "Unknown argument: a");
+    assert_eq!(result, "Unknown argument: z");
 }
 
 #[test]
@@ -1089,4 +1089,114 @@ fn names_the_first_given_of_the_options_with_conflicts() {
             "{args:?}"
         );
     }
+}
+
+#[test]
+fn leaves_the_tag_options_to_their_defaults() {
+    // Act
+    let result = parse(&[]).map(|args| {
+        (
+            args.comments,
+            args.root_marker,
+            args.allow_empty_tags,
+            args.verbose,
+        )
+    });
+
+    // Assert
+    assert_eq!(result, Ok((None, None, false, false)));
+}
+
+#[test]
+fn takes_the_comments_for_each_name_of_the_option() {
+    for args in [
+        &["--comments", "# //"][..],
+        &["--comments=# //"][..],
+        &["--c", "# //"][..],
+        &["-c", "# //"][..],
+        &["-c=# //"][..],
+    ] {
+        // Act
+        let result = parse(args).map(|args| args.comments);
+
+        // Assert
+        assert_eq!(result, Ok(Some("# //".to_owned())), "{args:?}");
+    }
+}
+
+#[test]
+fn takes_the_root_marker_for_each_name_of_the_option() {
+    for args in [
+        &["--root-marker", ".git"][..],
+        &["--rootMarker=.git"][..],
+        &["--m", ".git"][..],
+        &["-m", ".git"][..],
+        &["-m.git"][..],
+    ] {
+        // Act
+        let result = parse(args).map(|args| args.root_marker);
+
+        // Assert
+        assert_eq!(result, Ok(Some(".git".to_owned())), "{args:?}");
+    }
+}
+
+#[test]
+fn gives_a_string_option_no_value_when_an_option_or_nothing_follows() {
+    for args in [
+        &["-c"][..],
+        &["-c", "-u"][..],
+        &["--comments", "-u"][..],
+        &["-cu"][..],
+    ] {
+        // Act
+        let result = parse(args).map(|args| args.comments);
+
+        // Assert
+        assert_eq!(result, Ok(Some(String::new())), "{args:?}");
+    }
+}
+
+#[test]
+fn uses_the_last_value_of_a_repeated_string_option() {
+    // Act
+    let result = parse(&["-m", "a", "--root-marker", "b"]).map(|args| args.root_marker);
+
+    // Assert
+    assert_eq!(result, Ok(Some("b".to_owned())));
+}
+
+#[test]
+fn leaves_a_negated_string_option_to_its_default() {
+    // Act
+    let result = parse(&["-c", "--", "-m", "a", "--no-comments", "--no-root-marker"])
+        .map(|args| (args.comments, args.root_marker));
+
+    // Assert
+    assert_eq!(result, Ok((None, None)));
+}
+
+#[test]
+fn allows_empty_tags_for_each_name_of_the_option() {
+    for args in [
+        &["--allow-empty-tags"][..],
+        &["--allowEmptyTags"][..],
+        &["-a"][..],
+        &["-ju", "-a"][..],
+    ] {
+        // Act
+        let result = parse(args).map(|args| args.allow_empty_tags);
+
+        // Assert
+        assert_eq!(result, Ok(true), "{args:?}");
+    }
+}
+
+#[test]
+fn writes_verbose_messages_for_the_long_option() {
+    // Act
+    let result = parse(&["--verbose"]).map(|args| args.verbose);
+
+    // Assert
+    assert_eq!(result, Ok(true));
 }

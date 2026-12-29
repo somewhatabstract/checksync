@@ -284,3 +284,115 @@ fn writes_only_the_help_text_when_asked() {
         )
     );
 }
+
+#[test]
+fn starts_tags_with_the_comments_given() {
+    // Arrange
+    let (_dir, cwd) = root(&[
+        ("a.js", "-- sync-start:x 1 b.js\nline\n-- sync-end:x\n"),
+        (
+            "b.js",
+            "-- sync-start:x 102760893 a.js\nline\n-- sync-end:x\n",
+        ),
+    ]);
+
+    // Act
+    let (out, _, code) = run_in(&["checksync", "--comments=-- ;", "a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(
+        (out.ends_with("\n  checksync -c \"-- ;\" -u a.js\n"), code),
+        (true, ExitCode::DesynchronizedBlocks)
+    );
+}
+
+#[test]
+fn finds_the_root_by_the_root_marker_given() {
+    // Arrange
+    let (_dir, cwd) = root(&[]);
+    fs::create_dir(cwd.join("sub")).unwrap();
+    for (name, text) in [IN_SYNC, B, ("marker", "")] {
+        fs::write(cwd.join("sub").join(name), text).unwrap();
+    }
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "-m", "marker", "sub/a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(code, ExitCode::Success);
+}
+
+#[test]
+fn uses_the_default_root_marker_for_an_empty_one() {
+    // Arrange
+    let (_dir, cwd) = root(&[]);
+    fs::create_dir(cwd.join("sub")).unwrap();
+    let a = "// sync-start:x 102760893 sub/b.js\nline\n// sync-end:x\n";
+    let b = "// sync-start:x 102760893 sub/a.js\nline\n// sync-end:x\n";
+    for (name, text) in [("a.js", a), ("b.js", b)] {
+        fs::write(cwd.join("sub").join(name), text).unwrap();
+    }
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "-m", "", "sub/a.js"], Ok(cwd));
+
+    // Assert
+    assert_eq!(code, ExitCode::Success);
+}
+
+#[test]
+fn allows_empty_tags_when_asked() {
+    // Arrange
+    let (_dir, cwd) = root(&[
+        ("a.js", "// sync-start:x 0 b.js\n// sync-end:x\n"),
+        ("b.js", "// sync-start:x 0 a.js\n// sync-end:x\n"),
+    ]);
+
+    // Act
+    let (_, err, _) = run_in(&["checksync", "--allow-empty-tags", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(!err.contains("has no content"));
+}
+
+#[test]
+fn refuses_empty_tags_by_default() {
+    // Arrange
+    let (_dir, cwd) = root(&[
+        ("a.js", "// sync-start:x 0 b.js\n// sync-end:x\n"),
+        ("b.js", "// sync-start:x 0 a.js\n// sync-end:x\n"),
+    ]);
+
+    // Act
+    let (_, err, _) = run_in(&["checksync", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(err.contains("has no content"));
+}
+
+#[test]
+fn writes_the_exit_code_last_when_verbose() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--verbose", "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(out.ends_with("Verbose  Exiting with code 3: DESYNCHRONIZED_BLOCKS\n"));
+}
+
+#[test]
+fn writes_the_exit_code_after_the_version_when_verbose() {
+    // Arrange
+    let (_dir, cwd) = root(&[]);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--version", "--verbose"], Ok(cwd));
+
+    // Assert
+    assert_eq!(
+        out,
+        format!("{VERSION}\nVerbose  Exiting with code 0: SUCCESS\n")
+    );
+}

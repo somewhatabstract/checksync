@@ -76,6 +76,12 @@ impl<O: Write, E: Write> Logger<O, E> {
         }
     }
 
+    /// Returns this logger, writing verbose messages only when `verbose` is `true`.
+    #[must_use]
+    pub fn with_verbose(self, verbose: bool) -> Self {
+        Self { verbose, ..self }
+    }
+
     /// Turns on annotations, as GitHub Actions workflow commands written to standard output.
     ///
     /// `workspace` is the folder the repository is checked out into, which
@@ -339,6 +345,18 @@ mod tests {
     fn writes_a_labeled_verbose_message_when_verbose() {
         // Arrange
         let mut log = logger(true);
+
+        // Act
+        log.verbose(&message);
+
+        // Assert
+        assert_eq!(streams(log), ("Verbose  a\n".to_owned(), String::new()));
+    }
+
+    #[test]
+    fn writes_verbose_messages_once_turned_on() {
+        // Arrange
+        let mut log = logger(false).with_verbose(true);
 
         // Act
         log.verbose(&message);
