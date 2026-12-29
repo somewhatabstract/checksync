@@ -10,11 +10,12 @@ pub(super) enum Flag {
     Version,
     AllowEmptyTags,
     Verbose,
+    PrintConfig,
 }
 
 impl Flag {
     /// Each boolean option, with its long names and its letters.
-    const ALL: [(Self, &'static [&'static str], &'static [char]); 7] = [
+    const ALL: [(Self, &'static [&'static str], &'static [char]); 8] = [
         (Self::Json, &["json"], &['j']),
         (Self::UpdateTags, &["update-tags", "updateTags"], &['u']),
         (Self::DryRun, &["dry-run", "dryRun"], &['n']),
@@ -26,6 +27,7 @@ impl Flag {
             &['a'],
         ),
         (Self::Verbose, &["verbose"], &[]),
+        (Self::PrintConfig, &["print-config", "printConfig"], &[]),
     ];
 
     /// Returns the option with a long name, if one has it.

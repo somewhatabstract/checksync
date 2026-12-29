@@ -651,3 +651,108 @@ fn refuses_a_root_folder_with_a_root_marker() {
     // Assert
     assert_eq!(code, ExitCode::UnknownArgs);
 }
+
+#[test]
+fn prints_the_settings_of_the_configuration_file_when_asked() {
+    // Arrange
+    let (_dir, root) = configured_root(r#"{"comments": ["--"]}"#);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--print-config"], Ok(root));
+
+    // Assert
+    assert!(
+        out.contains("\n    \"comments\": [\n        \"--\"\n    ],\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn prints_the_settings_the_command_line_gives_over_the_configuration_file() {
+    // Arrange
+    let (_dir, root) = configured_root(r#"{"json": false}"#);
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--print-config", "--json"], Ok(root));
+
+    // Assert
+    assert!(out.contains("\n    \"json\": true,\n"), "{out}");
+}
+
+#[test]
+fn does_not_check_when_printing_the_settings() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--print-config"], Ok(root));
+
+    // Assert
+    assert!(!out.contains("Mismatch"), "{out}");
+}
+
+#[test]
+fn succeeds_when_printing_the_settings() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "--print-config"], Ok(root));
+
+    // Assert
+    assert_eq!(code, ExitCode::Success);
+}
+
+#[test]
+fn prints_only_the_settings_when_verbose() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--print-config", "--verbose"], Ok(root));
+
+    // Assert
+    assert!(out.starts_with('{') && out.ends_with("}\n"), "{out}");
+}
+
+#[test]
+fn prints_the_root_folder_given_relative_to_the_run_folder() {
+    // Arrange
+    let (_dir, root) = configured_root("{}");
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--print-config", "--root", "sub"], Ok(root));
+
+    // Assert
+    assert!(out.contains("\n    \"root\": \"sub\",\n"), "{out}");
+}
+
+#[test]
+fn prints_the_migration_mode_given_over_the_configuration_file() {
+    // Arrange
+    let mapping = r#"{"to": "https://x.test/", "from": ["sub/"]}"#;
+    let (_dir, root) = configured_root(&format!(
+        r#"{{"migration": {{"mode": "missing", "mappings": [{mapping}]}}}}"#
+    ));
+
+    // Act
+    let (out, _, _) = run_in(
+        &["checksync", "--print-config", "--migrate", "all"],
+        Ok(root),
+    );
+
+    // Assert
+    assert!(out.contains("\"mode\": \"all\""), "{out}");
+}
+
+#[test]
+fn reports_a_configuration_file_that_cannot_be_used_when_printing_the_settings() {
+    // Arrange
+    let (_dir, root) = configured_root(r#"{"nope": true}"#);
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "--print-config"], Ok(root));
+
+    // Assert
+    assert_eq!(code, ExitCode::BadConfig);
+}
