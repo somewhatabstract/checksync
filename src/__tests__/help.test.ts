@@ -77,7 +77,7 @@ Arguments
 
     --comments,-c      A string containing space-separated tokens that
                        indicate the start of lines where tags appear.
-                       Defaults to "// {/*".
+                       Defaults to "// # {/*".
 
     --config           Path to a JSON file containing configuration options.
                        When not specified, checksync will look for a config

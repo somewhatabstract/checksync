@@ -182,7 +182,7 @@ Example:
 `;
 
 export default function logHelp(log: ILog) {
-    const regexHeaders = new RegExp(/#+\s+([^\n]*)/gi);
+    const regexHeaders = new RegExp(/^#+\s+([^\n]*)/gm);
     const regexCode = new RegExp(/(\s*)`([^`]*)`/gi);
 
     // Parse text from markdown into formatted text.
