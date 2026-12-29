@@ -1,4 +1,4 @@
-import * as Ancesdir from "ancesdir";
+import * as ClosestFolderWith from "../closest-folder-with";
 import * as FS from "fs";
 import path from "path";
 import normalizeSeparators from "../normalize-separators";
@@ -9,7 +9,7 @@ import findConfigurationFile, {
 } from "../find-configuration-file";
 
 jest.mock("fs");
-jest.mock("ancesdir");
+jest.mock("../closest-folder-with");
 
 describe("#findConfigurationFile", () => {
     it("should look relative to the root based on the current directory", async () => {
@@ -17,7 +17,7 @@ describe("#findConfigurationFile", () => {
         const NullLogger = new Logger(null, true);
         jest.spyOn(process, "cwd").mockReturnValue("/");
         const ancesdirSpy = jest
-            .spyOn(Ancesdir, "closesdir")
+            .spyOn(ClosestFolderWith, "default")
             .mockReturnValue("/");
 
         // Act
@@ -34,7 +34,7 @@ describe("#findConfigurationFile", () => {
             const NullLogger = new Logger(null, true);
             jest.spyOn(process, "cwd").mockReturnValue("/");
             const existsSpy = jest.spyOn(FS, "existsSync");
-            jest.spyOn(Ancesdir, "closesdir").mockReturnValue("/");
+            jest.spyOn(ClosestFolderWith, "default").mockReturnValue("/");
 
             // Act
             await findConfigurationFile("root", NullLogger);
@@ -49,7 +49,7 @@ describe("#findConfigurationFile", () => {
         const NullLogger = new Logger(null, true);
         jest.spyOn(process, "cwd").mockReturnValue("/");
         jest.spyOn(FS, "existsSync").mockReturnValue(true);
-        jest.spyOn(Ancesdir, "closesdir").mockReturnValue("/");
+        jest.spyOn(ClosestFolderWith, "default").mockReturnValue("/");
 
         // Act
         const result = normalizeSeparators(
@@ -65,7 +65,7 @@ describe("#findConfigurationFile", () => {
             // Arrange
             const NullLogger = new Logger(null, true);
             jest.spyOn(process, "cwd").mockReturnValue("/gramps/parent/cwd");
-            jest.spyOn(Ancesdir, "closesdir")
+            jest.spyOn(ClosestFolderWith, "default")
                 .mockImplementationOnce(() => {
                     throw new Error(
                         "First call is the root marker search, and we want that to fail in this test case",
@@ -87,7 +87,7 @@ describe("#findConfigurationFile", () => {
             // Arrange
             const NullLogger = new Logger(null, true);
             jest.spyOn(process, "cwd").mockReturnValue("/gramps/parent/cwd");
-            jest.spyOn(Ancesdir, "closesdir").mockImplementation(() => {
+            jest.spyOn(ClosestFolderWith, "default").mockImplementation(() => {
                 throw new Error("We never want this to find anything");
             });
 

@@ -1,9 +1,8 @@
 import fs from "fs";
 import path from "path";
 
-import {closesdir} from "ancesdir";
-
 import {ILog} from "./types";
+import closestFolderWith from "./closest-folder-with";
 
 export const checkSyncRcNames = [".checksyncrc", ".checksyncrc.json"] as const;
 
@@ -21,7 +20,7 @@ export default function findConfigurationFile(
     // Let's look for the root marker relative to our current working directory
     // and see if there's one adjacent to it.
     try {
-        const rootPath = closesdir(process.cwd(), rootMarker);
+        const rootPath = closestFolderWith(process.cwd(), rootMarker);
         for (const rcPath of checkSyncRcNames.map((rc) =>
             path.join(rootPath, rc),
         )) {
@@ -47,10 +46,8 @@ export default function findConfigurationFile(
     const closestRCPath = checkSyncRcNames
         .map((rc) => {
             try {
-                // Could be in the working directory too, so we add a fake child
-                // to the path that ancesdir will cut off to start the search
-                // in parent locations, which will then be the cwd.
-                return path.join(closesdir(process.cwd(), rc), rc);
+                // Could be in the working directory too.
+                return path.join(closestFolderWith(process.cwd(), rc), rc);
             } catch (e: any) {
                 return "";
             }

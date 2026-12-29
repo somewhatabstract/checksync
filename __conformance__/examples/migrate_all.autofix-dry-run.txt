@@ -3,10 +3,14 @@ exit code: 0
 --- stdout ---
 Info     DRY-RUN: Files will not be modified
 Fix      __examples__/migrate_all/example-1.js:3
-Updated checksum for sync-tag 'migrate_all' referencing '__examples__/migrate_all/example-2.js:3' from 12345 to 770446101.
+Migrated sync-tag 'migrate_all'
+Target changed from '__examples__/migrate_all/example-2.js' to 'https://example.com/2/example-2.js'
+Checksum updated from 12345 to 60104996
 
 Fix      __examples__/migrate_all/example-2.js:3
-Updated checksum for sync-tag 'migrate_all' referencing '__examples__/migrate_all/example-1.js:3' from 12345 to 770446101.
+Migrated sync-tag 'migrate_all'
+Target changed from '__examples__/migrate_all/example-1.js' to 'https://example.com/2/example-1.js'
+Checksum updated from 12345 to 60367141
 
 
 2 file(s) would have been fixed.

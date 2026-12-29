@@ -1,21 +1,5 @@
 args: ["--json","__examples__/excluded/**"]
-exit code: 2
+exit code: 1
 --- stdout ---
-{
-    "files": {
-        "__examples__/excluded/exclude_me.js": [
-            {
-                "code": "malformed-start-tag",
-                "location": {
-                    "line": 1
-                },
-                "markerID": null,
-                "reason": "Malformed sync-start: format should be 'sync-start:<label> [checksum] <filename> <optional_comment_end>'"
-            }
-        ]
-    },
-    "launchString": "checksync -u ",
-    "version": "0.0.0"
-}
 --- stderr ---
-Error    🛑  Unfixable errors found. Fix the errors and try again.
+Error    No matching files

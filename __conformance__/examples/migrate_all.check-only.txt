@@ -1,13 +1,11 @@
 args: ["--migrate","all","__examples__/migrate_all/**"]
 exit code: 3
 --- stdout ---
-Mismatch __examples__/migrate_all/example-1.js:3
-Looks like you changed the target content for sync-tag 'migrate_all' in '__examples__/migrate_all/example-2.js:3'
-Make sure you've made corresponding changes in the source file, if necessary (12345 != 770446101)
+Migrate  __examples__/migrate_all/example-1.js:3
+Recommended migration to remote target 'https://example.com/2/example-2.js' and update checksum to 60104996.
 
-Mismatch __examples__/migrate_all/example-2.js:3
-Looks like you changed the target content for sync-tag 'migrate_all' in '__examples__/migrate_all/example-1.js:3'
-Make sure you've made corresponding changes in the source file, if necessary (12345 != 770446101)
+Migrate  __examples__/migrate_all/example-2.js:3
+Recommended migration to remote target 'https://example.com/2/example-1.js' and update checksum to 60367141.
 
 
 🛠  Desynchronized blocks detected. Check them and update as required before resynchronizing:
