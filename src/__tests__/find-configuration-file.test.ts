@@ -1,4 +1,4 @@
-import * as ClosestFolderWith from "../closest-folder-with";
+import * as Ancesdir from "ancesdir";
 import * as FS from "fs";
 import path from "path";
 import normalizeSeparators from "../normalize-separators";
@@ -9,7 +9,7 @@ import findConfigurationFile, {
 } from "../find-configuration-file";
 
 jest.mock("fs");
-jest.mock("../closest-folder-with");
+jest.mock("ancesdir");
 
 describe("#findConfigurationFile", () => {
     it("should look relative to the root based on the current directory", async () => {
@@ -17,7 +17,7 @@ describe("#findConfigurationFile", () => {
         const NullLogger = new Logger(null, true);
         jest.spyOn(process, "cwd").mockReturnValue("/");
         const ancesdirSpy = jest
-            .spyOn(ClosestFolderWith, "default")
+            .spyOn(Ancesdir, "closesdir")
             .mockReturnValue("/");
 
         // Act
@@ -34,7 +34,7 @@ describe("#findConfigurationFile", () => {
             const NullLogger = new Logger(null, true);
             jest.spyOn(process, "cwd").mockReturnValue("/");
             const existsSpy = jest.spyOn(FS, "existsSync");
-            jest.spyOn(ClosestFolderWith, "default").mockReturnValue("/");
+            jest.spyOn(Ancesdir, "closesdir").mockReturnValue("/");
 
             // Act
             await findConfigurationFile("root", NullLogger);
@@ -49,7 +49,7 @@ describe("#findConfigurationFile", () => {
         const NullLogger = new Logger(null, true);
         jest.spyOn(process, "cwd").mockReturnValue("/");
         jest.spyOn(FS, "existsSync").mockReturnValue(true);
-        jest.spyOn(ClosestFolderWith, "default").mockReturnValue("/");
+        jest.spyOn(Ancesdir, "closesdir").mockReturnValue("/");
 
         // Act
         const result = normalizeSeparators(
@@ -60,12 +60,40 @@ describe("#findConfigurationFile", () => {
         expect(result).toBe("/.checksyncrc");
     });
 
+    it("should find the configuration when run in the folder checksync is installed in", () => {
+        // Arrange
+        // checksync's bundle includes ancesdir, so to ancesdir, checksync's
+        // folder is its own package folder. In this test, that's the folder
+        // ancesdir is installed in.
+        const NullLogger = new Logger(null, true);
+        const {closesdir} = jest.requireActual<typeof Ancesdir>("ancesdir");
+        const ownFolder = path.dirname(
+            path.dirname(require.resolve("ancesdir")),
+        );
+        const configPath = path.join(ownFolder, ".checksyncrc.json");
+        const existingPaths = [
+            path.join(ownFolder, "package.json"),
+            configPath,
+        ];
+        jest.spyOn(process, "cwd").mockReturnValue(ownFolder);
+        jest.spyOn(FS, "existsSync").mockImplementation((candidate) =>
+            existingPaths.includes(String(candidate)),
+        );
+        jest.spyOn(Ancesdir, "closesdir").mockImplementation(closesdir);
+
+        // Act
+        const result = findConfigurationFile(undefined, NullLogger);
+
+        // Assert
+        expect(result).toBe(configPath);
+    });
+
     describe("when no root-relative configuration exists", () => {
         it("should return the configuration that is closest to the current working directory", async () => {
             // Arrange
             const NullLogger = new Logger(null, true);
             jest.spyOn(process, "cwd").mockReturnValue("/gramps/parent/cwd");
-            jest.spyOn(ClosestFolderWith, "default")
+            jest.spyOn(Ancesdir, "closesdir")
                 .mockImplementationOnce(() => {
                     throw new Error(
                         "First call is the root marker search, and we want that to fail in this test case",
@@ -87,7 +115,7 @@ describe("#findConfigurationFile", () => {
             // Arrange
             const NullLogger = new Logger(null, true);
             jest.spyOn(process, "cwd").mockReturnValue("/gramps/parent/cwd");
-            jest.spyOn(ClosestFolderWith, "default").mockImplementation(() => {
+            jest.spyOn(Ancesdir, "closesdir").mockImplementation(() => {
                 throw new Error("We never want this to find anything");
             });
 
