@@ -80,6 +80,8 @@ Where:
                            `.checksyncrc.json`
                            `checksync.json`
 
+                       If `--root` is given, that folder is searched first.
+
                        Paths within the config file are resolved relative to
                        the location of the config file.
 
@@ -158,6 +160,8 @@ of the values are optional (defaults apply per the corresponding CLI arguments).
 Arguments supplied along with a configuration file will override the
 configuration file.
 
+`--root` and `--root-marker` each override both `root` and `rootMarker`.
+
     `allowEmptyTags`      Equivalent to using the `--allow-empty-tags` option.
 
     `autoFix`             Equivalent to using the `--update-tags` option.
@@ -178,6 +182,10 @@ configuration file.
                         end of the command line.
 
     `rootMarker`          Equivalent to using the `--root-marker` option.
+
+    `root`                Equivalent to using the `--root` option, except
+                        relative to the configuration file. Cannot be used
+                        with `rootMarker`.
 
 Example:
     `{

@@ -74,15 +74,19 @@ pub struct GivenOptions {
 /// folder when `cwd` isn't inside it. A migration needs the configuration
 /// file's mappings, and `given.migrate` only changes which tags it applies
 /// to. A root folder in `given`, relative to `cwd`, replaces the root
-/// marker, and the configuration file is looked for there first. Each step
-/// is written to `log` as a verbose message.
+/// marker, and the configuration file is looked for there first. The
+/// configuration file's root folder, relative to its own folder, is used
+/// only when `given` has neither a root folder nor a root marker, and it
+/// too replaces the root marker. Each step is written to `log` as a verbose
+/// message.
 ///
 /// # Errors
 ///
 /// Returns [`ExitCode::Catastrophic`], after writing an error to `log`, when
-/// the root folder doesn't exist or isn't a folder, and
-/// [`ExitCode::BadConfig`] when the configuration file can't be used, after
-/// writing its problems to `log`.
+/// the root folder given doesn't exist or isn't a folder, and
+/// [`ExitCode::BadConfig`] when the configuration file can't be used or its
+/// root folder doesn't exist or isn't a folder, after writing its problems
+/// to `log`.
 pub fn resolve_options(
     given: GivenOptions,
     cwd: &Path,
@@ -119,6 +123,15 @@ pub fn resolve_options(
         (globs, _) if !globs.is_empty() => globs,
         (_, Some(globs)) => globs,
         (_, None) => default_include_globs(cwd, &run_folder),
+    };
+    // A root folder or marker given replaces the configuration file's root
+    // folder, which is relative to the file's folder.
+    let root = match (root, config.root) {
+        (None, Some(config_root)) if root_marker.is_none() => {
+            let folder = run_folder.join(&config_root);
+            Some(root_folder(&folder, &run_folder, log).map_err(|_| ExitCode::BadConfig)?)
+        }
+        (root, _) => root,
     };
     let migration = config.migration.map(|migration| MigrationOptions {
         mode: given.migrate.unwrap_or(migration.mode),

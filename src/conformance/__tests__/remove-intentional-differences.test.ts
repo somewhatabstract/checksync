@@ -81,7 +81,7 @@ describe("#removeIntentionalDifferences", () => {
         expect(stdout).toBe('{\n    "version": "12.0.0"\n}\n');
     });
 
-    it.each(["--print-config", "--root"])(
+    it.each(["--print-config", "--root", "root"])(
         "should remove the help for %s, which only the Rust has",
         (option) => {
             // Arrange
@@ -101,6 +101,52 @@ describe("#removeIntentionalDifferences", () => {
             );
         },
     );
+
+    it("should keep the help for rootMarker", () => {
+        // Arrange
+        const stdout =
+            "    rootMarker          The marker.\n\n" +
+            "    root                The folder.\n\n";
+        const result = {exitCode: 0, stdout, stderr: ""};
+
+        // Act
+        const removed = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(removed.stdout).toBe("    rootMarker          The marker.\n\n");
+    });
+
+    it("should remove the help line saying the --root folder is searched first", () => {
+        // Arrange
+        const paths = `${" ".repeat(23)}Paths within the config file\n`;
+        const result = {
+            exitCode: 0,
+            stdout: `${" ".repeat(23)}If --root is given, that folder is searched first.\n\n${paths}`,
+            stderr: "",
+        };
+
+        // Act
+        const {stdout} = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(stdout).toBe(paths);
+    });
+
+    it("should remove the help line saying --root and --root-marker override the config", () => {
+        // Arrange
+        const options = "    allowEmptyTags\n";
+        const result = {
+            exitCode: 0,
+            stdout: `--root and --root-marker each override both root and rootMarker.\r\n\r\n${options}`,
+            stderr: "",
+        };
+
+        // Act
+        const {stdout} = removeIntentionalDifferences(result);
+
+        // Assert
+        expect(stdout).toBe(options);
+    });
 
     it("should remove the plain JSON name from the configuration file names in the help", () => {
         // Arrange

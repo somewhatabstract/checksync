@@ -315,13 +315,27 @@ export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
     },
     {
         description:
-            "The Rust checksync's help describes `--print-config` and " +
-            "`--root` (#2315), options it adds, each as a block of lines " +
-            "that ends in a blank line.",
+            "The Rust checksync's help describes `--print-config`, " +
+            "`--root` (#2315) and the `root` configuration key, which it " +
+            "adds, each as a block of lines that ends in a blank line.",
         remove: (result) => ({
             ...result,
             stdout: result.stdout.replace(
-                /^ {4}--(?:print-config|root) {2,}.*\r?\n(?: {10,}.*\r?\n)*\r?\n/gm,
+                /^ {4}(?:--print-config|--root|root) {2,}.*\r?\n(?: {10,}.*\r?\n)*\r?\n/gm,
+                "",
+            ),
+        }),
+    },
+    {
+        description:
+            "The Rust checksync's help says that config discovery looks in " +
+            "the `--root` folder first, and that `--root` and " +
+            "`--root-marker` each override both `root` and `rootMarker`, " +
+            "each as a line followed by a blank line (#2802).",
+        remove: (result) => ({
+            ...result,
+            stdout: result.stdout.replace(
+                /^(?: {23}If --root is given, that folder is searched first\.|--root and --root-marker each override both root and rootMarker\.)\r?\n\r?\n/gm,
                 "",
             ),
         }),
