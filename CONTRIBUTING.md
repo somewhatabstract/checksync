@@ -22,10 +22,10 @@ To work in the `checksync` repository, follow these steps:
 
 1. Clone the repository
    `git clone git@github.com:somewhatabstract/checksync.git`
-2. Install `pnpm`
-   - `corepack enable pnpm`
-   - `corepack prepare pnpm --activate`
-3. Run `pnpm install` to install the dependencies
+2. Install [🔗mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell. It manages the versions of Node, `pnpm` and Rust that we use.
+3. In the repository, run `mise trust` and then `mise install` to install Node and `pnpm`
+4. Run `pnpm install` to install the dependencies
+5. If you're working on the Rust code, run `mise install` in the `rust` folder too. That installs the Rust version from `rust/rust-toolchain.toml`, which `mise` only sees from inside that folder.
 
 You can now work on `checksync`. We prefer [🔗Visual Studio Code](https://code.visualstudio.com/) as our development environment (it's cross-platform and awesome), but please use what you feel comfortable with (we'll even forgive you for using vim).
 

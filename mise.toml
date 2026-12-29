@@ -1,0 +1,8 @@
+min_version = "2026.8.11"
+
+[tools]
+node = "24"
+
+# The pnpm and Rust versions stay in package.json and rust-toolchain.toml.
+[settings]
+idiomatic_version_file_enable_tools = ["pnpm", "rust"]
