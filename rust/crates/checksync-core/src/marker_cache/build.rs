@@ -90,6 +90,7 @@ mod tests {
             comments: vec!["//".to_owned()],
             allow_empty_tags: false,
             root_marker: None,
+            root: None,
             migration: None,
             json: false,
             auto_fix: AutoFix::Off,

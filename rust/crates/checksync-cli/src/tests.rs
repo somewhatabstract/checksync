@@ -623,3 +623,31 @@ fn fails_for_a_folder_that_does_not_exist() {
     // Assert
     assert_eq!(code, ExitCode::Catastrophic);
 }
+
+#[test]
+fn makes_tag_paths_relative_to_the_root_folder_given() {
+    // Arrange
+    let (_dir, root) = root(&[]);
+    fs::create_dir(root.join("lib")).unwrap();
+    for (name, text) in [IN_SYNC, B] {
+        fs::write(root.join("lib").join(name), text).unwrap();
+    }
+
+    // Act
+    let (out, _, _) = run_in(&["checksync", "--root", "lib", "lib/*.js"], Ok(root));
+
+    // Assert
+    assert_eq!(out, "🎉  Everything is in sync!\n");
+}
+
+#[test]
+fn refuses_a_root_folder_with_a_root_marker() {
+    // Arrange
+    let (_dir, root) = root(&[]);
+
+    // Act
+    let (_, _, code) = run_in(&["checksync", "--root", ".", "-m", ".git"], Ok(root));
+
+    // Assert
+    assert_eq!(code, ExitCode::UnknownArgs);
+}

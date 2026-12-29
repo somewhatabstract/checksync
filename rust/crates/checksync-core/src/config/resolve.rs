@@ -1,10 +1,12 @@
 //! Combining the command line's options with a configuration file's.
 
+use std::io;
 use std::path::{Path, PathBuf};
 
 use super::{ConfigFile, find_config_file};
 use crate::exit_code::ExitCode;
 use crate::glob::path_to_pattern;
+use crate::marker_cache::real_path;
 use crate::migration::{MigrationMode, MigrationOptions};
 use crate::node_path::{node_normalize, node_relative};
 use crate::options::Options;
@@ -49,6 +51,9 @@ pub struct GivenOptions {
     pub update_tags: Option<bool>,
     /// Whether to only report the fixes that would be made.
     pub dry_run: Option<bool>,
+    /// The root folder of sync-tag paths, relative to the working folder,
+    /// which replaces the root marker.
+    pub root: Option<PathBuf>,
     /// Which tags the configuration file's migration applies to.
     pub migrate: Option<MigrationMode>,
     /// The file to write the marker cache to, which is empty for the default.
@@ -68,12 +73,16 @@ pub struct GivenOptions {
 /// below `cwd` is checked, or every file below the configuration file's
 /// folder when `cwd` isn't inside it. A migration needs the configuration
 /// file's mappings, and `given.migrate` only changes which tags it applies
-/// to. Each step is written to `log` as a verbose message.
+/// to. A root folder in `given`, relative to `cwd`, replaces the root
+/// marker, and the configuration file is looked for there first. Each step
+/// is written to `log` as a verbose message.
 ///
 /// # Errors
 ///
-/// Returns [`ExitCode::BadConfig`] when the configuration file can't be
-/// used, after writing its problems to `log`.
+/// Returns [`ExitCode::Catastrophic`], after writing an error to `log`, when
+/// the root folder doesn't exist or isn't a folder, and
+/// [`ExitCode::BadConfig`] when the configuration file can't be used, after
+/// writing its problems to `log`.
 pub fn resolve_options(
     given: GivenOptions,
     cwd: &Path,
@@ -81,8 +90,13 @@ pub fn resolve_options(
 ) -> Result<(Options, PathBuf), ExitCode> {
     // An empty marker would name every folder, so it means the default.
     let root_marker = given.root_marker.filter(|marker| !marker.is_empty());
+    // An empty root folder isn't given, as an empty marker isn't.
+    let root = match given.root.filter(|root| !root.as_os_str().is_empty()) {
+        Some(root) => Some(root_folder(&root, cwd, log)?),
+        None => None,
+    };
     let config_path = match given.config {
-        ConfigSource::Find => find_config_file(cwd, root_marker.as_deref(), log),
+        ConfigSource::Find => find_config_file(cwd, root.as_deref(), root_marker.as_deref(), log),
         ConfigSource::File(path) => {
             if !path.as_os_str().is_empty() {
                 log.verbose(&|| Some(format!("Using --config file: {}", path.display())));
@@ -112,7 +126,12 @@ pub fn resolve_options(
     });
     let mut options = Options::new(Vec::new())
         .with_json(given.json.or(config.json).unwrap_or(false))
-        .with_root_marker(root_marker.or(config.root_marker))
+        // A root folder replaces the root marker.
+        .with_root_marker(
+            root_marker
+                .or(config.root_marker)
+                .filter(|_| root.is_none()),
+        )
         .with_allow_empty_tags(
             given
                 .allow_empty_tags
@@ -123,7 +142,8 @@ pub fn resolve_options(
             given.update_tags.or(config.auto_fix).unwrap_or(false),
             given.dry_run.or(config.dry_run).unwrap_or(false),
         )
-        .with_output_cache(given.output_cache);
+        .with_output_cache(given.output_cache)
+        .with_root(root);
     if let Some(comments) = given.comments.or(config.comments) {
         options = options.with_comments(comments);
     }
@@ -139,6 +159,34 @@ pub fn resolve_options(
         ..options
     };
     Ok((options, run_folder))
+}
+
+/// Returns the absolute path of the root folder `root`, with its links
+/// resolved.
+///
+/// A relative `root` is relative to `cwd`.
+///
+/// # Errors
+///
+/// Returns [`ExitCode::Catastrophic`], after writing an error to `log`, when
+/// `root` doesn't exist or isn't a folder.
+fn root_folder(root: &Path, cwd: &Path, log: &mut dyn Log) -> Result<PathBuf, ExitCode> {
+    let folder = cwd.join(root);
+    real_path(&folder)
+        .and_then(|resolved| {
+            if resolved.is_dir() {
+                Ok(resolved)
+            } else {
+                Err(io::Error::new(io::ErrorKind::NotADirectory, "not a folder"))
+            }
+        })
+        .map_err(|error| {
+            log.error(&format!(
+                "Unable to use the root folder {}: {error}",
+                root.display()
+            ));
+            ExitCode::Catastrophic
+        })
 }
 
 /// Returns the absolute path of the folder holding the configuration file

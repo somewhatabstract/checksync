@@ -8,7 +8,6 @@ use crate::js::js_object_keys;
 use crate::migration::MigrationMode;
 use crate::node_path::node_relative;
 use crate::options::Options;
-use crate::relative_path::root_relative_path;
 use crate::separators::normalize_separators;
 use crate::types::{Marker, RootMarkerError, Target, TargetType};
 
@@ -305,7 +304,7 @@ fn migration(options: &Options, target: &Target) -> Result<Option<Migration>, Ro
 /// Returns the [`RootMarkerError`] when the target is a local file whose root
 /// can't be found.
 fn root_relative_target(options: &Options, target: &Target) -> Result<String, RootMarkerError> {
-    let path = root_relative_path(Path::new(&target.target), options.root_marker.as_deref())?;
+    let path = options.root_relative(Path::new(&target.target))?;
     Ok(normalize_separators(&path.to_string_lossy()))
 }
 

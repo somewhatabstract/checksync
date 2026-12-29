@@ -91,6 +91,7 @@ impl Args {
             Text::Ignore => self.ignore = value,
             Text::IgnoreFiles => self.ignore_files = value,
             Text::Cwd => self.cwd = value,
+            Text::Root => self.root = value,
             Text::Config => {
                 self.config = value.map_or(ConfigSource::Skip, |path| {
                     ConfigSource::File(PathBuf::from(path))
@@ -158,6 +159,8 @@ pub(crate) struct Args {
     pub(crate) config: ConfigSource,
     /// The folder to work in, as `--cwd` gives it.
     pub(crate) cwd: Option<String>,
+    /// The root folder of sync-tag paths, as `--root` gives it.
+    pub(crate) root: Option<String>,
 }
 
 /// Returns what a command line asks for.
@@ -168,7 +171,7 @@ pub(crate) struct Args {
 /// (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help` (`-h` or
 /// `-?`), `--version`, `--allow-empty-tags` (`-a`) and `--verbose`, and the
 /// strings `--comments` (`-c`), `--root-marker` (`-m`), `--ignore` (`-i`),
-/// `--ignore-files`, `--config`, `--cwd`, `--output-cache` (`-o`) and
+/// `--ignore-files`, `--config`, `--cwd`, `--root`, `--output-cache` (`-o`) and
 /// `--migrate`. A boolean option takes `true` or `false`: after `=`, or as
 /// the next argument, and `--no-` before its name turns it off. Dashed names
 /// also have their camel case alias, such as `--updateTags`, and a letter
@@ -187,7 +190,8 @@ pub(crate) struct Args {
 /// `.x` as their value.
 ///
 /// When `--comments`, `--root-marker`, `--ignore`, `--ignore-files`,
-/// `--config` or `--cwd` is given more than once, the last value is used.
+/// `--config`, `--cwd` or `--root` is given more than once, the last value is
+/// used.
 /// `--no-ignore-files` uses no ignore files, `--no-config` uses no
 /// configuration file, and `--no-` before the others' names leaves the
 /// option unset, so the configuration file or the default decides. When
@@ -204,6 +208,8 @@ pub(crate) struct Args {
 /// with `--help` or `--version`, on or off. Of `--output-cache` and
 /// `--migrate`, the one given first is named, and of the options it
 /// conflicts with, the first in that order.
+/// It also returns [`ArgsError::Conflict`] when `--root` and
+/// `--root-marker` are both given, and neither is empty.
 pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, ArgsError> {
     let mut parsed = Args::default();
     let mut globs = IndexSet::new();
@@ -280,6 +286,14 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             .map(|&(_, with)| (option.name(), with))
     }) {
         return Err(ArgsError::Conflict { option, with });
+    }
+    // An empty root folder or marker isn't given.
+    let given = |value: &Option<String>| value.as_deref().is_some_and(|value| !value.is_empty());
+    if given(&parsed.root) && given(&parsed.root_marker) {
+        return Err(ArgsError::Conflict {
+            option: "root",
+            with: "rootMarker",
+        });
     }
     parsed.globs = globs.into_iter().collect();
     parsed.migrate = migrate;

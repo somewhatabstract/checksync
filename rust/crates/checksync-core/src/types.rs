@@ -183,6 +183,13 @@ pub(crate) enum RootMarkerError {
         /// The path the search started from.
         from: PathBuf,
     },
+    /// The path isn't inside the root folder that was given.
+    OutsideRoot {
+        /// The root folder.
+        root: PathBuf,
+        /// The path that isn't inside it.
+        from: PathBuf,
+    },
 }
 
 impl fmt::Display for RootMarkerError {
@@ -197,6 +204,12 @@ impl fmt::Display for RootMarkerError {
                 f,
                 "Could not find marker, \"{marker}\", from given starting location \"{}\"",
                 from.display()
+            ),
+            Self::OutsideRoot { root, from } => write!(
+                f,
+                "\"{}\" is not inside the root folder \"{}\"",
+                from.display(),
+                root.display()
             ),
         }
     }
@@ -226,6 +239,21 @@ mod tests {
             result,
             "Could not find marker, \".root\", from given starting location \"/a/b\""
         );
+    }
+
+    #[test]
+    fn describes_a_path_outside_the_root_folder() {
+        // Arrange
+        let error = RootMarkerError::OutsideRoot {
+            root: PathBuf::from("/r"),
+            from: PathBuf::from("/x/a.js"),
+        };
+
+        // Act
+        let result = error.to_string();
+
+        // Assert
+        assert_eq!(result, "\"/x/a.js\" is not inside the root folder \"/r\"");
     }
 
     #[test]

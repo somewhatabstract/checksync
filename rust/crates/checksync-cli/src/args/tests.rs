@@ -1388,3 +1388,42 @@ fn works_in_the_current_folder_for_the_negated_folder_option() {
     // Assert
     assert_eq!(result, Ok(None));
 }
+
+#[test]
+fn takes_the_root_folder_given() {
+    // Act
+    let result = parse(&["--root", "src"]).map(|args| args.root);
+
+    // Assert
+    assert_eq!(result, Ok(Some("src".to_owned())));
+}
+
+#[test]
+fn refuses_a_root_folder_with_a_root_marker() {
+    // Act
+    let result = message(&["--root", "src", "-m", ".git"]);
+
+    // Assert
+    assert_eq!(
+        result,
+        "Arguments root and rootMarker are mutually exclusive"
+    );
+}
+
+#[test]
+fn allows_a_root_folder_with_a_negated_root_marker() {
+    // Act
+    let result = parse(&["--root", "src", "-m", ".git", "--no-root-marker"]).map(|args| args.root);
+
+    // Assert
+    assert_eq!(result, Ok(Some("src".to_owned())));
+}
+
+#[test]
+fn allows_a_root_folder_with_an_empty_root_marker() {
+    // Act
+    let result = parse(&["--root", "src", "--root-marker="]).map(|args| args.root);
+
+    // Assert
+    assert_eq!(result, Ok(Some("src".to_owned())));
+}
