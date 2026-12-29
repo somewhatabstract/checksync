@@ -6,6 +6,7 @@
 
 mod calc_checksum;
 mod check_sync;
+mod config;
 mod errors;
 mod exit_code;
 mod file_search;
