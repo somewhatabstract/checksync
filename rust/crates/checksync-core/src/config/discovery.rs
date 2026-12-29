@@ -19,10 +19,6 @@ const CONFIG_FILE_NAMES: [&str; 3] = [".checksyncrc", ".checksyncrc.json", "chec
 /// has more than one, `.checksyncrc` wins, then `.checksyncrc.json`, then
 /// `checksync.json`. Each step of the search is written to `log` as a
 /// verbose message.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "configuration files are found in a later change")
-)]
 pub(crate) fn find_config_file(
     cwd: &Path,
     root_marker: Option<&str>,

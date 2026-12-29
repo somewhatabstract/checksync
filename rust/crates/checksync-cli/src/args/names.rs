@@ -58,11 +58,12 @@ pub(super) enum Text {
     RootMarker,
     Ignore,
     IgnoreFiles,
+    Config,
 }
 
 impl Text {
     /// Each such option, with its long names and its letters.
-    const ALL: [(Self, &'static [&'static str], &'static [char]); 4] = [
+    const ALL: [(Self, &'static [&'static str], &'static [char]); 5] = [
         (Self::Comments, &["comments", "c"], &['c']),
         (
             Self::RootMarker,
@@ -71,6 +72,7 @@ impl Text {
         ),
         (Self::Ignore, &["ignore", "i"], &['i']),
         (Self::IgnoreFiles, &["ignore-files", "ignoreFiles"], &[]),
+        (Self::Config, &["config"], &[]),
     ];
 
     /// Returns the option with a long name, if one has it.

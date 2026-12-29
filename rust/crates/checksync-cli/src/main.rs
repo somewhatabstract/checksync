@@ -10,7 +10,7 @@ use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-use checksync_core::{ExitCode, Format, Log, Logger, Options, VERSION};
+use checksync_core::{ExitCode, Format, GivenOptions, Log, Logger, VERSION, resolve_options};
 
 use args::{Args, parse_args};
 use color::use_color;
@@ -48,8 +48,9 @@ fn main() -> std::process::ExitCode {
 /// error, and they're colored when `color` is `true`. When `annotate_from`
 /// is a folder, each problem is also annotated for GitHub Actions, with its
 /// file's path relative to that folder. A relative or empty folder is taken
-/// from the process's working folder, not from `cwd`. With `--json`, nothing
-/// is annotated, since annotations would break the JSON. With `--version`
+/// from the process's working folder, not from `cwd`. With JSON output,
+/// whether `--json` or the configuration file asks for it, nothing is
+/// annotated, since annotations would break the JSON. With `--version`
 /// or `--help`, only the version or the help text is written, to `out`, and
 /// nothing is checked. With `--verbose`, the exit code is written last.
 ///
@@ -77,9 +78,7 @@ fn run(
         }
     };
     log = log.with_verbose(parsed.verbose);
-    // `--json` leaves annotations off: they're written to the standard
-    // output, where they'd break the JSON.
-    if let Some(workspace) = annotate_from.filter(|_| !parsed.json) {
+    if let Some(workspace) = annotate_from {
         log = log.annotating(workspace);
     }
     let code = run_parsed(parsed, cwd, &launched_as, &mut log);
@@ -114,23 +113,33 @@ fn run_parsed(
             return ExitCode::Catastrophic;
         }
     };
-    let mut options = Options::new(parsed.globs)
-        .with_json(parsed.json)
-        // An empty marker would name every folder, so it means the default.
-        .with_root_marker(parsed.root_marker.filter(|marker| !marker.is_empty()))
-        .with_allow_empty_tags(parsed.allow_empty_tags)
-        .with_update_tags(parsed.update_tags, parsed.dry_run)
-        .with_output_cache(parsed.output_cache);
-    if let Some(comments) = parsed.comments {
-        options = options.with_comments(split_list(&comments, ' '));
-    }
-    if let Some(ignore) = parsed.ignore {
-        options = options.with_exclude_globs(split_list(&ignore, ';'));
-    }
-    if let Some(ignore_files) = parsed.ignore_files {
-        options = options.with_ignore_files(split_list(&ignore_files, ';'));
-    }
-    checksync_core::run(&options, &cwd, launched_as, log)
+    let given = GivenOptions {
+        include_globs: parsed.globs,
+        exclude_globs: parsed.ignore.map(|ignore| split_list(&ignore, ';')),
+        ignore_files: parsed.ignore_files.map(|files| split_list(&files, ';')),
+        comments: parsed.comments.map(|comments| split_list(&comments, ' ')),
+        allow_empty_tags: parsed.allow_empty_tags,
+        root_marker: parsed.root_marker,
+        json: parsed.json,
+        update_tags: parsed.update_tags,
+        dry_run: parsed.dry_run,
+        migrate: parsed.migrate,
+        output_cache: parsed.output_cache,
+        config: parsed.config,
+    };
+    let (options, run_folder) = match resolve_options(given, &cwd, log) {
+        Ok(resolved) => resolved,
+        Err(code) => return code,
+    };
+    // A path that checksync was started from is relative to the folder it
+    // started in, which the run may not be in. A bare command name isn't a
+    // path, so it stays as it is.
+    let launched_as = if launched_as.components().count() > 1 {
+        cwd.join(launched_as)
+    } else {
+        launched_as.to_path_buf()
+    };
+    checksync_core::run(&options, &run_folder, &launched_as, log)
 }
 
 /// Returns the items of a list given as one argument, split at `separator`,

@@ -16,6 +16,7 @@ mod compiled_glob;
 #[cfg(test)]
 mod conformance_tests;
 mod hidden_names;
+mod path_pattern;
 mod posix_class;
 #[cfg(test)]
 mod test_support;
@@ -26,6 +27,7 @@ mod units;
 pub(crate) use braces::{BraceExpansionError, expand_braces};
 pub(crate) use compiled_glob::{CompiledGlob, GlobOptions};
 pub(crate) use hidden_names::HiddenNames;
+pub(crate) use path_pattern::path_to_pattern;
 
 /// The options for tests whose results don't depend on them.
 ///

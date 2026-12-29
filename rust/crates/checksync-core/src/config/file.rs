@@ -82,10 +82,6 @@ impl ConfigFile {
     /// Returns [`ConfigError`] when the file can't be read, isn't JSON, isn't
     /// an object, fails the schema, or maps a migration prefix to more than
     /// one replacement.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "configuration files are read in a later change")
-    )]
     pub(crate) fn load(path: &Path, cwd: &Path, log: &mut dyn Log) -> Result<Self, ConfigError> {
         log.verbose(&|| Some(format!("Loading configuration from {}", path.display())));
         let read = |log: &mut dyn Log| -> Result<Self, Vec<String>> {

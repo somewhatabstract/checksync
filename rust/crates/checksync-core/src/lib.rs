@@ -31,7 +31,9 @@ mod tests;
 mod types;
 
 pub use check_sync::run;
+pub use config::{ConfigSource, GivenOptions, resolve_options};
 pub use exit_code::ExitCode;
+pub use migration::MigrationMode;
 pub use options::Options;
 pub use output::{Annotation, Format, Level, Log, Logger};
 pub use release::{VERSION, platform};

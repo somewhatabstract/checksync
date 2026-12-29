@@ -1,4 +1,8 @@
-use super::{Args, ArgsError, Migrate, is_negative_number, is_number, parse_args};
+use std::path::PathBuf;
+
+use checksync_core::{ConfigSource, MigrationMode};
+
+use super::{Args, ArgsError, is_negative_number, is_number, parse_args};
 
 /// Parses `args` as given after the program's path.
 fn parse(args: &[&str]) -> Result<Args, ArgsError> {
@@ -171,7 +175,7 @@ fn checks_without_json_by_default() {
     let result = parse(&args);
 
     // Assert
-    assert_eq!(result.map(|args| args.json), Ok(false));
+    assert_eq!(result.map(|args| args.json.unwrap_or_default()), Ok(false));
 }
 
 #[test]
@@ -187,7 +191,7 @@ fn writes_json_for_the_long_option() {
         result,
         Ok(Args {
             globs: vec!["a.js".to_owned()],
-            json: true,
+            json: Some(true),
             migrate: None,
             ..Args::default()
         })
@@ -203,7 +207,7 @@ fn writes_json_for_the_short_option() {
     let result = parse(&args);
 
     // Assert
-    assert_eq!(result.map(|args| args.json), Ok(true));
+    assert_eq!(result.map(|args| args.json.unwrap_or_default()), Ok(true));
 }
 
 #[test]
@@ -243,8 +247,7 @@ fn migrates_all_tags_with_the_next_argument() {
         result,
         Ok(Args {
             globs: vec!["a.js".to_owned()],
-            json: false,
-            migrate: Some(Migrate::All),
+            migrate: Some(MigrationMode::All),
             ..Args::default()
         })
     );
@@ -259,7 +262,10 @@ fn migrates_missing_tags_with_a_value_after_an_equals_sign() {
     let result = parse(&args);
 
     // Assert
-    assert_eq!(result.map(|args| args.migrate), Ok(Some(Migrate::Missing)));
+    assert_eq!(
+        result.map(|args| args.migrate),
+        Ok(Some(MigrationMode::Missing))
+    );
 }
 
 #[test]
@@ -271,7 +277,10 @@ fn uses_the_last_migrate_value() {
     let result = parse(&args);
 
     // Assert
-    assert_eq!(result.map(|args| args.migrate), Ok(Some(Migrate::Missing)));
+    assert_eq!(
+        result.map(|args| args.migrate),
+        Ok(Some(MigrationMode::Missing))
+    );
 }
 
 #[test]
@@ -422,7 +431,7 @@ fn writes_json_when_the_long_option_is_true() {
     let result = parse(&args);
 
     // Assert
-    assert_eq!(result.map(|args| args.json), Ok(true));
+    assert_eq!(result.map(|args| args.json.unwrap_or_default()), Ok(true));
 }
 
 #[test]
@@ -434,7 +443,7 @@ fn checks_without_json_when_the_long_option_is_false() {
     let result = parse(&args);
 
     // Assert
-    assert_eq!(result.map(|args| args.json), Ok(false));
+    assert_eq!(result.map(|args| args.json.unwrap_or_default()), Ok(false));
 }
 
 #[test]
@@ -447,7 +456,7 @@ fn takes_a_following_false_as_the_json_value() {
 
     // Assert
     assert_eq!(
-        result.map(|args| (args.globs, args.json)),
+        result.map(|args| (args.globs, args.json.unwrap_or_default())),
         Ok((vec!["a.js".to_owned()], false))
     );
 }
@@ -462,7 +471,7 @@ fn takes_a_following_true_as_the_json_value() {
 
     // Assert
     assert_eq!(
-        result.map(|args| (args.globs, args.json)),
+        result.map(|args| (args.globs, args.json.unwrap_or_default())),
         Ok((Vec::new(), true))
     );
 }
@@ -476,7 +485,7 @@ fn checks_without_json_for_the_negated_option() {
     let result = parse(&args);
 
     // Assert
-    assert_eq!(result.map(|args| args.json), Ok(false));
+    assert_eq!(result.map(|args| args.json.unwrap_or_default()), Ok(false));
 }
 
 #[test]
@@ -489,7 +498,10 @@ fn checks_without_updating_tags_by_default() {
 
     // Assert
     assert_eq!(
-        result.map(|args| (args.update_tags, args.dry_run)),
+        result.map(|args| (
+            args.update_tags.unwrap_or_default(),
+            args.dry_run.unwrap_or_default()
+        )),
         Ok((false, false))
     );
 }
@@ -504,7 +516,11 @@ fn updates_tags_for_each_name_of_the_option() {
         let result = parse(&args);
 
         // Assert
-        assert_eq!(result.map(|args| args.update_tags), Ok(true), "{arg}");
+        assert_eq!(
+            result.map(|args| args.update_tags.unwrap_or_default()),
+            Ok(true),
+            "{arg}"
+        );
     }
 }
 
@@ -518,7 +534,11 @@ fn does_a_dry_run_for_each_name_of_the_option() {
         let result = parse(&args);
 
         // Assert
-        assert_eq!(result.map(|args| args.dry_run), Ok(true), "{arg}");
+        assert_eq!(
+            result.map(|args| args.dry_run.unwrap_or_default()),
+            Ok(true),
+            "{arg}"
+        );
     }
 }
 
@@ -536,7 +556,7 @@ fn takes_the_values_of_boolean_options() {
 
         // Assert
         assert_eq!(
-            result.map(|args| args.update_tags),
+            result.map(|args| args.update_tags.unwrap_or_default()),
             Ok(expected),
             "{args:?}"
         );
@@ -553,7 +573,10 @@ fn takes_combined_short_options() {
 
     // Assert
     assert_eq!(
-        result.map(|args| (args.update_tags, args.dry_run)),
+        result.map(|args| (
+            args.update_tags.unwrap_or_default(),
+            args.dry_run.unwrap_or_default()
+        )),
         Ok((true, true))
     );
 }
@@ -571,7 +594,8 @@ fn takes_only_true_as_an_inline_value_of_a_boolean_option() {
 
         // Assert
         assert_eq!(
-            result.map(|args| args.update_tags || args.json),
+            result
+                .map(|args| args.update_tags.unwrap_or_default() || args.json.unwrap_or_default()),
             Ok(expected),
             "{arg}"
         );
@@ -588,7 +612,7 @@ fn takes_a_following_value_for_a_short_boolean_option() {
 
     // Assert
     assert_eq!(
-        result.map(|args| (args.update_tags, args.globs)),
+        result.map(|args| (args.update_tags.unwrap_or_default(), args.globs)),
         Ok((false, vec!["a.js".to_owned()]))
     );
 }
@@ -603,7 +627,10 @@ fn gives_a_following_value_to_the_last_of_a_group_of_letters() {
 
     // Assert
     assert_eq!(
-        result.map(|args| (args.update_tags, args.dry_run)),
+        result.map(|args| (
+            args.update_tags.unwrap_or_default(),
+            args.dry_run.unwrap_or_default()
+        )),
         Ok((true, false))
     );
 }
@@ -615,7 +642,11 @@ fn takes_an_inline_value_for_a_short_boolean_option() {
         let result = parse(&[arg]);
 
         // Assert
-        assert_eq!(result.map(|args| args.update_tags), Ok(expected), "{arg}");
+        assert_eq!(
+            result.map(|args| args.update_tags.unwrap_or_default()),
+            Ok(expected),
+            "{arg}"
+        );
     }
 }
 
@@ -639,7 +670,7 @@ fn takes_a_letter_as_a_long_name() {
 
         // Assert
         assert_eq!(
-            result.map(|args| args.update_tags),
+            result.map(|args| args.update_tags.unwrap_or_default()),
             Ok(expected),
             "{args:?}"
         );
@@ -663,7 +694,11 @@ fn gives_a_letter_the_rest_of_the_group_as_its_value() {
         let result = parse(&[arg]);
 
         // Assert
-        assert_eq!(result.map(|args| args.update_tags), Ok(expected), "{arg}");
+        assert_eq!(
+            result.map(|args| args.update_tags.unwrap_or_default()),
+            Ok(expected),
+            "{arg}"
+        );
     }
 }
 
@@ -751,7 +786,11 @@ fn turns_on_an_option_whose_letter_starts_a_dotted_argument() {
         let result = parse(&[arg]);
 
         // Assert
-        assert_eq!(result.map(|args| args.update_tags), Ok(true), "{arg}");
+        assert_eq!(
+            result.map(|args| args.update_tags.unwrap_or_default()),
+            Ok(true),
+            "{arg}"
+        );
     }
 }
 
@@ -919,7 +958,7 @@ fn allows_the_cache_path_with_json() {
 
     // Assert
     assert_eq!(
-        result.map(|args| (args.output_cache, args.json)),
+        result.map(|args| (args.output_cache, args.json.unwrap_or_default())),
         Ok((Some("c.json".to_owned()), true))
     );
 }
@@ -1098,7 +1137,7 @@ fn leaves_the_tag_options_to_their_defaults() {
         (
             args.comments,
             args.root_marker,
-            args.allow_empty_tags,
+            args.allow_empty_tags.unwrap_or_default(),
             args.verbose,
         )
     });
@@ -1185,7 +1224,7 @@ fn allows_empty_tags_for_each_name_of_the_option() {
         &["-ju", "-a"][..],
     ] {
         // Act
-        let result = parse(args).map(|args| args.allow_empty_tags);
+        let result = parse(args).map(|args| args.allow_empty_tags.unwrap_or_default());
 
         // Assert
         assert_eq!(result, Ok(true), "{args:?}");
@@ -1254,4 +1293,80 @@ fn leaves_the_negated_ignore_option_to_its_default() {
 
     // Assert
     assert_eq!(result, Ok(None));
+}
+
+#[test]
+fn leaves_each_boolean_option_unset_when_not_given() {
+    // Act
+    let result = parse(&[]).map(|args| {
+        (
+            args.json,
+            args.update_tags,
+            args.dry_run,
+            args.allow_empty_tags,
+        )
+    });
+
+    // Assert
+    assert_eq!(result, Ok((None, None, None, None)));
+}
+
+#[test]
+fn turns_off_a_negated_boolean_option() {
+    // Act
+    let result = parse(&["--no-json"]).map(|args| args.json);
+
+    // Assert
+    assert_eq!(result, Ok(Some(false)));
+}
+
+#[test]
+fn finds_the_configuration_file_by_default() {
+    // Act
+    let result = parse(&[]).map(|args| args.config);
+
+    // Assert
+    assert_eq!(result, Ok(ConfigSource::Find));
+}
+
+#[test]
+fn uses_the_configuration_file_given() {
+    for args in [&["--config", "rc.json"][..], &["--config=rc.json"]] {
+        // Act
+        let result = parse(args).map(|args| args.config);
+
+        // Assert
+        assert_eq!(
+            result,
+            Ok(ConfigSource::File(PathBuf::from("rc.json"))),
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn uses_an_empty_configuration_file_path_without_a_value() {
+    // Act
+    let result = parse(&["--config", "-j"]).map(|args| args.config);
+
+    // Assert
+    assert_eq!(result, Ok(ConfigSource::File(PathBuf::new())));
+}
+
+#[test]
+fn skips_the_configuration_file_for_the_negated_option() {
+    // Act
+    let result = parse(&["--config", "rc.json", "--no-config"]).map(|args| args.config);
+
+    // Assert
+    assert_eq!(result, Ok(ConfigSource::Skip));
+}
+
+#[test]
+fn uses_the_configuration_file_given_after_the_negated_option() {
+    // Act
+    let result = parse(&["--no-config", "--config", "rc.json"]).map(|args| args.config);
+
+    // Assert
+    assert_eq!(result, Ok(ConfigSource::File(PathBuf::from("rc.json"))));
 }

@@ -1,8 +1,4 @@
 //! Reading the migration a configuration file gives.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "configuration files are read in a later change")
-)]
 
 use std::fmt;
 

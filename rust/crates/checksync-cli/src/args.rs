@@ -8,7 +8,9 @@ use std::collections::HashSet;
 use std::fmt;
 use std::fmt::Write as _;
 use std::iter::Peekable;
+use std::path::PathBuf;
 
+use checksync_core::{ConfigSource, MigrationMode};
 use indexmap::IndexSet;
 
 use names::{Exclusive, Flag, OUTPUT_CACHE_NAMES, Text};
@@ -66,43 +68,40 @@ impl fmt::Display for ArgsError {
 
 impl std::error::Error for ArgsError {}
 
-/// The tags a migration applies to, as `--migrate` chooses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Migrate {
-    /// Every tag whose target a mapping matches, for `--migrate all`.
-    All,
-    /// Only tags whose target has no tag pointing back, for `--migrate missing`.
-    Missing,
-}
-
 impl Args {
     /// Sets a boolean option.
     fn set(&mut self, flag: Flag, value: bool) {
         match flag {
-            Flag::Json => self.json = value,
-            Flag::UpdateTags => self.update_tags = value,
-            Flag::DryRun => self.dry_run = value,
+            Flag::Json => self.json = Some(value),
+            Flag::UpdateTags => self.update_tags = Some(value),
+            Flag::DryRun => self.dry_run = Some(value),
             Flag::Help => self.help = value,
             Flag::Version => self.version = value,
-            Flag::AllowEmptyTags => self.allow_empty_tags = value,
+            Flag::AllowEmptyTags => self.allow_empty_tags = Some(value),
             Flag::Verbose => self.verbose = value,
         }
     }
 
-    /// Sets a string option, or with `None`, leaves it to the default.
+    /// Sets a string option, or with `None`, leaves it unset, except
+    /// that `--config` then uses no configuration file.
     fn set_text(&mut self, text: Text, value: Option<String>) {
         match text {
             Text::Comments => self.comments = value,
             Text::RootMarker => self.root_marker = value,
             Text::Ignore => self.ignore = value,
             Text::IgnoreFiles => self.ignore_files = value,
+            Text::Config => {
+                self.config = value.map_or(ConfigSource::Skip, |path| {
+                    ConfigSource::File(PathBuf::from(path))
+                });
+            }
         }
     }
 
     /// Sets a string option as `--no-` before its name asks.
     ///
-    /// `--no-ignore-files` uses no ignore files, and the others are left to
-    /// their defaults.
+    /// `--no-ignore-files` uses no ignore files, `--no-config` uses no
+    /// configuration file, and the others are left unset.
     fn negate_text(&mut self, text: Text) {
         let value = (text == Text::IgnoreFiles).then(String::new);
         self.set_text(text, value);
@@ -111,29 +110,26 @@ impl Args {
 
 /// What a command line asks checksync to do.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is a separate switch on the command line"
-)]
 pub(crate) struct Args {
     /// The globs of the files to check, each once, in the order first given.
     pub(crate) globs: Vec<String>,
-    /// Whether to write the problems found as JSON, as `--json` or `-j` asks.
-    pub(crate) json: bool,
+    /// Whether to write the problems found as JSON, as `--json` or `-j` asks,
+    /// or `None` when neither is given.
+    pub(crate) json: Option<bool>,
     /// Whether to fix the tags of files whose problems can all be fixed, as
-    /// `--update-tags` or `-u` asks.
-    pub(crate) update_tags: bool,
+    /// `--update-tags` or `-u` asks, or `None` when neither is given.
+    pub(crate) update_tags: Option<bool>,
     /// Whether to only report the fixes that would be made, as `--dry-run`
-    /// or `-n` asks.
-    pub(crate) dry_run: bool,
+    /// or `-n` asks, or `None` when neither is given.
+    pub(crate) dry_run: Option<bool>,
     /// Whether to write the help text instead of checking, as `--help`, `-h`
     /// or `-?` asks.
     pub(crate) help: bool,
     /// Whether to write the version instead of checking, as `--version` asks.
     pub(crate) version: bool,
     /// Whether a tagged block may have no content, as `--allow-empty-tags`
-    /// or `-a` asks.
-    pub(crate) allow_empty_tags: bool,
+    /// or `-a` asks, or `None` when neither is given.
+    pub(crate) allow_empty_tags: Option<bool>,
     /// Whether to write verbose messages, as `--verbose` asks.
     pub(crate) verbose: bool,
     /// The space-separated strings that can start a tag's line, as
@@ -154,8 +150,11 @@ pub(crate) struct Args {
     /// The tags to migrate, as `--migrate` asks.
     ///
     /// A migration needs the mappings that a configuration file gives, so
-    /// until configuration files are read, it changes nothing.
-    pub(crate) migrate: Option<Migrate>,
+    /// without them, it changes nothing.
+    pub(crate) migrate: Option<MigrationMode>,
+    /// Where the configuration file comes from, as `--config` or
+    /// `--no-config` asks.
+    pub(crate) config: ConfigSource,
 }
 
 /// Returns what a command line asks for.
@@ -166,7 +165,7 @@ pub(crate) struct Args {
 /// (`-j`), `--update-tags` (`-u`), `--dry-run` (`-n`), `--help` (`-h` or
 /// `-?`), `--version`, `--allow-empty-tags` (`-a`) and `--verbose`, and the
 /// strings `--comments` (`-c`), `--root-marker` (`-m`), `--ignore` (`-i`),
-/// `--ignore-files`, `--output-cache` (`-o`) and `--migrate`. A boolean
+/// `--ignore-files`, `--config`, `--output-cache` (`-o`) and `--migrate`. A boolean
 /// option takes `true` or `false`: after `=`, or as the next argument, and
 /// `--no-` before its name turns it off. Dashed names also have their camel
 /// case alias, such as `--updateTags`, and a letter works as a long name,
@@ -183,11 +182,13 @@ pub(crate) struct Args {
 /// `-o.x` uses `.x` as the path. Likewise, `-c.x`, `-m.x` and `-i.x` use
 /// `.x` as their value.
 ///
-/// When `--comments`, `--root-marker`, `--ignore` or `--ignore-files` is
-/// given more than once, the last value is used. `--no-ignore-files` uses
-/// no ignore files, and `--no-` before the others' names leaves the option
-/// to its default. When `--migrate` is given more than once with
-/// valid values, the last one is used.
+/// When `--comments`, `--root-marker`, `--ignore`, `--ignore-files` or
+/// `--config` is given more than once, the last value is used.
+/// `--no-ignore-files` uses no ignore files, `--no-config` uses no
+/// configuration file, and `--no-` before the others' names leaves the
+/// option unset, so the configuration file or the default decides. When
+/// `--migrate` is given more than once with valid values, the last one is
+/// used.
 ///
 /// # Errors
 ///
@@ -225,8 +226,8 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
         } else if arg == "--migrate" || arg.starts_with("--migrate=") {
             let value = string_value(arg.split_once('=').map(|(_, value)| value), &mut args);
             match value.as_str() {
-                "all" => migrate = Some(Migrate::All),
-                "missing" => migrate = Some(Migrate::Missing),
+                "all" => migrate = Some(MigrationMode::All),
+                "missing" => migrate = Some(MigrationMode::Missing),
                 _ => invalid_migrate.push(json_string(&value)),
             }
             given.exclusive.insert(Exclusive::Migrate);
