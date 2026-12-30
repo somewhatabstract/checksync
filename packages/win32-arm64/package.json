@@ -1,6 +1,6 @@
 {
     "name": "@checksync/win32-arm64",
-    "version": "11.1.0",
+    "version": "12.0.0-next.0",
     "description": "The Windows arm64 binary of checksync.",
     "bugs": {
         "url": "https://github.com/somewhatabstract/checksync/issues"
