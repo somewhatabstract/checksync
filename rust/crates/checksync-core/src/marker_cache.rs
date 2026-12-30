@@ -22,7 +22,7 @@ use rayon::prelude::*;
 
 use crate::errors::ErrorDetails;
 use crate::marker_parser::TagPatterns;
-use crate::options::Options;
+use crate::options::{Options, RootFinder};
 use crate::parse_file::ParsedFile;
 use crate::types::{Markers, RootMarkerError};
 
@@ -87,10 +87,11 @@ impl MarkerCache {
     #[must_use]
     pub(crate) fn from_files(options: &Options, files: &[PathBuf]) -> Self {
         let patterns = TagPatterns::new(&options.comments);
+        let roots = RootFinder::new(options);
         let mut cache = Self::default();
-        let referenced = cache.cache_files(options, &patterns, files, false);
+        let referenced = cache.cache_files(options, &patterns, &roots, files, false);
         let referenced: Vec<PathBuf> = referenced.into_iter().map(PathBuf::from).collect();
-        cache.cache_files(options, &patterns, &referenced, true);
+        cache.cache_files(options, &patterns, &roots, &referenced, true);
         cache
     }
 
@@ -123,6 +124,7 @@ impl MarkerCache {
         &mut self,
         options: &Options,
         patterns: &TagPatterns,
+        roots: &RootFinder,
         files: &[PathBuf],
         read_only: bool,
     ) -> Vec<String> {
@@ -142,7 +144,12 @@ impl MarkerCache {
             // wait for each other to use it. A copy isn't compiled again.
             .map_init(
                 || patterns.clone(),
-                |patterns, real| (real, ParsedFile::parse(options, patterns, real, read_only)),
+                |patterns, real| {
+                    (
+                        real,
+                        ParsedFile::parse(options, patterns, roots, real, read_only),
+                    )
+                },
             )
             .collect();
 
