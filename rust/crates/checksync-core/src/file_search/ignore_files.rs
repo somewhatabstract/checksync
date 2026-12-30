@@ -33,30 +33,11 @@ pub(super) struct LoadedIgnoreFile {
 /// Returns [`GetFilesError::PatternTooLong`] or
 /// [`GetFilesError::TooManyPatterns`] for a glob whose braces can't be
 /// expanded, and [`GetFilesError::Io`] for any error finding the files.
-fn find_ignore_files(
+pub(super) fn find_ignore_files(
     ignore_file_globs: &[String],
     cwd: &Path,
 ) -> Result<Vec<PathBuf>, GetFilesError> {
     GlobPlan::try_new(ignore_file_globs, &[])?.find_files(cwd)
-}
-
-/// Finds the ignore files that some paths or globs name, then loads them.
-///
-/// They're found as [`find_ignore_files`] finds them, and `found` is called
-/// with their paths before any is read.
-///
-/// # Errors
-///
-/// Returns the errors [`find_ignore_files`] returns, and
-/// [`GetFilesError::Io`] for the first ignore file that can't be read.
-pub(super) fn load_ignore_files(
-    ignore_file_globs: &[String],
-    cwd: &Path,
-    found: impl FnOnce(&[PathBuf]),
-) -> Result<Vec<LoadedIgnoreFile>, GetFilesError> {
-    let paths = find_ignore_files(ignore_file_globs, cwd)?;
-    found(&paths);
-    load_found_ignore_files(&paths)
 }
 
 /// Loads ignore files that have been found, in the order given.
@@ -67,7 +48,7 @@ pub(super) fn load_ignore_files(
 ///
 /// Returns [`GetFilesError::Io`], with its path, for the first ignore file
 /// that can't be read.
-fn load_found_ignore_files(files: &[PathBuf]) -> Result<Vec<LoadedIgnoreFile>, GetFilesError> {
+pub(super) fn load_ignore_files(files: &[PathBuf]) -> Result<Vec<LoadedIgnoreFile>, GetFilesError> {
     files
         .iter()
         .map(|file| match IgnoreFile::load(file) {
@@ -164,7 +145,7 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use super::{LoadedIgnoreFile, drop_ignored_files, find_ignore_files, load_found_ignore_files};
+    use super::{LoadedIgnoreFile, drop_ignored_files, find_ignore_files, load_ignore_files};
     use crate::gitignore::IgnoreFile;
     use crate::output::{Format, Logger};
 
@@ -259,7 +240,7 @@ mod tests {
         fs::write(&file, "*.log\n").unwrap();
 
         // Act
-        let result = load_found_ignore_files(&[file.clone(), file.clone()]).unwrap();
+        let result = load_ignore_files(&[file.clone(), file.clone()]).unwrap();
 
         // Assert
         let paths: Vec<_> = result.iter().map(|loaded| &loaded.path).collect();
@@ -273,7 +254,7 @@ mod tests {
         let missing = dir.path().join("missing");
 
         // Act
-        let result = load_found_ignore_files(std::slice::from_ref(&missing)).map(|_| ());
+        let result = load_ignore_files(std::slice::from_ref(&missing)).map(|_| ());
 
         // Assert
         assert!(

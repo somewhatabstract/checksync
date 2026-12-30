@@ -277,6 +277,21 @@ fn fails_for_an_ignore_file_glob_whose_braces_expand_too_far() {
 }
 
 #[test]
+fn fails_with_the_ignore_files_error_when_the_includes_fail_too() {
+    // Arrange
+    let cwd = TempDir::new().unwrap();
+    let bad_include = "{a,b}".repeat(20);
+    let bad_ignore_file = "{c,d}".repeat(20);
+    let expected = too_many_message(&bad_ignore_file);
+
+    // Act
+    let result = get_files(&[bad_include], &[], &[bad_ignore_file], cwd.path()).map(|_| ());
+
+    // Assert
+    assert_eq!(result.unwrap_err().to_string(), expected);
+}
+
+#[test]
 fn fails_when_a_folder_cannot_be_read() {
     // Arrange
     let cwd = TempDir::new().unwrap();

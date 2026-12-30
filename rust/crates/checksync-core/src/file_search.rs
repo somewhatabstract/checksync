@@ -25,7 +25,7 @@ use crate::js::js_json_string_list;
 use crate::output::Log;
 use crate::separators::{normalize_separators, os_separators};
 
-use ignore_files::{drop_ignored_files, load_ignore_files};
+use ignore_files::{drop_ignored_files, find_ignore_files, load_ignore_files};
 use plan::GlobPlan;
 
 /// The ignore files checksync reads when none are configured.
@@ -150,12 +150,16 @@ pub(crate) fn get_files(
 /// and exclude patterns, each ignore file's opinion on each file found, and
 /// the files that are left.
 ///
+/// The ignore files and the files to check are found at the same time, but
+/// the messages are the same as if they were found in turn.
+///
 /// # Errors
 ///
 /// Returns [`GetFilesError::PatternTooLong`] or
 /// [`GetFilesError::TooManyPatterns`] for a pattern whose braces can't be
 /// expanded, and [`GetFilesError::Io`] for any error reading a folder or an
-/// ignore file.
+/// ignore file. An error with the ignore files is returned ahead of one with
+/// the files to check.
 pub(crate) fn get_files_with_log(
     include_globs: &[String],
     exclude_globs: &[String],
@@ -167,23 +171,30 @@ pub(crate) fn get_files_with_log(
     // they're skipped without saying so.
     let only_missing_default =
         ignore_file_globs == DEFAULT_IGNORE_FILES && !cwd.join(DEFAULT_IGNORE_FILES[0]).exists();
-    let ignore_files = load_ignore_files(ignore_file_globs, cwd, |found| {
-        if only_missing_default {
-            return;
-        }
-        log.verbose(&|| {
-            // These paths always have `/` separators.
-            let paths: Vec<String> = found
-                .iter()
-                .map(|path| normalize_separators(&path.to_string_lossy()))
-                .collect();
-            Some(format!("Ignore files: {}", js_json_string_list(&paths)))
-        });
-    })?;
     let includes: Vec<String> = include_globs
         .iter()
         .map(|pattern| expand_folder_pattern(pattern, cwd))
         .collect();
+    // Both searches may walk every folder, so they run at the same time.
+    let (ignore_files, files) = rayon::join(
+        || find_ignore_files(ignore_file_globs, cwd),
+        || GlobPlan::try_new(&includes, exclude_globs)?.find_files(cwd),
+    );
+    let ignore_files = ignore_files
+        .inspect(|found| {
+            if only_missing_default {
+                return;
+            }
+            log.verbose(&|| {
+                // These paths always have `/` separators.
+                let paths: Vec<String> = found
+                    .iter()
+                    .map(|path| normalize_separators(&path.to_string_lossy()))
+                    .collect();
+                Some(format!("Ignore files: {}", js_json_string_list(&paths)))
+            });
+        })
+        .and_then(|found| load_ignore_files(&found))?;
     log.verbose(&|| Some(format!("Include globs: {}", js_json_string_list(&includes))));
     log.verbose(&|| {
         Some(format!(
@@ -191,8 +202,7 @@ pub(crate) fn get_files_with_log(
             js_json_string_list(exclude_globs)
         ))
     });
-    let plan = GlobPlan::try_new(&includes, exclude_globs)?;
-    let files = drop_ignored_files(&ignore_files, plan.find_files(cwd)?, cwd, log);
+    let files = drop_ignored_files(&ignore_files, files?, cwd, log);
     log.verbose(&|| {
         // These paths have the platform's separators.
         let paths: Vec<_> = files
