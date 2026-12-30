@@ -69,6 +69,16 @@ impl TagPatterns {
     }
 }
 
+/// Checks whether text could have sync tags in it.
+///
+/// This is much faster than parsing the text. It's `true` for any text with
+/// a tag, even a malformed one, but it can be `true` for text without one,
+/// such as text that only mentions tags.
+#[must_use]
+pub(crate) fn may_have_tags(text: &str) -> bool {
+    text.contains("sync-start:") || text.contains("sync-end:")
+}
+
 /// A reader of sync tags, fed a file's lines one at a time.
 ///
 /// Give it each line, in order, with [`MarkerParser::parse_line`], then call
@@ -274,7 +284,9 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{MarkerParser, TagPatterns};
+    use rstest::rstest;
+
+    use super::{MarkerParser, TagPatterns, may_have_tags};
     use crate::errors::ErrorDetails;
     use crate::types::{NormalizedPathInfo, ParseEvent, ParsedMarker, Target, TargetType, Targets};
 
@@ -372,5 +384,32 @@ mod tests {
 
         // Assert
         assert_eq!(result, []);
+    }
+
+    #[rstest]
+    #[case::start_tag("a\n// sync-start:x 1 a.js\nb")]
+    #[case::end_tag("a\n# sync-end:x\nb")]
+    #[case::malformed_start_tag("// sync-start:")]
+    #[case::malformed_end_tag("// sync-end:")]
+    fn says_text_with_a_tag_may_have_tags(#[case] text: &str) {
+        // Arrange
+
+        // Act
+        let result = may_have_tags(text);
+
+        // Assert
+        assert!(result);
+    }
+
+    #[test]
+    fn rules_out_text_without_tags() {
+        // Arrange
+        let text = "// keep this in sync\nstart: end:\n";
+
+        // Act
+        let result = may_have_tags(text);
+
+        // Assert
+        assert!(!result);
     }
 }

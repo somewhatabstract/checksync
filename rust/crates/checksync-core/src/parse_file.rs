@@ -6,8 +6,8 @@ use std::path::Path;
 use crate::calc_checksum::calc_checksum;
 use crate::errors::ErrorDetails;
 use crate::get_normalized_path_info::get_normalized_path_info;
-use crate::lines::{decode_utf8, split_lines};
-use crate::marker_parser::{MarkerParser, TagPatterns};
+use crate::lines::{decode_utf8, split_line_bytes, split_lines};
+use crate::marker_parser::{MarkerParser, TagPatterns, may_have_tags};
 use crate::node_path::node_relative;
 use crate::options::Options;
 use crate::separators::normalize_separators;
@@ -57,9 +57,8 @@ impl ParsedFile {
     ) -> Result<Self, RootMarkerError> {
         let root = options.root_of(file)?;
         let file_text = file.to_string_lossy();
-        // The bytes are only needed until the lines are split out.
-        let lines = match fs::read(file) {
-            Ok(bytes) => split_lines(&decode_utf8(&bytes)),
+        let text = match fs::read(file) {
+            Ok(bytes) => decode_utf8(&bytes),
             Err(error) => {
                 return Ok(Self {
                     markers: Markers::new(),
@@ -73,6 +72,20 @@ impl ParsedFile {
                 });
             }
         };
+
+        // Most files have no tags, and only need their lines counted.
+        if !may_have_tags(&text) {
+            return Ok(Self {
+                markers: Markers::new(),
+                referenced_files: Vec::new(),
+                errors: Vec::new(),
+                line_count: Some(split_line_bytes(text.as_bytes()).len()),
+                read_only,
+            });
+        }
+        let lines = split_lines(&text);
+        // The lines hold their own text, so the file's isn't needed any more.
+        drop(text);
 
         let mut referenced_files = Vec::new();
         let mut parser = MarkerParser::new(patterns, |target: &str| {
