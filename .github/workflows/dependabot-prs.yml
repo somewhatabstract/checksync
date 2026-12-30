@@ -37,8 +37,8 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Finally, this sets the PR to allow auto-merging for patch and minor
-      # updates if all checks pass. An update whose size isn't known is left for
-      # a person to merge.
+      # updates if all checks pass. If the size isn't known, it's left for a person
+      # to merge. For a PR with several updates, the size is the largest known one.
       #
       # This uses a token from our release bot, a GitHub App, rather than the
       # GITHUB_TOKEN because GitHub merges as whoever enabled auto-merge, and
