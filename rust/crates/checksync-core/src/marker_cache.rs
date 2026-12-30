@@ -10,6 +10,7 @@ mod json;
 #[cfg(all(test, unix))]
 mod link_tests;
 mod real_path;
+mod real_path_finder;
 
 pub(crate) use build::BuildCacheError;
 
@@ -27,6 +28,7 @@ use crate::parse_file::ParsedFile;
 use crate::types::{Markers, RootMarkerError};
 
 pub(crate) use self::real_path::real_path;
+use self::real_path_finder::RealPathFinder;
 
 /// One file's entry in the cache.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,8 +130,11 @@ impl MarkerCache {
         files: &[PathBuf],
         read_only: bool,
     ) -> Vec<String> {
-        let real_paths: Vec<io::Result<PathBuf>> =
-            files.par_iter().map(|file| real_path(file)).collect();
+        let finder = RealPathFinder::default();
+        let real_paths: Vec<io::Result<PathBuf>> = files
+            .par_iter()
+            .map(|file| finder.real_path(file))
+            .collect();
         // Each real path not yet in the cache is read once, however many of
         // the files reach it.
         let mut seen = HashSet::new();
