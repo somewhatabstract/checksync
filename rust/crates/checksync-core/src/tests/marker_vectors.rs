@@ -1,7 +1,7 @@
 //! Checks [`MarkerParser`] against the shared marker-parser vectors.
 
 use crate::errors::{ErrorDetails, FixAction};
-use crate::marker_parser::MarkerParser;
+use crate::marker_parser::{MarkerParser, TagPatterns};
 use crate::types::{NormalizedPathInfo, ParseEvent, TargetType};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -118,7 +118,8 @@ fn event_to_json(event: &ParseEvent) -> Value {
 
 /// Parses a vector's lines and returns what the parser reported.
 fn parse(vector: &Vector) -> Vec<Value> {
-    let mut parser = MarkerParser::new(&vector.comments, |target: &str| {
+    let patterns = TagPatterns::new(&vector.comments);
+    let mut parser = MarkerParser::new(&patterns, |target: &str| {
         let remote = target.contains("://");
         NormalizedPathInfo {
             path: target.to_owned(),

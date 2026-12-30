@@ -24,45 +24,29 @@ struct TrackedMarker {
     comment_end: String,
 }
 
-/// A reader of sync tags, fed a file's lines one at a time.
+/// The expressions that find and read tags, for one set of comment styles.
 ///
-/// Give it each line, in order, with [`MarkerParser::parse_line`], then call
-/// [`MarkerParser::finish`] to report markers that never ended and collect
-/// everything reported, in order.
-///
-/// Whitespace in a tag is JavaScript's (see [`crate::js::is_js_whitespace()`]),
-/// word characters and digits are ASCII-only, and a tag line can't contain
-/// U+2028 or U+2029 except at its ends.
-pub(crate) struct MarkerParser<F>
-where
-    F: FnMut(&str) -> NormalizedPathInfo,
-{
-    normalize_path: F,
+/// Compiling them takes far longer than reading a typical file with them, so
+/// a run compiles them once and shares them between its files.
+#[derive(Debug, Clone)]
+pub(crate) struct TagPatterns {
     start_tag: Regex,
     start_tag_decode: Regex,
     end_tag: Regex,
     end_tag_decode: Regex,
-    open_markers: IndexMap<String, TrackedMarker>,
-    line_number: usize,
-    events: Vec<ParseEvent>,
 }
 
-impl<F> MarkerParser<F>
-where
-    F: FnMut(&str) -> NormalizedPathInfo,
-{
-    /// Creates a parser for the given comment styles.
+impl TagPatterns {
+    /// Compiles the patterns for the given comment styles.
     ///
-    /// `comments` are the strings that can start a tag's line, such as `//`,
-    /// and `normalize_path` resolves the target written in a sync-start tag.
-    /// The parser is ready for the file's first line.
+    /// `comments` are the strings that can start a tag's line, such as `//`.
     ///
     /// # Panics
     ///
     /// Never in practice: the patterns are built from escaped comment styles
     /// around fixed expressions that are known to compile.
     #[must_use]
-    pub(crate) fn new<S: AsRef<str>>(comments: &[S], normalize_path: F) -> Self {
+    pub(crate) fn new<S: AsRef<str>>(comments: &[S]) -> Self {
         let comments = comments
             .iter()
             .map(|comment| format!("(?:{})", regex::escape(comment.as_ref())))
@@ -73,7 +57,6 @@ where
         let any = r"[^\n\r\x{2028}\x{2029}]";
         let compile = |pattern: String| Regex::new(&pattern).expect("tag pattern compiles");
         Self {
-            normalize_path,
             start_tag: compile(format!("^({comments})[{ws}]*sync-start:({any}*)$")),
             // Groups: the marker id, the checksum, the target, and the
             // comment end.
@@ -82,6 +65,43 @@ where
             )),
             end_tag: compile(format!("^(?:{comments})[{ws}]*sync-end:({any}*)$")),
             end_tag_decode: compile(format!("^([^{ws}]+)[{ws}]*[^{ws}]*$")),
+        }
+    }
+}
+
+/// A reader of sync tags, fed a file's lines one at a time.
+///
+/// Give it each line, in order, with [`MarkerParser::parse_line`], then call
+/// [`MarkerParser::finish`] to report markers that never ended and collect
+/// everything reported, in order.
+///
+/// Whitespace in a tag is JavaScript's (see [`crate::js::is_js_whitespace()`]),
+/// word characters and digits are ASCII-only, and a tag line can't contain
+/// U+2028 or U+2029 except at its ends.
+pub(crate) struct MarkerParser<'a, F>
+where
+    F: FnMut(&str) -> NormalizedPathInfo,
+{
+    patterns: &'a TagPatterns,
+    normalize_path: F,
+    open_markers: IndexMap<String, TrackedMarker>,
+    line_number: usize,
+    events: Vec<ParseEvent>,
+}
+
+impl<'a, F> MarkerParser<'a, F>
+where
+    F: FnMut(&str) -> NormalizedPathInfo,
+{
+    /// Creates a parser that finds tags with the given patterns.
+    ///
+    /// `normalize_path` resolves the target written in a sync-start tag. The
+    /// parser is ready for the file's first line.
+    #[must_use]
+    pub(crate) fn new(patterns: &'a TagPatterns, normalize_path: F) -> Self {
+        Self {
+            patterns,
+            normalize_path,
             open_markers: IndexMap::new(),
             line_number: 1,
             events: Vec::new(),
@@ -96,10 +116,10 @@ where
         self.line_number += 1;
         let tag_search = js_trim(content);
 
-        if let Some(start) = self.start_tag.captures(tag_search) {
+        if let Some(start) = self.patterns.start_tag.captures(tag_search) {
             let comment_start = start.get(1).map_or("", |m| m.as_str());
             let details = start.get(2).map_or("", |m| m.as_str());
-            match self.start_tag_decode.captures(details) {
+            match self.patterns.start_tag_decode.captures(details) {
                 None => self.report(ErrorDetails::malformed_start_tag(line_number)),
                 Some(decoded) => {
                     let group = |index: usize| decoded.get(index).map_or("", |m| m.as_str());
@@ -119,9 +139,9 @@ where
             return;
         }
 
-        if let Some(end) = self.end_tag.captures(tag_search) {
+        if let Some(end) = self.patterns.end_tag.captures(tag_search) {
             let details = end.get(1).map_or("", |m| m.as_str());
-            match self.end_tag_decode.captures(details) {
+            match self.patterns.end_tag_decode.captures(details) {
                 None => self.report(ErrorDetails::malformed_end_tag(line_number)),
                 Some(decoded) => {
                     let id = decoded.get(1).map_or("", |m| m.as_str());
@@ -254,7 +274,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::MarkerParser;
+    use super::{MarkerParser, TagPatterns};
     use crate::errors::ErrorDetails;
     use crate::types::{NormalizedPathInfo, ParseEvent, ParsedMarker, Target, TargetType, Targets};
 
@@ -270,7 +290,8 @@ mod tests {
     #[test]
     fn reports_a_finished_marker() {
         // Arrange
-        let mut parser = MarkerParser::new(&["//"], existing);
+        let patterns = TagPatterns::new(&["//"]);
+        let mut parser = MarkerParser::new(&patterns, existing);
         parser.parse_line("// sync-start:x 123 a.js");
         parser.parse_line("  body");
         parser.parse_line("// sync-end:x");
@@ -303,7 +324,8 @@ mod tests {
     fn passes_each_target_as_written_to_normalize_path() {
         // Arrange
         let mut seen = Vec::new();
-        let mut parser = MarkerParser::new(&["//"], |target: &str| {
+        let patterns = TagPatterns::new(&["//"]);
+        let mut parser = MarkerParser::new(&patterns, |target: &str| {
             seen.push(target.to_owned());
             existing(target)
         });
@@ -320,7 +342,8 @@ mod tests {
     #[test]
     fn reports_an_unterminated_marker_when_finished() {
         // Arrange
-        let mut parser = MarkerParser::new(&["//"], existing);
+        let patterns = TagPatterns::new(&["//"]);
+        let mut parser = MarkerParser::new(&patterns, existing);
         parser.parse_line("// sync-start:x a.js");
         parser.parse_line("body");
 
@@ -340,7 +363,8 @@ mod tests {
     fn treats_comment_styles_as_literal_text() {
         // Arrange
         // Unescaped, `/*` would also match a lone `/`.
-        let mut parser = MarkerParser::new(&["/*"], existing);
+        let patterns = TagPatterns::new(&["/*"]);
+        let mut parser = MarkerParser::new(&patterns, existing);
         parser.parse_line("/ sync-start:x a.js");
 
         // Act

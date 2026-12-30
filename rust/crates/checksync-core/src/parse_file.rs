@@ -7,7 +7,7 @@ use crate::calc_checksum::calc_checksum;
 use crate::errors::ErrorDetails;
 use crate::get_normalized_path_info::get_normalized_path_info;
 use crate::lines::{decode_utf8, split_lines};
-use crate::marker_parser::MarkerParser;
+use crate::marker_parser::{MarkerParser, TagPatterns};
 use crate::node_path::node_relative;
 use crate::options::Options;
 use crate::separators::normalize_separators;
@@ -37,6 +37,7 @@ pub(crate) struct ParsedFile {
 impl ParsedFile {
     /// Reads a file's sync markers.
     ///
+    /// `patterns` find the tags, and are for the options' comment styles.
     /// `file` is the file's absolute path. Target paths are resolved against
     /// the file's root: the root folder the options give, or else the closest
     /// folder at or above the file that contains the root marker. A file that
@@ -50,6 +51,7 @@ impl ParsedFile {
     /// before reading the file. The marker cache reports it.
     pub(crate) fn parse(
         options: &Options,
+        patterns: &TagPatterns,
         file: &Path,
         read_only: bool,
     ) -> Result<Self, RootMarkerError> {
@@ -73,7 +75,7 @@ impl ParsedFile {
         };
 
         let mut referenced_files = Vec::new();
-        let mut parser = MarkerParser::new(&options.comments, |target: &str| {
+        let mut parser = MarkerParser::new(patterns, |target: &str| {
             let info = get_normalized_path_info(&root, target);
             if !read_only && info.exists && info.kind == TargetType::Local {
                 referenced_files.push(info.path.clone());
@@ -175,6 +177,7 @@ mod tests {
     use super::ParsedFile;
     use crate::calc_checksum::calc_checksum;
     use crate::errors::ErrorDetails;
+    use crate::marker_parser::TagPatterns;
     use crate::options::{AutoFix, Options};
 
     fn options() -> Options {
@@ -193,6 +196,11 @@ mod tests {
         }
     }
 
+    /// Returns the tag patterns for the comment styles in [`options`].
+    fn patterns() -> TagPatterns {
+        TagPatterns::new(&options().comments)
+    }
+
     /// Creates a root folder holding a `package.json` and the given files.
     fn root(files: &[(&str, &str)]) -> TempDir {
         let dir = TempDir::new().unwrap();
@@ -206,7 +214,7 @@ mod tests {
     }
 
     fn parse(dir: &TempDir, name: &str, read_only: bool) -> ParsedFile {
-        ParsedFile::parse(&options(), &dir.path().join(name), read_only).unwrap()
+        ParsedFile::parse(&options(), &patterns(), &dir.path().join(name), read_only).unwrap()
     }
 
     fn path_text(dir: &TempDir, name: &str) -> String {
@@ -349,7 +357,8 @@ mod tests {
         };
 
         // Act
-        let result = ParsedFile::parse(&options, &dir.path().join("a.js"), false).unwrap();
+        let result =
+            ParsedFile::parse(&options, &patterns(), &dir.path().join("a.js"), false).unwrap();
 
         // Assert
         assert!(result.errors.is_empty());
@@ -468,7 +477,7 @@ mod tests {
         let detail = fs::read(&missing).unwrap_err().to_string();
 
         // Act
-        let result = ParsedFile::parse(&options(), &missing, false).unwrap();
+        let result = ParsedFile::parse(&options(), &patterns(), &missing, false).unwrap();
 
         // Assert
         assert_eq!(
@@ -503,7 +512,8 @@ mod tests {
         };
 
         // Act
-        let result = ParsedFile::parse(&options, &dir.path().join("sub/a.js"), false).unwrap();
+        let result =
+            ParsedFile::parse(&options, &patterns(), &dir.path().join("sub/a.js"), false).unwrap();
 
         // Assert
         assert_eq!(
@@ -524,7 +534,7 @@ mod tests {
         let dir = root(&[]);
 
         // Act
-        let result = ParsedFile::parse(&options, &dir.path().join("a.js"), false);
+        let result = ParsedFile::parse(&options, &patterns(), &dir.path().join("a.js"), false);
 
         // Assert
         assert!(
