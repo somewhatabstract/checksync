@@ -3,7 +3,10 @@
 
 module.exports = {
     // The files that contain tests.
-    testMatch: ["**/src/**/__tests__/**/*.test.ts"],
+    testMatch: [
+        "**/src/**/__tests__/**/*.test.ts",
+        "**/packages/**/__tests__/**/*.test.ts",
+    ],
 
     // Automatically restore mocks between every test
     resetMocks: true,
@@ -13,7 +16,11 @@ module.exports = {
     coverageDirectory: "coverage",
 
     // Where our coverage data does and does not come from.
-    collectCoverageFrom: ["src/**/*.ts", "!src/__tests__/*.ts"],
+    collectCoverageFrom: [
+        "src/**/*.ts",
+        "!src/__tests__/*.ts",
+        "packages/*/launcher/*.js",
+    ],
 
     // The test environment that will be used for testing
     testEnvironment: "node",

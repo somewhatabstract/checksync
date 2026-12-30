@@ -34,6 +34,7 @@ flags:
   typescript:
     paths:
       - src/
+      - packages/
     carryforward: true
   rust:
     paths:
