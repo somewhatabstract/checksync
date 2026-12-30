@@ -9,15 +9,6 @@ on:
   # Lets a maintainer run this workflow by hand from the Actions tab.
   workflow_dispatch:
 
-  # Pull requests run this only when they change how the binaries are built
-  # or packaged. The Rust CI workflow covers changes to the code itself.
-  pull_request:
-    paths:
-    - '.github/workflows/build-binaries.yml'
-    - 'packages/**'
-    - 'rust/.cargo/**'
-    - 'rust/rust-toolchain.toml'
-
 permissions:
   contents: read
 

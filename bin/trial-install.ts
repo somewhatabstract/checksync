@@ -1,0 +1,191 @@
+#!/usr/bin/env -S node -r @swc-node/register
+/* eslint-disable no-console */
+
+/**
+ * Install packed checksync packages as a user would, and check that they work.
+ *
+ * Usage:
+ *   trial-install <folder> [<platform>]
+ *
+ * <folder>    The folder with the tarballs of checksync and of every platform
+ *             package.
+ * <platform>  Fail unless Node.js runs as this platform, such as linux-x64.
+ *             Node.js for one kind of processor can often run on another, and
+ *             the trial would then be of the wrong package.
+ *
+ * The packages are served from a registry that runs only for the trial, so
+ * package managers pick the platform package as they do from npm. Nothing is
+ * published.
+ */
+
+import fs from "fs";
+import http from "http";
+import os from "os";
+import path from "path";
+import {AddressInfo} from "net";
+
+import getMismatches from "../src/trial-install/get-mismatches";
+import getRegistryResponse from "../src/trial-install/get-registry-response";
+import readPackedPackage from "../src/trial-install/read-packed-package";
+import runCommand from "../src/trial-install/run-command";
+import {Expectation} from "../src/trial-install/types";
+import {ExitCode} from "../src/exit-codes";
+
+const PLATFORM = `${process.platform}-${process.arch}`;
+
+/**
+ * Create a project with an out-of-date sync tag, which installs from `registry`.
+ */
+const createProject = (registry: string): string => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "trial-install-"));
+    const files = {
+        "package.json": JSON.stringify({name: "trial", private: true}),
+        // Without its own cache, npx could run a checksync from an earlier
+        // trial. The path has forward slashes on Windows too, as npm takes a
+        // backslash as an escape.
+        ".npmrc": [
+            `registry=${registry}`,
+            `cache=${folder.replaceAll("\\", "/")}/.npm-cache`,
+        ].join("\n"),
+        "a.js": "// sync-start:x 1 b.js\nline\n// sync-end:x\n",
+        "b.js": "// sync-start:x 1 a.js\nline\n// sync-end:x\n",
+    };
+    for (const [name, content] of Object.entries(files)) {
+        fs.writeFileSync(path.join(folder, name), content);
+    }
+    return folder;
+};
+
+const main = async (tarballs: string): Promise<boolean> => {
+    const packages = fs
+        .readdirSync(tarballs)
+        .filter((name) => name.endsWith(".tgz"))
+        .map((name) => readPackedPackage(tarballs, name));
+    const checksync = packages.find(
+        ({manifest}) => manifest.name === "checksync",
+    );
+    if (!checksync) {
+        throw new Error(`There's no checksync package in ${tarballs}`);
+    }
+    const {version} = checksync.manifest;
+
+    const server = http.createServer((request, response) => {
+        const origin = `http://${request.headers.host}`;
+        const body = getRegistryResponse(packages, origin, request.url ?? "/");
+        response.statusCode = body == null ? 404 : 200;
+        response.end(body ?? "{}");
+    });
+    await new Promise<void>((resolve) =>
+        server.listen(0, "127.0.0.1", resolve),
+    );
+    const {port} = server.address() as AddressInfo;
+    const registry = `http://127.0.0.1:${port}/`;
+
+    let failed = false;
+    const check = async (
+        command: string,
+        folder: string,
+        expected: Expectation,
+    ): Promise<void> => {
+        const result = await runCommand(command, folder);
+        const mismatches = getMismatches(result, expected);
+        console.log(`${mismatches.length ? "❌" : "✅"} ${command}`);
+        if (mismatches.length) {
+            failed = true;
+            console.log(`   It ${mismatches.join(", and ")}. It wrote:`);
+            console.log(result.stdout + result.stderr);
+        }
+    };
+
+    const installed = {exitCode: ExitCode.SUCCESS};
+    const showsVersion = {
+        exitCode: ExitCode.SUCCESS,
+        stdout: version,
+        stderr: `checksync ${version} (${PLATFORM})`,
+    };
+    const folders: Array<string> = [];
+    const inNewProject = async (
+        title: string,
+        run: (folder: string) => Promise<void>,
+    ): Promise<void> => {
+        console.log(`\n${title}`);
+        const folder = createProject(registry);
+        folders.push(folder);
+        await run(folder);
+    };
+
+    try {
+        console.log(`Trying checksync ${version} on ${PLATFORM}`);
+
+        await inNewProject("With npm", async (folder) => {
+            await check("npm install checksync --no-audit", folder, installed);
+            await check("npx checksync --version", folder, showsVersion);
+            await check("npx checksync", folder, {
+                exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
+                stdout: "npx checksync -u a.js b.js",
+            });
+            await check("npx checksync -u", folder, installed);
+            await check("npx checksync", folder, installed);
+
+            const names = fs.readdirSync(
+                path.join(folder, "node_modules", "@checksync"),
+            );
+            const onlyOne = names.length === 1 && names[0] === PLATFORM;
+            failed ||= !onlyOne;
+            console.log(
+                `${onlyOne ? "✅" : "❌"} installed for: ${names.join(", ")}`,
+            );
+        });
+
+        await inNewProject("With npx, without installing", (folder) =>
+            check("npx --yes checksync --version", folder, showsVersion),
+        );
+
+        await inNewProject("With pnpm", async (folder) => {
+            await check("pnpm add checksync", folder, installed);
+            await check("pnpm checksync --version", folder, showsVersion);
+            await check("pnpm checksync", folder, {
+                exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
+                stdout: "pnpm checksync -u a.js b.js",
+            });
+        });
+
+        await inNewProject("Without optional packages", async (folder) => {
+            await check(
+                "npm install checksync --no-audit --omit=optional",
+                folder,
+                installed,
+            );
+            await check("npx checksync", folder, {
+                exitCode: ExitCode.CATASTROPHIC,
+                stderr: `@checksync/${PLATFORM}`,
+            });
+        });
+    } finally {
+        server.close();
+        for (const folder of folders) {
+            fs.rmSync(folder, {recursive: true, force: true, maxRetries: 5});
+        }
+    }
+    return !failed;
+};
+
+const [tarballs, expectedPlatform = PLATFORM] = process.argv.slice(2);
+if (!tarballs) {
+    console.error("Usage: trial-install <folder> [<platform>]");
+    process.exit(1);
+}
+if (expectedPlatform !== PLATFORM) {
+    console.error(`This is ${PLATFORM}, not ${expectedPlatform}.`);
+    process.exit(1);
+}
+main(path.resolve(tarballs)).then(
+    (passed) => {
+        console.log(passed ? "\nEverything works." : "\nSomething is wrong.");
+        process.exitCode = passed ? 0 : 1;
+    },
+    (error) => {
+        console.error(error);
+        process.exitCode = 1;
+    },
+);

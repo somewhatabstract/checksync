@@ -12,5 +12,6 @@
     ],
     "exclude": [
         "**/*.test.ts",
+        "trial-install/**",
     ],
 }
