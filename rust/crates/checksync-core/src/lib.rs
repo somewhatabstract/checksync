@@ -10,6 +10,7 @@ mod config;
 mod errors;
 mod exit_code;
 mod file_search;
+mod file_threads;
 mod fix_file;
 mod get_normalized_path_info;
 mod gitignore;

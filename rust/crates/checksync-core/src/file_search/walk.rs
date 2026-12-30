@@ -4,6 +4,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use rayon::prelude::*;
+
 use crate::node_path::node_normalize;
 
 use super::excludes::ExcludeGlobs;
@@ -27,6 +29,8 @@ use super::{GetFilesError, INCLUDE_GLOB_OPTIONS};
 /// whose files are below `base`, and the absolute paths of matching files are
 /// added to `found`.
 ///
+/// Folders at the same depth are read in parallel.
+///
 /// # Errors
 ///
 /// Returns [`GetFilesError::Io`] for any error reading a folder, other than
@@ -41,17 +45,80 @@ pub(super) fn walk_glob_folder(
     if excludes.is_base_excluded(base) {
         return Ok(());
     }
-    let includes = PatternSet::new(patterns.iter().copied(), INCLUDE_GLOB_OPTIONS);
-    let limits: Option<Vec<usize>> = patterns
-        .iter()
-        .map(|pattern| pattern_name_limit(pattern))
-        .collect();
-    let name_limit = limits.and_then(|limits| limits.into_iter().max());
-    let enter_hidden = patterns.iter().any(|pattern| pattern_names_hidden(pattern));
+    let walk = Walk::new(patterns, excludes);
     let base_text = if base == "." { "" } else { base };
-    let mut folders = vec![(cwd.join(base), base_text.as_bytes().to_vec())];
-    while let Some((folder, folder_text)) = folders.pop() {
-        let entries = match fs::read_dir(&folder) {
+    let mut folders = vec![Folder {
+        path: cwd.join(base),
+        text: base_text.as_bytes().to_vec(),
+    }];
+    while !folders.is_empty() {
+        let contents: Vec<_> = folders
+            .par_iter()
+            .map(|folder| walk.read_folder(folder))
+            .collect();
+        folders.clear();
+        for contents in contents {
+            let contents = contents?;
+            found.extend(contents.files);
+            folders.extend(contents.folders);
+        }
+    }
+    Ok(())
+}
+
+/// A folder to walk.
+struct Folder {
+    /// The folder's path.
+    path: PathBuf,
+    /// The folder's glob text, relative to the working folder.
+    text: Vec<u8>,
+}
+
+/// What a walk needs from one folder.
+#[derive(Default)]
+struct FolderContents {
+    /// The absolute paths of the files the walk lists.
+    files: Vec<PathBuf>,
+    /// The folders to walk next.
+    folders: Vec<Folder>,
+}
+
+/// What a walk looks for.
+struct Walk<'a> {
+    includes: PatternSet,
+    excludes: &'a ExcludeGlobs,
+    /// The most names a path can have and still match, or `None` for no limit.
+    name_limit: Option<usize>,
+    /// Whether to walk folders whose names start with `.`.
+    enter_hidden: bool,
+}
+
+impl<'a> Walk<'a> {
+    /// Creates a walk for the files that any of its patterns match.
+    #[must_use]
+    fn new(patterns: &[&str], excludes: &'a ExcludeGlobs) -> Self {
+        let limits: Option<Vec<usize>> = patterns
+            .iter()
+            .map(|pattern| pattern_name_limit(pattern))
+            .collect();
+        Self {
+            includes: PatternSet::new(patterns.iter().copied(), INCLUDE_GLOB_OPTIONS),
+            excludes,
+            name_limit: limits.and_then(|limits| limits.into_iter().max()),
+            enter_hidden: patterns.iter().any(|pattern| pattern_names_hidden(pattern)),
+        }
+    }
+
+    /// Reads one folder, without going into those inside it.
+    ///
+    /// A folder that doesn't exist, or that isn't a folder, has nothing in it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GetFilesError::Io`] for any other error reading the folder.
+    fn read_folder(&self, folder: &Folder) -> Result<FolderContents, GetFilesError> {
+        let mut contents = FolderContents::default();
+        let entries = match fs::read_dir(&folder.path) {
             Ok(entries) => entries,
             Err(error)
                 if matches!(
@@ -59,11 +126,11 @@ pub(super) fn walk_glob_folder(
                     io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
                 ) =>
             {
-                continue;
+                return Ok(contents);
             }
             Err(error) => {
                 return Err(GetFilesError::Io {
-                    path: folder,
+                    path: folder.path.clone(),
                     error,
                 });
             }
@@ -74,20 +141,29 @@ pub(super) fn walk_glob_folder(
         for (entry, file_type) in readable {
             let name = entry.file_name();
             let name = glob_text(&name);
-            let text = join_glob_text(&folder_text, &name);
+            let text = join_glob_text(&folder.text, &name);
             if file_type.is_dir() {
-                if should_walk_folder(&text, &name, excludes, name_limit, enter_hidden) {
-                    folders.push((entry.path(), text));
+                if should_walk_folder(
+                    &text,
+                    &name,
+                    self.excludes,
+                    self.name_limit,
+                    self.enter_hidden,
+                ) {
+                    contents.folders.push(Folder {
+                        path: entry.path(),
+                        text,
+                    });
                 }
             } else if file_type.is_file()
-                && includes.matches(&text)
-                && !excludes.is_excluded(&text, false)
+                && self.includes.matches(&text)
+                && !self.excludes.is_excluded(&text, false)
             {
-                found.push(node_normalize(&entry.path()));
+                contents.files.push(node_normalize(&entry.path()));
             }
         }
+        Ok(contents)
     }
-    Ok(())
 }
 
 /// Adds a name to a folder's glob text, with a `/` between them.
@@ -199,6 +275,28 @@ mod tests {
 
         // Assert
         assert_eq!(result, vec![cwd.path().join("a/b/c.js")]);
+    }
+
+    #[test]
+    fn finds_files_in_every_folder_at_the_same_depth() {
+        // Arrange
+        let cwd = TempDir::new().unwrap();
+        write(cwd.path(), "a/x/1.js");
+        write(cwd.path(), "a/y/2.js");
+        write(cwd.path(), "b/x/3.js");
+
+        // Act
+        let result = walk(".", &["**/*.js"], &excludes(&[]), cwd.path());
+
+        // Assert
+        assert_eq!(
+            result,
+            vec![
+                cwd.path().join("a/x/1.js"),
+                cwd.path().join("a/y/2.js"),
+                cwd.path().join("b/x/3.js")
+            ]
+        );
     }
 
     #[test]

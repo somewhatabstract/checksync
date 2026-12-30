@@ -20,6 +20,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::file_threads::on_file_threads;
 use crate::glob::{GlobOptions, HiddenNames};
 use crate::js::js_json_string_list;
 use crate::output::Log;
@@ -176,10 +177,12 @@ pub(crate) fn get_files_with_log(
         .map(|pattern| expand_folder_pattern(pattern, cwd))
         .collect();
     // Both searches may walk every folder, so they run at the same time.
-    let (ignore_files, files) = rayon::join(
-        || find_ignore_files(ignore_file_globs, cwd),
-        || GlobPlan::try_new(&includes, exclude_globs)?.find_files(cwd),
-    );
+    let (ignore_files, files) = on_file_threads(|| {
+        rayon::join(
+            || find_ignore_files(ignore_file_globs, cwd),
+            || GlobPlan::try_new(&includes, exclude_globs)?.find_files(cwd),
+        )
+    });
     let ignore_files = ignore_files
         .inspect(|found| {
             if only_missing_default {
