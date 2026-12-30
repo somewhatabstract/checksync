@@ -21,6 +21,7 @@ use indexmap::IndexMap;
 use rayon::prelude::*;
 
 use crate::errors::ErrorDetails;
+use crate::marker_parser::TagPatterns;
 use crate::options::Options;
 use crate::parse_file::ParsedFile;
 use crate::types::{Markers, RootMarkerError};
@@ -85,10 +86,11 @@ impl MarkerCache {
     /// Its message is the operating system's.
     #[must_use]
     pub(crate) fn from_files(options: &Options, files: &[PathBuf]) -> Self {
+        let patterns = TagPatterns::new(&options.comments);
         let mut cache = Self::default();
-        let referenced = cache.cache_files(options, files, false);
+        let referenced = cache.cache_files(options, &patterns, files, false);
         let referenced: Vec<PathBuf> = referenced.into_iter().map(PathBuf::from).collect();
-        cache.cache_files(options, &referenced, true);
+        cache.cache_files(options, &patterns, &referenced, true);
         cache
     }
 
@@ -120,6 +122,7 @@ impl MarkerCache {
     fn cache_files(
         &mut self,
         options: &Options,
+        patterns: &TagPatterns,
         files: &[PathBuf],
         read_only: bool,
     ) -> Vec<String> {
@@ -135,7 +138,12 @@ impl MarkerCache {
             .collect();
         let mut parsed: HashMap<&PathBuf, Result<ParsedFile, RootMarkerError>> = to_parse
             .into_par_iter()
-            .map(|real| (real, ParsedFile::parse(options, real, read_only)))
+            // Each thread gets its own copy, since threads sharing one would
+            // wait for each other to use it. A copy isn't compiled again.
+            .map_init(
+                || patterns.clone(),
+                |patterns, real| (real, ParsedFile::parse(options, patterns, real, read_only)),
+            )
             .collect();
 
         let mut referenced = Vec::new();
