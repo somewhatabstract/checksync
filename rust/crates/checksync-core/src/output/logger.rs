@@ -86,9 +86,9 @@ impl<O: Write, E: Write> Logger<O, E> {
     ///
     /// `workspace` is the folder the repository is checked out into, which
     /// the annotations give file paths relative to. A relative or empty
-    /// `workspace` is taken from the process's working folder. Links in it
+    /// `workspace` is taken from the process's working folder. Symlinks in it
     /// are resolved, as they are in the paths of the files checked, so the
-    /// two don't differ only by a link.
+    /// two don't differ only by a symlink.
     #[must_use]
     pub fn annotating(self, workspace: PathBuf) -> Self {
         // Joining to `.` takes an empty path as the working folder too.

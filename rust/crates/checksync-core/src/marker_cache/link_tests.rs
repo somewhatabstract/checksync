@@ -1,4 +1,4 @@
-//! Tests of how the cache handles paths that reach files through links.
+//! Tests of how the cache handles paths that reach files through symlinks.
 
 use std::os::unix::fs::symlink;
 

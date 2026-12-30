@@ -1,7 +1,7 @@
 //! Finding the files checksync checks, from include, exclude and ignore files.
 //!
 //! Include patterns are planned into folders to walk, the folders are walked
-//! without following links, and files are filtered by exclude
+//! without following symlinks, and files are filtered by exclude
 //! patterns and `.gitignore`-style files. Matching uses the crate's
 //! [`glob`](crate::glob) module, and ignore files use its
 //! [`gitignore`](crate::gitignore) module.
@@ -127,7 +127,7 @@ pub(crate) fn get_files(
 ///
 /// Include patterns are globs relative to
 /// `cwd`, the absolute working folder, matched case-sensitively against
-/// regular files; links found while walking are neither followed nor listed.
+/// regular files; symlinks found while walking are neither followed nor listed.
 /// A folder named without a `*` stands for everything below it. Wildcards
 /// don't match names starting with `.`, so hidden files and folders are only
 /// found when a pattern names them. `{a,b}` groups are expanded, and an
@@ -220,7 +220,7 @@ pub(crate) fn get_files_with_log(
 /// Turns an include pattern naming a folder into one for everything below it.
 ///
 /// The pattern is relative to `cwd`, the working folder. A pattern without a
-/// `*` that names a folder (not a link to one) becomes `folder/**`, so `src`
+/// `*` that names a folder (not a symlink to one) becomes `folder/**`, so `src`
 /// finds every file below `src`, keeping any trailing `/`, so `src/`
 /// becomes `src//**`.
 /// Anything else is returned as it is.

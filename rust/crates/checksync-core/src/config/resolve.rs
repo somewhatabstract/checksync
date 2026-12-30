@@ -66,7 +66,7 @@ pub struct GivenOptions {
 ///
 /// `cwd` is the absolute path of the working folder. The configuration file
 /// is found or read as `given.config` says, and when there is one, the run
-/// happens in its folder, with links in that folder's path resolved, so
+/// happens in its folder, with symlinks in that folder's path resolved, so
 /// the paths it gives work wherever checksync starts. Each option comes
 /// from `given` when it's there, then from the configuration file, and
 /// otherwise is the default. With no include globs from either, every file
@@ -174,7 +174,7 @@ pub fn resolve_options(
     Ok((options, run_folder))
 }
 
-/// Returns the absolute path of the root folder `root`, with its links
+/// Returns the absolute path of the root folder `root`, with its symlinks
 /// resolved.
 ///
 /// A relative `root` is relative to `cwd`.
@@ -203,10 +203,10 @@ fn root_folder(root: &Path, cwd: &Path, log: &mut dyn Log) -> Result<PathBuf, Ex
 }
 
 /// Returns the absolute path of the folder holding the configuration file
-/// at `path`, with its links resolved.
+/// at `path`, with its symlinks resolved.
 ///
 /// A relative `path` is relative to `cwd`. The file has just been read, so
-/// its folder exists, but if its links still can't be resolved, the folder
+/// its folder exists, but if its symlinks still can't be resolved, the folder
 /// is used as it's written.
 fn config_folder(path: &Path, cwd: &Path, log: &mut dyn Log) -> PathBuf {
     let folder = path

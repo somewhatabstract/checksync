@@ -16,13 +16,13 @@ use super::{GetFilesError, INCLUDE_GLOB_OPTIONS};
 
 /// Walks a folder and collects the files any of its include patterns match.
 ///
-/// The folder may be reached through a link, but links found while walking
-/// are neither followed nor listed, so only regular files are found. A file
-/// is listed when an include pattern matches its path relative to the
+/// The folder may be reached through a symlink, but symlinks found while
+/// walking are neither followed nor listed, so only regular files are found. A
+/// file is listed when an include pattern matches its path relative to the
 /// working folder, as a glob or by its text, and no exclude pattern does.
-/// Nothing is found if an exclude pattern prunes the folder or one above it,
-/// or if the folder doesn't exist or isn't a folder. An entry that can't be
-/// read is skipped.
+/// Nothing is found if an exclude pattern prunes the folder or one above it, or
+/// if the folder doesn't exist or isn't a folder. An entry that can't be read
+/// is skipped.
 ///
 /// `base` is relative to `cwd`, the absolute working folder, with `/` between
 /// names, and is `.` for the working folder itself. The patterns are those
