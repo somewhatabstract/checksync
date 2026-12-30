@@ -72,7 +72,7 @@ const MAX_LINKS: usize = 40;
 
 /// Works out `.` and `..` in a path as text, and drops a trailing separator,
 /// as [`node_normalize`] does.
-fn resolve_as_text(path: &Path) -> PathBuf {
+pub(super) fn resolve_as_text(path: &Path) -> PathBuf {
     node_normalize(path).components().collect()
 }
 
