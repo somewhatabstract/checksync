@@ -1,20 +1,21 @@
 import * as ChildProcess from "node:child_process";
+import {EventEmitter} from "node:events";
 import findBinary from "../find-binary";
 import launch from "../launch";
 
 jest.mock("node:child_process");
 jest.mock("../find-binary");
 
-const finishWith = (result: {
-    error?: Error;
-    signal?: string;
-    status: number | null;
-}) =>
-    jest
-        .spyOn(ChildProcess, "spawnSync")
-        .mockReturnValue(
-            result as unknown as ReturnType<typeof ChildProcess.spawnSync>,
-        );
+/**
+ * Fake the running binary, so that a test can end it by emitting an event.
+ */
+const fakeChild = () => {
+    const child = Object.assign(new EventEmitter(), {kill: jest.fn()});
+    jest.spyOn(ChildProcess, "spawn").mockReturnValue(
+        child as unknown as ChildProcess.ChildProcess,
+    );
+    return child;
+};
 
 describe("#launch", () => {
     beforeEach(() => {
@@ -25,27 +26,33 @@ describe("#launch", () => {
 
     afterEach(() => {
         process.exitCode = undefined;
+        for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+            process.removeAllListeners(signal);
+        }
     });
 
     it("should run the binary with the arguments, sharing input and output", () => {
         // Arrange
-        const spawnSpy = finishWith({status: 0});
+        fakeChild();
 
         // Act
         launch(["-u", "a.js"]);
 
         // Assert
-        expect(spawnSpy).toHaveBeenCalledWith("/checksync", ["-u", "a.js"], {
-            stdio: "inherit",
-        });
+        expect(ChildProcess.spawn).toHaveBeenCalledWith(
+            "/checksync",
+            ["-u", "a.js"],
+            {stdio: "inherit"},
+        );
     });
 
     it("should exit with the binary's exit code", () => {
         // Arrange
-        finishWith({status: 3});
+        const child = fakeChild();
 
         // Act
         launch([]);
+        child.emit("exit", 3, null);
         const {exitCode} = process;
 
         // Assert
@@ -54,21 +61,51 @@ describe("#launch", () => {
 
     it("should stop with the signal that stopped the binary", () => {
         // Arrange
-        finishWith({status: null, signal: "SIGINT"});
+        const child = fakeChild();
 
         // Act
         launch([]);
+        child.emit("exit", null, "SIGINT");
 
         // Assert
         expect(process.kill).toHaveBeenCalledWith(process.pid, "SIGINT");
     });
 
-    it("should fail when the binary can't be started", () => {
+    it.each(["SIGINT", "SIGTERM", "SIGHUP"])(
+        "should stop the binary when it's asked to stop by %s",
+        (signal) => {
+            // Arrange
+            const child = fakeChild();
+
+            // Act
+            launch([]);
+            process.emit(signal as "SIGINT", signal as "SIGINT");
+
+            // Assert
+            expect(child.kill).toHaveBeenCalledWith(signal);
+        },
+    );
+
+    it("should no longer catch signals once the binary has stopped", () => {
         // Arrange
-        finishWith({status: null, error: new Error("EACCES")});
+        const child = fakeChild();
 
         // Act
         launch([]);
+        child.emit("exit", null, "SIGTERM");
+        const listeners = process.listeners("SIGTERM");
+
+        // Assert
+        expect(listeners).toBeEmpty();
+    });
+
+    it("should fail when the binary can't be started", () => {
+        // Arrange
+        const child = fakeChild();
+
+        // Act
+        launch([]);
+        child.emit("error", new Error("EACCES"));
         const {exitCode} = process;
 
         // Assert
@@ -77,10 +114,11 @@ describe("#launch", () => {
 
     it("should say why the binary can't be started", () => {
         // Arrange
-        finishWith({status: null, error: new Error("EACCES")});
+        const child = fakeChild();
 
         // Act
         launch([]);
+        child.emit("error", new Error("EACCES"));
 
         // Assert
         // eslint-disable-next-line no-console
