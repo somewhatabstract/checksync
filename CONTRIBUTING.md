@@ -89,6 +89,9 @@ Releases use [changesets][1]. When a PR is merged, a release PR is created or up
 
 You can do the first two steps without a release, on the Intel Mac too, by running the "Trial install" workflow from the Actions tab.
 
-If a release fails, look at the cause, then re-run the failed jobs of that run. Packages that are already on npm are skipped.
+If a release fails, look at the cause, then use "Re-run failed jobs" on that run within 30 days, while its packed files are kept. Packages that are already on npm are skipped.
+
+- **Don't use "Re-run all jobs"** if some packages are on npm already. It packs only the others, and then the trial install fails because it needs them all.
+- **If the packages are on npm but a git tag or the GitHub release is missing**, add it by hand. A re-run doesn't.
 
 [1]:https://github.com/changesets/changesets/blob/main/README.md#documentation

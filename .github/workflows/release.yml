@@ -14,8 +14,9 @@ on:
 #    versions that aren't on npm. We build and pack those, install and run the
 #    packed files on the platforms we support, and then publish the same files.
 #
-# If publishing fails part of the way, re-run the failed jobs of that run. It
-# carries on with the packages that aren't on npm yet.
+# If publishing fails part of the way, use "Re-run failed jobs" on that run,
+# not "Re-run all jobs". It carries on with the packages that aren't on npm
+# yet. CONTRIBUTING.md has more about this.
 #
 # npm trusts this workflow by its file name, so renaming it stops us from
 # publishing.
