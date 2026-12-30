@@ -70,6 +70,8 @@ const main = async (tarballs: string): Promise<boolean> => {
         throw new Error(`There's no checksync package in ${tarballs}`);
     }
     const {version} = checksync.manifest;
+    // Without a version, npm doesn't install a prerelease.
+    const toInstall = `checksync@${version}`;
 
     const server = http.createServer((request, response) => {
         const origin = `http://${request.headers.host}`;
@@ -120,7 +122,11 @@ const main = async (tarballs: string): Promise<boolean> => {
         console.log(`Trying checksync ${version} on ${PLATFORM}`);
 
         await inNewProject("With npm", async (folder) => {
-            await check("npm install checksync --no-audit", folder, installed);
+            await check(
+                `npm install ${toInstall} --no-audit`,
+                folder,
+                installed,
+            );
             await check("npx checksync --version", folder, showsVersion);
             await check("npx checksync", folder, {
                 exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
@@ -139,11 +145,11 @@ const main = async (tarballs: string): Promise<boolean> => {
         });
 
         await inNewProject("With npx, without installing", (folder) =>
-            check("npx --yes checksync --version", folder, showsVersion),
+            check(`npx --yes ${toInstall} --version`, folder, showsVersion),
         );
 
         await inNewProject("With pnpm", async (folder) => {
-            await check("pnpm add checksync", folder, installed);
+            await check(`pnpm add ${toInstall}`, folder, installed);
             await check("pnpm checksync --version", folder, showsVersion);
             await check("pnpm checksync", folder, {
                 exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
@@ -153,7 +159,7 @@ const main = async (tarballs: string): Promise<boolean> => {
 
         await inNewProject("Without optional packages", async (folder) => {
             await check(
-                "npm install checksync --no-audit --omit=optional",
+                `npm install ${toInstall} --no-audit --omit=optional`,
                 folder,
                 installed,
             );

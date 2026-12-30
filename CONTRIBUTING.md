@@ -73,7 +73,7 @@ The repository is a workspace. The packages that we publish are in `packages`: `
 ### Building what we publish
 
 - **The binary:** run `cargo build --release` in the `rust` folder.
-- **A package:** run `pnpm pack` in its folder to see what would be published. A platform package needs its binary copied into it first.
+- **A package:** run `pnpm pack` in its folder to see what would be published. A platform package needs its binary copied into it first, and packing fails without it.
 
 ### Running the JavaScript version
 
@@ -81,6 +81,14 @@ The repository is a workspace. The packages that we publish are in `packages`: `
 
 ### Publishing
 
-Releases use [changesets][1]. When a PR is merged, a release PR is created or updated with all the changes since the last release. Merging that PR updates the versions and the changelog. It doesn't publish anything to npm at the moment, because the packages are private until our release workflow can publish the binaries.
+Releases use [changesets][1]. When a PR is merged, a release PR is created or updated with all the changes since the last release. Merging that PR updates the versions and the changelog, and publishes to npm:
+
+1. The binary is built for every platform, and the packages are packed.
+2. The packed files are installed and run on each platform. The Intel Mac is left out, as its machines can take long to get. If a platform fails, nothing is published.
+3. Those same files are published, the platform packages first and `checksync` last.
+
+You can do the first two steps without a release, on the Intel Mac too, by running the "Trial install" workflow from the Actions tab.
+
+If a release fails, look at the cause, then re-run the failed jobs of that run. Packages that are already on npm are skipped.
 
 [1]:https://github.com/changesets/changesets/blob/main/README.md#documentation
