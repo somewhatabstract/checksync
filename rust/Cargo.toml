@@ -3,6 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
+# Not the version we release. That comes from the npm package.
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.97"

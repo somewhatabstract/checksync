@@ -1,7 +1,7 @@
 //! Naming the release and platform that's running.
 
-/// The version of checksync that's running.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The version of checksync that's running, which is the npm package's version.
+pub const VERSION: &str = env!("CHECKSYNC_VERSION");
 
 /// Returns the platform checksync was built for, such as `linux-x64`.
 ///
@@ -38,7 +38,23 @@ fn node_platform(os: &str, arch: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{node_platform, platform};
+    use serde_json::Value;
+
+    use super::{VERSION, node_platform, platform};
+
+    #[test]
+    fn has_the_version_of_the_npm_package() {
+        // Arrange
+        let manifest = include_str!("../../../../packages/checksync/package.json");
+        let manifest: Value = serde_json::from_str(manifest).unwrap();
+        let expected = manifest["version"].as_str().unwrap();
+
+        // Act
+        let version = VERSION;
+
+        // Assert
+        assert_eq!(version, expected);
+    }
 
     #[test]
     fn names_the_platform_built_for() {
