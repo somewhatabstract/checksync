@@ -292,6 +292,32 @@ fn fails_with_the_ignore_files_error_when_the_includes_fail_too() {
 }
 
 #[test]
+fn writes_the_globs_before_failing_for_an_include() {
+    // Arrange
+    let cwd = TempDir::new().unwrap();
+    let bad_include = "{a,b}".repeat(20);
+    let mut log = Logger::new(Vec::new(), Vec::new(), Format::new(false), true);
+
+    // Act
+    let _ = get_files_with_log(
+        std::slice::from_ref(&bad_include),
+        &[],
+        &strings(&["missing"]),
+        cwd.path(),
+        &mut log,
+    );
+
+    // Assert
+    assert_eq!(
+        String::from_utf8(log.into_streams().0).unwrap(),
+        format!(
+            "Verbose  Ignore files: []\nVerbose  Include globs: {}\nVerbose  Exclude globs: []\n",
+            js_json_string_list(&[bad_include])
+        )
+    );
+}
+
+#[test]
 fn fails_when_a_folder_cannot_be_read() {
     // Arrange
     let cwd = TempDir::new().unwrap();
