@@ -4,7 +4,8 @@ name: Rust CI
 # required, but the "Find Rust changes" job skips the real work unless the
 # Rust code, the conformance oracle it's checked against (vector tables,
 # golden files, examples and the harness that runs them), the .gitattributes
-# that keeps those files byte-exact on Windows, or this workflow changed. So
+# that keeps those files byte-exact on Windows, the npm package's manifest,
+# which has the version, or this workflow changed. So
 # pull requests that only touch the TypeScript implementation don't pay for a
 # Rust build. Pushes to main, nightly runs and manual runs always do the work.
 on:
