@@ -13,7 +13,8 @@ use crate::output::{Log, OutputSink, SinkError};
 ///
 /// Globs and the paths in messages are relative to `cwd`, the working
 /// folder. `launched_as` is the path checksync was started from, which the
-/// messages give, relative to `cwd`, as the command that fixes tags.
+/// messages give, relative to `cwd`, as the command that fixes tags. It can
+/// also be a command, such as `npx checksync`, which they give as it is.
 ///
 /// See [`ExitCode`] for what each result means.
 pub fn run(options: &Options, cwd: &Path, launched_as: &Path, log: &mut dyn Log) -> ExitCode {

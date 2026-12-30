@@ -42,6 +42,7 @@ fn run_annotating(
     let mut err = Vec::new();
     let code = run(
         args.iter().map(OsString::from),
+        None,
         cwd,
         false,
         annotate_from,
@@ -115,6 +116,19 @@ fn gives_the_launch_path_relative_to_the_working_folder() {
         "\n  {} -u a.js\n",
         Path::new("bin").join("checksync").display()
     )));
+}
+
+#[test]
+fn gives_the_package_manager_command_when_installed_as_a_package() {
+    // Arrange
+    let (_dir, cwd) = root(&[OUT_OF_SYNC, B]);
+    let launched_as = cwd.join("node_modules").join("checksync");
+
+    // Act
+    let (out, _, _) = run_in(&[launched_as.to_str().unwrap(), "a.js"], Ok(cwd));
+
+    // Assert
+    assert!(out.ends_with("\n  npx checksync -u a.js\n"));
 }
 
 #[test]
