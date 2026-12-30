@@ -277,7 +277,7 @@ fn writes_the_cache_to_the_file_named() {
     let written = fs::read_to_string(cwd.join("cache.json")).unwrap();
 
     // Assert
-    assert!(written.contains("\"lineCount\":1"));
+    assert!(written.contains("\"readOnly\":false"));
 }
 
 #[test]
@@ -357,8 +357,8 @@ fn writes_the_cache_as_a_message_with_json() {
     // Assert
     let json: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert_eq!(
-        json[cwd.join("a.js").to_string_lossy().as_ref()]["lineCount"],
-        1
+        json[cwd.join("a.js").to_string_lossy().as_ref()]["readOnly"],
+        false
     );
 }
 

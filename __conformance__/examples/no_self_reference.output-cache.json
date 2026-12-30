@@ -13,7 +13,6 @@
                 "reason": "Sync-tag 'example_three' cannot target itself"
             }
         ],
-        "lineCount": 6,
         "markers": {
             "example_three": {
                 "commentEnd": "",

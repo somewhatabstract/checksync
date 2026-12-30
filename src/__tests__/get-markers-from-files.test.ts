@@ -151,21 +151,18 @@ describe("#fromFiles", () => {
             "a.js": {
                 aliases: ["a.js", "b.js", "c.js"],
                 errors: undefined,
-                lineCount: undefined,
                 markers: {},
                 readOnly: false,
             },
             "b.js": {
                 aliases: ["a.js", "b.js", "c.js"],
                 errors: undefined,
-                lineCount: undefined,
                 markers: {},
                 readOnly: true,
             },
             "c.js": {
                 aliases: ["a.js", "b.js", "c.js"],
                 errors: undefined,
-                lineCount: undefined,
                 markers: {},
                 readOnly: true,
             },
@@ -217,21 +214,18 @@ describe("#fromFiles", () => {
             "a_symlink.js": {
                 aliases: ["b_real.js", "a_symlink.js", "c.js"],
                 errors: undefined,
-                lineCount: undefined,
                 markers: {},
                 readOnly: true,
             },
             "b_real.js": {
                 aliases: ["b_real.js", "a_symlink.js", "c.js"],
                 errors: undefined,
-                lineCount: undefined,
                 markers: {},
                 readOnly: false,
             },
             "c.js": {
                 aliases: ["b_real.js", "a_symlink.js", "c.js"],
                 errors: undefined,
-                lineCount: undefined,
                 markers: {},
                 readOnly: true,
             },
@@ -271,7 +265,6 @@ describe("#fromFiles", () => {
         // Assert
         expect(result).toStrictEqual({
             "a.js": {
-                lineCount: undefined,
                 errors: [],
                 readOnly: false,
                 aliases: ["a.js"],
@@ -280,7 +273,6 @@ describe("#fromFiles", () => {
                 },
             },
             "b.js": {
-                lineCount: undefined,
                 errors: [],
                 readOnly: false,
                 aliases: ["b.js"],
@@ -330,21 +322,18 @@ describe("#fromFiles", () => {
         // Assert
         expect(result).toStrictEqual({
             "a.js": {
-                lineCount: undefined,
                 errors: [],
                 markers: {},
                 readOnly: false,
                 aliases: ["a.js"],
             },
             "b.js": {
-                lineCount: undefined,
                 errors: [],
                 readOnly: false,
                 aliases: ["b.js"],
                 markers: "b.js",
             },
             "c.js": {
-                lineCount: undefined,
                 errors: [],
                 markers: {},
                 readOnly: true,

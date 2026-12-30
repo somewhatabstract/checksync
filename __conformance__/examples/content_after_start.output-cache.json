@@ -4,7 +4,6 @@
             "<ROOT>/__examples__/content_after_start/a.js"
         ],
         "errors": [],
-        "lineCount": 6,
         "markers": {
             "content_after_start": {
                 "commentEnd": "",
@@ -28,7 +27,6 @@
             "<ROOT>/__examples__/content_after_start/b.py"
         ],
         "errors": [],
-        "lineCount": 6,
         "markers": {
             "content_after_start": {
                 "commentEnd": "",
@@ -67,7 +65,6 @@
                 "reason": "Sync-start for 'content_after_start' found after content started"
             }
         ],
-        "lineCount": 7,
         "markers": {
             "content_after_start": {
                 "commentEnd": "",

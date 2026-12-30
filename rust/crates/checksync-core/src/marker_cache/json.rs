@@ -14,7 +14,7 @@ impl MarkerCache {
     /// Returns the cache as compact JSON, without spaces.
     ///
     /// Each path in the cache maps to its entry: whether it's read-only, its
-    /// markers, aliases and errors, and its line count when it could be read.
+    /// markers, aliases and errors.
     /// Keys always come in the same order, so writing the cache of the same
     /// files twice gives the same output.
     /// A marker with no content checksum, from a sync-end tag with no
@@ -46,8 +46,6 @@ struct JsonFile<'a> {
     markers: JsonMarkers<'a>,
     aliases: Vec<Cow<'a, str>>,
     errors: &'a [ErrorDetails],
-    #[serde(skip_serializing_if = "Option::is_none")]
-    line_count: Option<usize>,
 }
 
 impl<'a> JsonFile<'a> {
@@ -62,7 +60,6 @@ impl<'a> JsonFile<'a> {
                 .map(path_string)
                 .collect(),
             errors: info.errors,
-            line_count: info.line_count,
         }
     }
 }

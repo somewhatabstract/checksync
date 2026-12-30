@@ -4,7 +4,6 @@
             "<ROOT>/__examples__/no_back_reference/file1.js"
         ],
         "errors": [],
-        "lineCount": 3,
         "markers": {
             "markerID": {
                 "commentEnd": "",
@@ -28,7 +27,6 @@
             "<ROOT>/__examples__/no_back_reference/file2.js"
         ],
         "errors": [],
-        "lineCount": 1,
         "markers": {},
         "readOnly": false
     }

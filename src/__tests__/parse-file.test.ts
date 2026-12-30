@@ -179,7 +179,6 @@ describe("#parseFile", () => {
             readOnly: false,
             markers: null,
             referencedFiles: [],
-            lineCount: 0,
         });
     });
 
@@ -354,7 +353,6 @@ describe("#parseFile", () => {
             },
             readOnly: true,
             referencedFiles: [],
-            lineCount: 0,
         });
     });
 
@@ -410,7 +408,6 @@ describe("#parseFile", () => {
             markers: expect.any(Object),
             readOnly: true,
             referencedFiles: [],
-            lineCount: 0,
         });
     });
 
@@ -459,7 +456,6 @@ describe("#parseFile", () => {
             markers: expect.any(Object),
             readOnly: true,
             referencedFiles: [],
-            lineCount: 0,
         });
     });
 
@@ -693,7 +689,6 @@ describe("#parseFile", () => {
             },
             readOnly: false,
             referencedFiles: [],
-            lineCount: 0,
         });
     });
 
@@ -855,7 +850,6 @@ describe("#parseFile", () => {
         expect(result).toEqual({
             errors: [],
             readOnly: false,
-            lineCount: 0,
             markers: {
                 MARKER_ID1: {
                     contentChecksum: "ID1_CONTENT_CHECKSUM",
@@ -976,7 +970,6 @@ describe("#parseFile", () => {
             },
             readOnly: false,
             referencedFiles: [],
-            lineCount: 0,
         });
     });
 

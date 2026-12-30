@@ -13,7 +13,6 @@
                 "reason": "Sync-start for 'missing_target' points to '__examples__/missing_target/missing_target.py', which does not exist or is a directory"
             }
         ],
-        "lineCount": 6,
         "markers": {
             "missing_target": {
                 "commentEnd": "",

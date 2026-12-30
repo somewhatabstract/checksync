@@ -46,8 +46,6 @@ pub(crate) struct FileInfo<'a> {
     pub markers: &'a Markers,
     /// The problems found reading the file.
     pub errors: &'a [ErrorDetails],
-    /// How many lines the file has, or `None` if it couldn't be read.
-    pub line_count: Option<usize>,
 }
 
 /// What a file's path and the links to it share.
@@ -56,7 +54,6 @@ struct FileContents {
     aliases: Vec<PathBuf>,
     markers: Markers,
     errors: Vec<ErrorDetails>,
-    line_count: Option<usize>,
 }
 
 /// A path's place in the cache: whether it's read-only, and which contents it reaches.
@@ -120,7 +117,6 @@ impl MarkerCache {
             aliases: &contents.aliases,
             markers: &contents.markers,
             errors: &contents.errors,
-            line_count: contents.line_count,
         }
     }
 
@@ -178,7 +174,6 @@ impl MarkerCache {
                             aliases: Vec::new(),
                             markers: file_result.markers,
                             errors: file_result.errors,
-                            line_count: file_result.line_count,
                         });
                         self.set(real, read_only, contents);
                     }
@@ -204,7 +199,6 @@ impl MarkerCache {
                 &file.to_string_lossy(),
                 detail,
             )],
-            line_count: None,
         });
         self.set(key, read_only, contents);
     }
@@ -360,19 +354,6 @@ mod tests {
             cache.get(&file).unwrap().markers.keys().collect::<Vec<_>>(),
             vec!["x"]
         );
-    }
-
-    #[test]
-    fn stores_a_file_line_count() {
-        // Arrange
-        let (_dir, root) = root(&[("a.js", TAGGED_A), ("b.js", TAGGED_B)]);
-        let file = root.join("a.js");
-
-        // Act
-        let cache = MarkerCache::from_files(&options(), std::slice::from_ref(&file));
-
-        // Assert
-        assert_eq!(cache.get(&file).unwrap().line_count, Some(3));
     }
 
     #[test]

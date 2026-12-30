@@ -4,7 +4,6 @@
             "<ROOT>/__examples__/line_endings/cr.txt"
         ],
         "errors": [],
-        "lineCount": 7,
         "markers": {
             "endings": {
                 "commentEnd": "",
@@ -34,7 +33,6 @@
             "<ROOT>/__examples__/line_endings/crlf.txt"
         ],
         "errors": [],
-        "lineCount": 12,
         "markers": {
             "endings": {
                 "commentEnd": "",
@@ -78,7 +76,6 @@
             "<ROOT>/__examples__/line_endings/lf.txt"
         ],
         "errors": [],
-        "lineCount": 12,
         "markers": {
             "endings": {
                 "commentEnd": "",

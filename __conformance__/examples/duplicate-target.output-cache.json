@@ -19,7 +19,6 @@
                 "reason": "Duplicate target for sync-tag 'update_me'"
             }
         ],
-        "lineCount": 9,
         "markers": {
             "update_me": {
                 "commentEnd": "",
@@ -49,7 +48,6 @@
             "<ROOT>/__examples__/duplicate-target/b.py"
         ],
         "errors": [],
-        "lineCount": 5,
         "markers": {
             "update_me": {
                 "commentEnd": "",

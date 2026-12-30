@@ -13,7 +13,6 @@
                 "reason": "Sync-tag 'no_content' has no content"
             }
         ],
-        "lineCount": 3,
         "markers": {
             "no_content": {
                 "commentEnd": "",
@@ -37,7 +36,6 @@
             "<ROOT>/__examples__/empty_tag/b.js"
         ],
         "errors": [],
-        "lineCount": 4,
         "markers": {
             "no_content": {
                 "commentEnd": "",
