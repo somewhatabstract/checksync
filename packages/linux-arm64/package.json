@@ -1,6 +1,6 @@
 {
     "name": "@checksync/linux-arm64",
-    "version": "0.0.0",
+    "version": "11.1.0",
     "private": true,
     "description": "The Linux arm64 binary of checksync.",
     "bugs": {

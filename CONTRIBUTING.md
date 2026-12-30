@@ -68,6 +68,8 @@ Nothing updates the golden files automatically. The tests never change the examp
 
 ## 📦 Build And Publish
 
+The repository is a workspace. The packages that we publish are in `packages`: `checksync`, which finds and starts the right binary, and one package with the binary for each platform. They always share one version. The binary's source is in `rust`. The JavaScript version in `src` isn't published anymore. We keep it to compare the Rust version with.
+
 Anyone can create a local build of the distributed code by running `pnpm build`.
 
 Running the build will execute tests first.

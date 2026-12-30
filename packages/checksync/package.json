@@ -1,6 +1,6 @@
 {
     "name": "checksync",
-    "version": "0.0.0",
+    "version": "11.1.0",
     "private": true,
     "description": "A tool that allows code to be annotated across different files to ensure they remain in sync.",
     "keywords": [
@@ -32,14 +32,18 @@
     },
     "files": [
         "bin",
+        "dist",
         "launcher/*.js"
     ],
+    "scripts": {
+        "prepack": "node ./scripts/copy-shared-files.js"
+    },
     "optionalDependencies": {
-        "@checksync/darwin-arm64": "0.0.0",
-        "@checksync/darwin-x64": "0.0.0",
-        "@checksync/linux-arm64": "0.0.0",
-        "@checksync/linux-x64": "0.0.0",
-        "@checksync/win32-arm64": "0.0.0",
-        "@checksync/win32-x64": "0.0.0"
+        "@checksync/darwin-arm64": "workspace:*",
+        "@checksync/darwin-x64": "workspace:*",
+        "@checksync/linux-arm64": "workspace:*",
+        "@checksync/linux-x64": "workspace:*",
+        "@checksync/win32-arm64": "workspace:*",
+        "@checksync/win32-x64": "workspace:*"
     }
 }

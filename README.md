@@ -96,4 +96,4 @@ repository.
 
 ## Contributing
 
-For details on contributing to `checksync`, checkout our [contribution guidelines](CONTRIBUTING.md).
+For details on contributing to `checksync`, checkout our [contribution guidelines](https://github.com/somewhatabstract/checksync/blob/main/CONTRIBUTING.md).

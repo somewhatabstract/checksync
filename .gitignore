@@ -13,3 +13,5 @@ __conformance__/**/*.actual.*
 # The binaries that CI puts in the platform packages.
 /packages/*/checksync
 /packages/*/checksync.exe
+# A copy of the README, made when the package is packed.
+/packages/checksync/README.md
