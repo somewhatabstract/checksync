@@ -25,7 +25,7 @@ use crate::js::js_json_string_list;
 use crate::output::Log;
 use crate::separators::{normalize_separators, os_separators};
 
-use ignore_files::{is_allowed_by_ignore_files, load_ignore_files};
+use ignore_files::{drop_ignored_files, load_ignore_files};
 use plan::GlobPlan;
 
 /// The ignore files checksync reads when none are configured.
@@ -192,8 +192,7 @@ pub(crate) fn get_files_with_log(
         ))
     });
     let plan = GlobPlan::try_new(&includes, exclude_globs)?;
-    let mut files = plan.find_files(cwd)?;
-    files.retain(|file| is_allowed_by_ignore_files(&ignore_files, file, cwd, log));
+    let files = drop_ignored_files(&ignore_files, plan.find_files(cwd)?, cwd, log);
     log.verbose(&|| {
         // These paths have the platform's separators.
         let paths: Vec<_> = files

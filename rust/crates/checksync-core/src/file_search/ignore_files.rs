@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use rayon::prelude::*;
+
 use crate::gitignore::IgnoreFile;
 use crate::output::Log;
 use crate::types::IgnoreDecision;
@@ -81,42 +83,78 @@ fn load_found_ignore_files(files: &[PathBuf]) -> Result<Vec<LoadedIgnoreFile>, G
         .collect()
 }
 
-/// Checks whether a set of ignore files lets checksync process a file.
+/// Leaves out the files that a set of ignore files ignores.
 ///
 /// Each ignore file with an opinion replaces the previous one's, so with the
-/// files ordered from the top folder down, an ignore file closer to the file
-/// overrides one further up. `file_path` is the file's absolute path.
+/// ignore files ordered from the top folder down, one closer to a file
+/// overrides one further up. A file is left out if the last opinion is that
+/// it's ignored, and kept otherwise, including when no ignore file has an
+/// opinion on it. The files that are kept stay in the order given. `files`
+/// are absolute paths.
 ///
 /// Each opinion is written to `log` as a verbose message, with paths
-/// relative to `cwd`, the working folder.
-///
-/// Returns `false` if the last opinion is that the file is ignored, and
-/// `true` otherwise, including when no ignore file has an opinion on it.
-pub(super) fn is_allowed_by_ignore_files(
+/// relative to `cwd`, the working folder. Files are decided on in parallel,
+/// but the messages are in the order of the files.
+#[must_use]
+pub(super) fn drop_ignored_files(
     ignore_files: &[LoadedIgnoreFile],
-    file_path: &Path,
+    files: Vec<PathBuf>,
     cwd: &Path,
     log: &mut dyn Log,
-) -> bool {
+) -> Vec<PathBuf> {
+    let opinions: Vec<Vec<Opinion>> = files
+        .par_iter()
+        .map(|file| opinions_on(ignore_files, file))
+        .collect();
     let format = log.format();
-    let mut allowed = None;
-    for ignore_file in ignore_files {
-        let decision = ignore_file.file.decide(file_path);
-        let label = match decision {
-            IgnoreDecision::Ignored => "IGNORED  ",
-            IgnoreDecision::Unignored => "UNIGNORED",
-            IgnoreDecision::NoOpinion => continue,
-        };
-        log.verbose(&|| {
-            Some(format!(
-                "{label}: {} by {}",
-                format.cwd_file_path(cwd, file_path),
-                format.cwd_file_path(cwd, &ignore_file.path)
-            ))
-        });
-        allowed = Some(decision == IgnoreDecision::Unignored);
-    }
-    allowed.unwrap_or(true)
+    files
+        .into_iter()
+        .zip(opinions)
+        .filter(|(file, opinions)| {
+            for opinion in opinions {
+                let label = if opinion.ignored {
+                    "IGNORED  "
+                } else {
+                    "UNIGNORED"
+                };
+                log.verbose(&|| {
+                    Some(format!(
+                        "{label}: {} by {}",
+                        format.cwd_file_path(cwd, file),
+                        format.cwd_file_path(cwd, opinion.ignore_file)
+                    ))
+                });
+            }
+            opinions.last().is_none_or(|opinion| !opinion.ignored)
+        })
+        .map(|(file, _)| file)
+        .collect()
+}
+
+/// What an ignore file that has an opinion on a file says about it.
+struct Opinion<'a> {
+    /// The ignore file's absolute path.
+    ignore_file: &'a Path,
+    /// Whether the file is ignored, rather than explicitly unignored.
+    ignored: bool,
+}
+
+/// Returns the opinions a set of ignore files has on a file, in their order.
+fn opinions_on<'a>(ignore_files: &'a [LoadedIgnoreFile], file: &Path) -> Vec<Opinion<'a>> {
+    ignore_files
+        .iter()
+        .filter_map(|ignore_file| {
+            let ignored = match ignore_file.file.decide(file) {
+                IgnoreDecision::Ignored => true,
+                IgnoreDecision::Unignored => false,
+                IgnoreDecision::NoOpinion => return None,
+            };
+            Some(Opinion {
+                ignore_file: &ignore_file.path,
+                ignored,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -126,9 +164,7 @@ mod tests {
 
     use tempfile::TempDir;
 
-    use super::{
-        LoadedIgnoreFile, find_ignore_files, is_allowed_by_ignore_files, load_found_ignore_files,
-    };
+    use super::{LoadedIgnoreFile, drop_ignored_files, find_ignore_files, load_found_ignore_files};
     use crate::gitignore::IgnoreFile;
     use crate::output::{Format, Logger};
 
@@ -263,17 +299,13 @@ mod tests {
     fn allows_a_file_with_no_ignore_files() {
         // Arrange
         let dir = TempDir::new().unwrap();
+        let file = dir.path().join("a.js");
 
         // Act
-        let result = is_allowed_by_ignore_files(
-            &[],
-            &dir.path().join("a.js"),
-            dir.path(),
-            &mut logger(false),
-        );
+        let result = drop_ignored_files(&[], vec![file.clone()], dir.path(), &mut logger(false));
 
         // Assert
-        assert!(result);
+        assert_eq!(result, [file]);
     }
 
     #[test]
@@ -281,17 +313,13 @@ mod tests {
         // Arrange
         let dir = TempDir::new().unwrap();
         let files = [ignore_file(dir.path(), "*.js\n")];
+        let file = dir.path().join("a.js");
 
         // Act
-        let result = is_allowed_by_ignore_files(
-            &files,
-            &dir.path().join("a.js"),
-            dir.path(),
-            &mut logger(false),
-        );
+        let result = drop_ignored_files(&files, vec![file.clone()], dir.path(), &mut logger(false));
 
         // Assert
-        assert!(!result);
+        assert!(result.is_empty());
     }
 
     #[test]
@@ -302,17 +330,13 @@ mod tests {
             ignore_file(dir.path(), "*.js\n"),
             ignore_file(&dir.path().join("sub"), "!a.js\n"),
         ];
+        let file = dir.path().join("sub/a.js");
 
         // Act
-        let result = is_allowed_by_ignore_files(
-            &files,
-            &dir.path().join("sub/a.js"),
-            dir.path(),
-            &mut logger(false),
-        );
+        let result = drop_ignored_files(&files, vec![file.clone()], dir.path(), &mut logger(false));
 
         // Assert
-        assert!(result);
+        assert_eq!(result, [file]);
     }
 
     #[test]
@@ -323,17 +347,13 @@ mod tests {
             ignore_file(dir.path(), "*.js\n"),
             ignore_file(&dir.path().join("sub"), "*.log\n"),
         ];
+        let file = dir.path().join("sub/a.js");
 
         // Act
-        let result = is_allowed_by_ignore_files(
-            &files,
-            &dir.path().join("sub/a.js"),
-            dir.path(),
-            &mut logger(false),
-        );
+        let result = drop_ignored_files(&files, vec![file.clone()], dir.path(), &mut logger(false));
 
         // Assert
-        assert!(!result);
+        assert!(result.is_empty());
     }
 
     #[test]
@@ -348,7 +368,12 @@ mod tests {
         let mut log = logger(true);
 
         // Act
-        is_allowed_by_ignore_files(&files, &dir.path().join("sub/a.js"), dir.path(), &mut log);
+        let _ = drop_ignored_files(
+            &files,
+            vec![dir.path().join("sub/a.js")],
+            dir.path(),
+            &mut log,
+        );
 
         // Assert
         let file = Path::new("sub").join("a.js");
@@ -361,5 +386,46 @@ mod tests {
                 Path::new("sub").join(".gitignore").display()
             )
         );
+    }
+
+    #[test]
+    fn keeps_the_other_files_in_the_order_given() {
+        // Arrange
+        let dir = TempDir::new().unwrap();
+        let ignore_files = [ignore_file(dir.path(), "b.js\n")];
+        let files = ["c.js", "b.js", "a.js"].map(|name| dir.path().join(name));
+
+        // Act
+        let result = drop_ignored_files(
+            &ignore_files,
+            files.to_vec(),
+            dir.path(),
+            &mut logger(false),
+        );
+
+        // Assert
+        assert_eq!(result, [dir.path().join("c.js"), dir.path().join("a.js")]);
+    }
+
+    #[test]
+    fn writes_messages_in_the_order_of_the_files() {
+        // Arrange
+        let dir = TempDir::new().unwrap();
+        let ignore_files = [ignore_file(dir.path(), "*.js\n")];
+        let names: Vec<String> = (0..100).map(|index| format!("{index}.js")).collect();
+        let files = names.iter().map(|name| dir.path().join(name)).collect();
+        let expected: Vec<String> = names
+            .iter()
+            .map(|name| format!("Verbose  IGNORED  : {name} by .gitignore"))
+            .collect();
+        let mut log = logger(true);
+
+        // Act
+        let _ = drop_ignored_files(&ignore_files, files, dir.path(), &mut log);
+        let output = written(log);
+        let messages: Vec<&str> = output.lines().collect();
+
+        // Assert
+        assert_eq!(messages, expected);
     }
 }
