@@ -6,6 +6,7 @@
 
 mod build;
 mod file_errors;
+mod file_threads;
 mod json;
 #[cfg(all(test, unix))]
 mod link_tests;
@@ -27,6 +28,7 @@ use crate::options::{Options, RootFinder};
 use crate::parse_file::ParsedFile;
 use crate::types::{Markers, RootMarkerError};
 
+use self::file_threads::on_file_threads;
 pub(crate) use self::real_path::real_path;
 use self::real_path_finder::RealPathFinder;
 
@@ -90,11 +92,13 @@ impl MarkerCache {
     pub(crate) fn from_files(options: &Options, files: &[PathBuf]) -> Self {
         let patterns = TagPatterns::new(&options.comments);
         let roots = RootFinder::new(options);
-        let mut cache = Self::default();
-        let referenced = cache.cache_files(options, &patterns, &roots, files, false);
-        let referenced: Vec<PathBuf> = referenced.into_iter().map(PathBuf::from).collect();
-        cache.cache_files(options, &patterns, &roots, &referenced, true);
-        cache
+        on_file_threads(|| {
+            let mut cache = Self::default();
+            let referenced = cache.cache_files(options, &patterns, &roots, files, false);
+            let referenced: Vec<PathBuf> = referenced.into_iter().map(PathBuf::from).collect();
+            cache.cache_files(options, &patterns, &roots, &referenced, true);
+            cache
+        })
     }
 
     /// Returns the cache entry for a path, if it has one.
