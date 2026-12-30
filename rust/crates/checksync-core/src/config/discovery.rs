@@ -79,7 +79,7 @@ mod tests {
     use crate::marker_cache::real_path;
     use crate::output::{Format, Logger};
 
-    /// Creates a folder holding `files`, empty, and returns it with its links resolved.
+    /// Creates a folder holding `files`, empty, and returns it with its symlinks resolved.
     fn folder(files: &[&str]) -> (TempDir, PathBuf) {
         let dir = TempDir::new().unwrap();
         let path = real_path(dir.path()).unwrap();

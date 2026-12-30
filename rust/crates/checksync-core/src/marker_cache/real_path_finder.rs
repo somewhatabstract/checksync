@@ -1,4 +1,4 @@
-//! Resolving the links in many files' paths without repeating the work.
+//! Resolving the symlinks in many files' paths without repeating the work.
 
 use std::collections::HashSet;
 use std::fs;
@@ -8,20 +8,20 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::real_path::{real_path, resolve_as_text};
 
-/// A finder of files' real paths that remembers which folders have no links.
+/// A finder of files' real paths that remembers which folders have no symlinks.
 ///
 /// It gives the paths that [`real_path`] does. That checks every name in a
-/// path, and a run's files share most of their folders, so once a folder's
-/// path is known to have no links, only the names of its files are checked. A
-/// folder replaced by a link after that isn't noticed.
+/// path, and a run's files share most of their folders, so once a folder's path
+/// is known to have no symlinks, only the names of its files are checked. A
+/// folder replaced by a symlink after that isn't noticed.
 #[derive(Debug, Default)]
 pub(super) struct RealPathFinder {
-    /// The folders whose paths have no links in them.
+    /// The folders whose paths have no symlinks in them.
     unlinked: Mutex<HashSet<PathBuf>>,
 }
 
 impl RealPathFinder {
-    /// Returns a file's path with every link in it resolved.
+    /// Returns a file's path with every symlink in it resolved.
     ///
     /// # Errors
     ///
@@ -43,7 +43,7 @@ impl RealPathFinder {
         Ok(real)
     }
 
-    /// Locks the folders known to have no links.
+    /// Locks the folders known to have no symlinks.
     ///
     /// The set is whole even if a thread panicked while it held the lock, so
     /// it's used all the same.

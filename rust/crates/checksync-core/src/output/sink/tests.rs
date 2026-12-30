@@ -599,11 +599,11 @@ fn sorts_strings_by_their_utf16_code_units() {
     assert_eq!(result, vec!["a", "\u{10000}", "\u{FF61}"]);
 }
 
-/// Creates a folder with a `package.json`, returning it and its path with links resolved.
+/// Creates a folder with a `package.json`, returning it and its path with symlinks resolved.
 ///
-/// Annotations resolve links in the workspace, as checking does in the paths
+/// Annotations resolve symlinks in the workspace, as checking does in the paths
 /// of the files found, so the files reported are named by the real path too.
-/// On macOS, for one, the temporary folder is behind a link.
+/// On macOS, for one, the temporary folder is behind a symlink.
 fn real_folder() -> (TempDir, PathBuf) {
     let dir = folder(&[""]);
     let root = real_path(dir.path()).unwrap();

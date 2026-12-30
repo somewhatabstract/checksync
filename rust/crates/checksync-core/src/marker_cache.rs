@@ -37,9 +37,9 @@ pub(crate) struct FileInfo<'a> {
     /// Whether the file's errors are never fixed.
     ///
     /// The files a run is asked to check aren't read-only, but the files they
-    /// target are, and so is every path that reaches a file through a link.
+    /// target are, and so is every path that reaches a file through a symlink.
     pub read_only: bool,
-    /// The paths that reach the same file: its real path, then each link to
+    /// The paths that reach the same file: its real path, then each symlink to
     /// it in the order they were found. A path can appear more than once.
     pub aliases: &'a [PathBuf],
     /// The file's markers, by id.
@@ -48,7 +48,7 @@ pub(crate) struct FileInfo<'a> {
     pub errors: &'a [ErrorDetails],
 }
 
-/// What a file's path and the links to it share.
+/// What a file's path and the symlinks to it share.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct FileContents {
     aliases: Vec<PathBuf>,
@@ -66,7 +66,7 @@ struct Entry {
 /// The markers of every file a run checks, and of the files they target.
 ///
 /// Entries are in a fixed order: each file in turn, by its real path and
-/// then by the path it was given if that went through a link.
+/// then by the path it was given if that went through a symlink.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct MarkerCache {
     entries: IndexMap<PathBuf, Entry>,
@@ -181,7 +181,7 @@ impl MarkerCache {
                 }
             }
             if real != file {
-                // A link reaches the same contents, but is never fixed: the
+                // A symlink reaches the same contents, but is never fixed: the
                 // file is fixed through its real path.
                 let contents = self.entries[real].contents;
                 self.set(file, true, contents);
@@ -253,7 +253,7 @@ mod tests {
 
     /// Creates a root folder holding a `package.json` and the given files.
     ///
-    /// The folder's path has its links resolved, so paths in the cache,
+    /// The folder's path has its symlinks resolved, so paths in the cache,
     /// which are resolved too, compare equal to paths built from it.
     pub(super) fn root(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
         let dir = TempDir::new().unwrap();

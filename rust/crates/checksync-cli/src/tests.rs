@@ -10,7 +10,7 @@ use super::help::help_text;
 use super::platform::version_line;
 use super::run;
 
-/// Creates a checksync root holding `files`, and returns it with its links resolved.
+/// Creates a checksync root holding `files`, and returns it with its symlinks resolved.
 fn root(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
     let dir = TempDir::new().unwrap();
     let path = fs::canonicalize(dir.path()).unwrap();
@@ -462,7 +462,7 @@ fn reads_no_ignore_files_for_the_negated_option() {
 
 /// Creates a checksync root with a configuration file holding `config`, and
 /// a folder, `sub`, holding two files whose tags point at each other, one of
-/// them with the wrong checksum. Returns the root with its links resolved.
+/// them with the wrong checksum. Returns the root with its symlinks resolved.
 fn configured_root(config: &str) -> (TempDir, PathBuf) {
     let (dir, path) = root(&[(".checksyncrc", config)]);
     fs::create_dir(path.join("sub")).unwrap();

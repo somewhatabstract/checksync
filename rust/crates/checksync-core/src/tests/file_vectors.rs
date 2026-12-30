@@ -10,7 +10,7 @@ use crate::file_search::get_files;
 use serde::Deserialize;
 use tempfile::TempDir;
 
-/// The shared table: a tree of files and links, and the searches to run in it.
+/// The shared table: a tree of files and symlinks, and the searches to run in it.
 #[derive(Deserialize)]
 struct Table {
     files: BTreeMap<String, String>,
@@ -62,15 +62,15 @@ fn load_table() -> Table {
     table
 }
 
-/// Makes a link at `link` to the relative `target`.
+/// Makes a symlink at `link` to the relative `target`.
 ///
-/// The link is a folder link when the target is a folder.
+/// The symlink is a folder symlink when the target is a folder.
 fn make_link(link: &Path, target: &str) {
     #[cfg(unix)]
     std::os::unix::fs::symlink(target, link).expect("make link");
     #[cfg(windows)]
     {
-        // A Windows link's target needs Windows separators to be followed.
+        // A Windows symlink's target needs Windows separators to be followed.
         let target = target.replace('/', "\\");
         let resolved = link.parent().expect("link folder").join(&target);
         if resolved.is_dir() {
@@ -85,7 +85,7 @@ fn make_link(link: &Path, target: &str) {
 fn create_tree(table: &Table) -> (TempDir, PathBuf) {
     let dir = TempDir::new().expect("temporary folder");
     // Paths come back as the working folder names them, so use the folder's
-    // real path: on macOS the temporary folder is behind a link.
+    // real path: on macOS the temporary folder is behind a symlink.
     #[cfg(unix)]
     let root = fs::canonicalize(dir.path()).expect("real path");
     #[cfg(not(unix))]

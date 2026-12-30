@@ -9,7 +9,7 @@ use crate::output::Log;
 /// Returns the working folder a run moves to when it's asked to work in `folder`.
 ///
 /// A relative `folder` is relative to `cwd`, the absolute path of the
-/// current working folder. The result is absolute, with links resolved as
+/// current working folder. The result is absolute, with symlinks resolved as
 /// the working folder reads once it's moved there. The move is written to
 /// `log` as a verbose message.
 ///
@@ -39,7 +39,7 @@ pub fn enter_folder(cwd: &Path, folder: &Path, log: &mut dyn Log) -> Result<Path
 }
 
 /// Returns an absolute folder as the working folder reads once it's moved
-/// there, which resolves its links.
+/// there, which resolves its symlinks.
 ///
 /// # Errors
 ///
@@ -58,14 +58,14 @@ pub(crate) fn resolved_folder(folder: &Path) -> io::Result<PathBuf> {
     }
 }
 
-/// Returns an absolute path with its links resolved.
+/// Returns an absolute path with its symlinks resolved.
 #[cfg(not(windows))]
 fn resolved_path(path: &Path) -> io::Result<PathBuf> {
     path.canonicalize()
 }
 
 /// Returns an absolute path normalized as text, without a trailing
-/// separator, which on Windows is how the working folder reads, links and
+/// separator, which on Windows is how the working folder reads, symlinks and
 /// all.
 #[cfg(windows)]
 fn resolved_path(path: &Path) -> io::Result<PathBuf> {
@@ -87,7 +87,7 @@ mod tests {
     use crate::output::{Format, Logger};
 
     /// Creates a folder holding a folder, `sub`, and a file, `file.txt`, and
-    /// returns it with its links resolved.
+    /// returns it with its symlinks resolved.
     fn folder() -> (TempDir, std::path::PathBuf) {
         let dir = TempDir::new().unwrap();
         let path = dir.path().canonicalize().unwrap();

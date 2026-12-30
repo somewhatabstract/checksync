@@ -1,4 +1,4 @@
-//! Resolving the links in a path.
+//! Resolving the symlinks in a path.
 
 use std::fs;
 use std::io;
@@ -6,19 +6,21 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::node_path::node_normalize;
 
-/// Returns a path with every link in it resolved.
+/// Returns a path with every symlink in it resolved.
 ///
 /// The path is normalized as text first, so `.` and `..` are worked out
 /// without looking at the file system. Then each name is checked in turn,
-/// and a name that's a link is replaced by its target before carrying on.
-/// Names that aren't links keep the spelling they were given: unlike
+/// and a name that's a symlink is replaced by its target before carrying on.
+/// Names that aren't symlinks keep the spelling they were given: unlike
 /// [`fs::canonicalize`], this doesn't change their case, expand Windows
 /// short names, or swap a mapped drive for the network path it reaches.
 ///
+/// On Windows, a junction counts as a symlink.
+///
 /// # Errors
 ///
-/// Returns the error for a name that doesn't exist, or for a link that's
-/// broken or part of a loop. A path that goes through more than 40 links
+/// Returns the error for a name that doesn't exist, or for a symlink that's
+/// broken or part of a loop. A path that goes through more than 40 symlinks
 /// fails with the same message as a loop.
 pub(crate) fn real_path(path: &Path) -> io::Result<PathBuf> {
     let mut path = resolve_as_text(path);
@@ -41,11 +43,11 @@ pub(crate) fn real_path(path: &Path) -> io::Result<PathBuf> {
             if !fs::symlink_metadata(&current)?.file_type().is_symlink() {
                 continue;
             }
-            // Following the link fails for one that's broken or in a loop,
-            // so that's checked before the link is read.
+            // Following the symlink fails for one that's broken or in a loop,
+            // so that's checked before the symlink is read.
             let target = fs::metadata(&current).and_then(|_| fs::read_link(&current))?;
             let target = strip_verbatim_prefix(target);
-            // A link always has a parent folder, which its target is relative to.
+            // A symlink always has a parent folder, which its target is relative to.
             let mut next = current.clone();
             next.pop();
             next.push(target);
@@ -61,13 +63,13 @@ pub(crate) fn real_path(path: &Path) -> io::Result<PathBuf> {
     }
 }
 
-/// How many links one path may go through before resolving it gives up.
+/// How many symlinks one path may go through before resolving it gives up.
 ///
-/// Without a limit, a path whose links lead back to themselves only when
-/// `..` is worked out as text, such as a link to `l/../link` where `l` is a
-/// link to a folder, would never finish resolving. Following a link fails
+/// Without a limit, a path whose symlinks lead back to themselves only when
+/// `..` is worked out as text, such as a symlink to `l/../link` where `l` is a
+/// symlink to a folder, would never finish resolving. Following a symlink fails
 /// for an ordinary loop, so the limit only stops paths like that.
-/// 40 is Linux's limit for the links a single path may go through.
+/// 40 is Linux's limit for the symlinks a single path may go through.
 const MAX_LINKS: usize = 40;
 
 /// Works out `.` and `..` in a path as text, and drops a trailing separator,
@@ -76,7 +78,7 @@ pub(super) fn resolve_as_text(path: &Path) -> PathBuf {
     node_normalize(path).components().collect()
 }
 
-/// Removes the `\\?\` prefix Windows can give a link's target, so paths keep their usual form.
+/// Removes the `\\?\` prefix Windows can give a symlink's target, so paths keep their usual form.
 #[cfg(windows)]
 fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     use std::path::Prefix;
@@ -101,7 +103,7 @@ fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     stripped
 }
 
-/// Returns the path as it is: only Windows prefixes link targets.
+/// Returns the path as it is: only Windows prefixes symlink targets.
 #[cfg(not(windows))]
 fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     path
@@ -116,7 +118,7 @@ mod tests {
 
     use super::real_path;
 
-    /// Creates a folder whose own path has no links in it.
+    /// Creates a folder whose own path has no symlinks in it.
     fn folder() -> (TempDir, PathBuf) {
         let dir = TempDir::new().unwrap();
         let path = fs::canonicalize(dir.path()).unwrap();

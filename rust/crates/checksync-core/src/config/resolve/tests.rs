@@ -10,7 +10,7 @@ use crate::migration::{MigrationMode, MigrationOptions};
 use crate::options::{AutoFix, Options};
 use crate::output::{Format, Logger};
 
-/// Creates a folder, with links in its path resolved, holding each file in
+/// Creates a folder, with symlinks in its path resolved, holding each file in
 /// `files` with its text. A file's folders are created as needed.
 fn folder(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
     let dir = TempDir::new().unwrap();

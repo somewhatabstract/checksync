@@ -25,7 +25,7 @@ fn options(include_globs: &[&str]) -> Options {
     }
 }
 
-/// Creates a folder holding the given files, and returns it with its links resolved.
+/// Creates a folder holding the given files, and returns it with its symlinks resolved.
 fn folder(files: &[(&str, &str)]) -> (TempDir, PathBuf) {
     let dir = TempDir::new().unwrap();
     let path = real_path(dir.path()).unwrap();
