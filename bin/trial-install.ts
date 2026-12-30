@@ -127,13 +127,12 @@ const main = async (tarballs: string): Promise<boolean> => {
             await check("npx checksync -u", folder, installed);
             await check("npx checksync", folder, installed);
 
-            const names = fs.readdirSync(
-                path.join(folder, "node_modules", "@checksync"),
-            );
+            const scope = path.join(folder, "node_modules", "@checksync");
+            const names = fs.existsSync(scope) ? fs.readdirSync(scope) : [];
             const onlyOne = names.length === 1 && names[0] === PLATFORM;
             failed ||= !onlyOne;
             console.log(
-                `${onlyOne ? "✅" : "❌"} installed for: ${names.join(", ")}`,
+                `${onlyOne ? "✅" : "❌"} installed for: ${names.join(", ") || "nothing"}`,
             );
         });
 

@@ -76,6 +76,7 @@ jobs:
     name: Try ${{ matrix.platform }}
     needs: pack
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     # Few people still use an Intel Mac, and GitHub is phasing its machines
     # out, so a failure there is shown but doesn't fail the workflow.
     continue-on-error: ${{ matrix.platform == 'darwin-x64' }}
