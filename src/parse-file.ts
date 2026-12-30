@@ -133,7 +133,6 @@ export default function parseFile(
                                 : Object.fromEntries(markers),
                         referencedFiles,
                         errors,
-                        lineCount: lines.length,
                     } as const;
 
                     resolve({...result, readOnly});

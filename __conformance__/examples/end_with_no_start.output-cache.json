@@ -13,7 +13,6 @@
                 "reason": "Sync-end for 'end_with_no_start' found, but there was no corresponding sync-start"
             }
         ],
-        "lineCount": 5,
         "markers": {
             "end_with_no_start": {
                 "contentChecksum": "No checksum",

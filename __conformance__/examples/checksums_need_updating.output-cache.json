@@ -4,7 +4,6 @@
             "<ROOT>/__examples__/checksums_need_updating/README.md"
         ],
         "errors": [],
-        "lineCount": 5,
         "markers": {},
         "readOnly": false
     },
@@ -13,7 +12,6 @@
             "<ROOT>/__examples__/checksums_need_updating/unsymlinked/a.js"
         ],
         "errors": [],
-        "lineCount": 9,
         "markers": {
             "update_me": {
                 "commentEnd": "",
@@ -43,7 +41,6 @@
             "<ROOT>/__examples__/checksums_need_updating/unsymlinked/b.py"
         ],
         "errors": [],
-        "lineCount": 5,
         "markers": {
             "update_me": {
                 "commentEnd": "",
@@ -67,7 +64,6 @@
             "<ROOT>/__examples__/checksums_need_updating/unsymlinked/c.jsx"
         ],
         "errors": [],
-        "lineCount": 9,
         "markers": {
             "update_me": {
                 "commentEnd": " */}",

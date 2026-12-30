@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::calc_checksum::calc_checksum;
 use crate::errors::ErrorDetails;
 use crate::get_normalized_path_info::get_normalized_path_info;
-use crate::lines::{decode_utf8, split_line_bytes, split_lines};
+use crate::lines::{decode_utf8, split_lines};
 use crate::marker_parser::{MarkerParser, TagPatterns, may_have_tags};
 use crate::node_path::node_relative;
 use crate::options::{Options, RootFinder};
@@ -26,10 +26,6 @@ pub(crate) struct ParsedFile {
     pub referenced_files: Vec<String>,
     /// The problems found, in the order they're reported.
     pub errors: Vec<ErrorDetails>,
-    /// How many lines the file has.
-    ///
-    /// `None` if the file couldn't be read.
-    pub line_count: Option<usize>,
     /// Whether the file is read-only, meaning its errors are never fixed.
     pub read_only: bool,
 }
@@ -43,7 +39,7 @@ impl ParsedFile {
     /// the file's root: the root folder the options give, or else the closest
     /// folder at or above the file that contains the root marker. A file that
     /// can't be read gives a [`could_not_parse`](ErrorDetails::could_not_parse)
-    /// error, with no markers, references or line count; the error's message
+    /// error, with no markers or references; the error's message
     /// is the operating system's.
     ///
     /// # Errors
@@ -69,19 +65,17 @@ impl ParsedFile {
                         &file_text,
                         &error.to_string(),
                     )],
-                    line_count: None,
                     read_only,
                 });
             }
         };
 
-        // Most files have no tags, and only need their lines counted.
+        // Most files have no tags, so they have nothing to parse.
         if !may_have_tags(&text) {
             return Ok(Self {
                 markers: Markers::new(),
                 referenced_files: Vec::new(),
                 errors: Vec::new(),
-                line_count: Some(split_line_bytes(text.as_bytes()).len()),
                 read_only,
             });
         }
@@ -127,7 +121,6 @@ impl ParsedFile {
             markers,
             referenced_files,
             errors,
-            line_count: Some(lines.len()),
             read_only,
         })
     }
@@ -241,18 +234,6 @@ mod tests {
 
     fn path_text(dir: &TempDir, name: &str) -> String {
         dir.path().join(name).to_string_lossy().into_owned()
-    }
-
-    #[test]
-    fn counts_the_file_lines() {
-        // Arrange
-        let dir = root(&[("a.js", "one\ntwo\r\nthree")]);
-
-        // Act
-        let result = parse(&dir, "a.js", false);
-
-        // Assert
-        assert_eq!(result.line_count, Some(3));
     }
 
     #[test]
@@ -524,7 +505,6 @@ mod tests {
                     &missing.to_string_lossy(),
                     &detail
                 )],
-                line_count: None,
                 read_only: false,
             }
         );

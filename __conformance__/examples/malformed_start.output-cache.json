@@ -21,7 +21,6 @@
                 "reason": "Sync-end for 'tagid' found, but there was no corresponding sync-start"
             }
         ],
-        "lineCount": 7,
         "markers": {
             "tagid": {
                 "contentChecksum": "No checksum",
@@ -53,7 +52,6 @@
                 "reason": "Sync-end for 'tagid' found, but there was no corresponding sync-start"
             }
         ],
-        "lineCount": 7,
         "markers": {
             "tagid": {
                 "contentChecksum": "No checksum",
@@ -85,7 +83,6 @@
                 "reason": "Sync-end for 'tagid' found, but there was no corresponding sync-start"
             }
         ],
-        "lineCount": 7,
         "markers": {
             "tagid": {
                 "contentChecksum": "No checksum",

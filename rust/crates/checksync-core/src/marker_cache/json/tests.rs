@@ -37,7 +37,6 @@ fn writes_each_file_with_its_entry() {
                 "aliases": [a],
                 "markers": {},
                 "errors": [],
-                "lineCount": 1,
             }
         })
     );
@@ -145,18 +144,6 @@ fn writes_the_errors_found_reading_a_file() {
 }
 
 #[test]
-fn leaves_out_the_line_count_of_a_file_that_could_not_be_read() {
-    // Arrange
-    let files = [];
-
-    // Act
-    let (json, root) = cache_json(&files, &["missing.js"]);
-
-    // Assert
-    assert_eq!(json[key(&root, "missing.js")].get("lineCount"), None);
-}
-
-#[test]
 fn writes_whole_number_marker_ids_first() {
     // Arrange
     let (dir, path) = root(&[(
@@ -207,7 +194,7 @@ fn writes_the_keys_of_an_entry_in_order() {
         format!(
             concat!(
                 r#"{{{a}:{{"readOnly":false,"markers":{{}},"aliases":[{a}],"#,
-                r#""errors":[],"lineCount":1}}}}"#,
+                r#""errors":[]}}}}"#,
             ),
             a = a,
         )

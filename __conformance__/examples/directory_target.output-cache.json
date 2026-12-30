@@ -4,7 +4,6 @@
             "<ROOT>/__examples__/directory_target/a_directory/somefile.js"
         ],
         "errors": [],
-        "lineCount": 1,
         "markers": {},
         "readOnly": false
     },
@@ -22,7 +21,6 @@
                 "reason": "Sync-start for 'directory_target' points to '__examples__/directory_target/a_directory', which does not exist or is a directory"
             }
         ],
-        "lineCount": 6,
         "markers": {
             "directory_target": {
                 "commentEnd": "",

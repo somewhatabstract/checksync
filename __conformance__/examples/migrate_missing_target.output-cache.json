@@ -21,7 +21,6 @@
                 "reason": "Sync-start for 'migrate_missing_target2' points to '__examples__/migrate_missing_target/subfolder/missing_target.py', which does not exist or is a directory"
             }
         ],
-        "lineCount": 8,
         "markers": {
             "migrate_missing_target": {
                 "commentEnd": "",

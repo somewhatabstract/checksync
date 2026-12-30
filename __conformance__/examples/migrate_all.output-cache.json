@@ -4,7 +4,6 @@
             "<ROOT>/__examples__/migrate_all/example-1.js"
         ],
         "errors": [],
-        "lineCount": 6,
         "markers": {
             "migrate_all": {
                 "commentEnd": "",
@@ -28,7 +27,6 @@
             "<ROOT>/__examples__/migrate_all/example-2.js"
         ],
         "errors": [],
-        "lineCount": 6,
         "markers": {
             "migrate_all": {
                 "commentEnd": "",

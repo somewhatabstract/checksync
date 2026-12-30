@@ -21,7 +21,6 @@
                 "reason": "Sync-start 'tagid' has no corresponding sync-end"
             }
         ],
-        "lineCount": 7,
         "markers": {},
         "readOnly": false
     },
@@ -47,7 +46,6 @@
                 "reason": "Sync-start 'tagid' has no corresponding sync-end"
             }
         ],
-        "lineCount": 7,
         "markers": {},
         "readOnly": false
     }

@@ -135,10 +135,6 @@ export type FileParseResult = {
      * Error details for the file parse result, or null if there was no error.
      */
     readonly errors: ReadonlyArray<ErrorDetails>;
-    /**
-     * How many lines we found in this file.
-     */
-    readonly lineCount?: number;
 };
 
 /**
@@ -188,7 +184,6 @@ export type FileInfo = {
     readonly aliases: Array<string>;
     readonly markers: Markers;
     readonly errors: ReadonlyArray<ErrorDetails>;
-    readonly lineCount?: number;
 };
 
 /**

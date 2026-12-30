@@ -4,7 +4,6 @@
             "<ROOT>/__examples__/remote_tags_match/unsymlinked/example.jsx"
         ],
         "errors": [],
-        "lineCount": 9,
         "markers": {
             "remote_target_self_hash": {
                 "commentEnd": " */}",
