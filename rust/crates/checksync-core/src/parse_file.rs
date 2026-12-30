@@ -9,7 +9,7 @@ use crate::get_normalized_path_info::get_normalized_path_info;
 use crate::lines::{decode_utf8, split_line_bytes, split_lines};
 use crate::marker_parser::{MarkerParser, TagPatterns, may_have_tags};
 use crate::node_path::node_relative;
-use crate::options::Options;
+use crate::options::{Options, RootFinder};
 use crate::separators::normalize_separators;
 use crate::types::{Marker, Markers, ParseEvent, ParsedMarker, RootMarkerError, TargetType};
 
@@ -37,7 +37,8 @@ pub(crate) struct ParsedFile {
 impl ParsedFile {
     /// Reads a file's sync markers.
     ///
-    /// `patterns` find the tags, and are for the options' comment styles.
+    /// `patterns` find the tags, and `roots` finds the root. Both are for the
+    /// same `options`, and are shared between a run's files.
     /// `file` is the file's absolute path. Target paths are resolved against
     /// the file's root: the root folder the options give, or else the closest
     /// folder at or above the file that contains the root marker. A file that
@@ -52,10 +53,11 @@ impl ParsedFile {
     pub(crate) fn parse(
         options: &Options,
         patterns: &TagPatterns,
+        roots: &RootFinder,
         file: &Path,
         read_only: bool,
     ) -> Result<Self, RootMarkerError> {
-        let root = options.root_of(file)?;
+        let root = roots.root_of(file)?;
         let file_text = file.to_string_lossy();
         let text = match fs::read(file) {
             Ok(bytes) => decode_utf8(&bytes),
@@ -191,7 +193,7 @@ mod tests {
     use crate::calc_checksum::calc_checksum;
     use crate::errors::ErrorDetails;
     use crate::marker_parser::TagPatterns;
-    use crate::options::{AutoFix, Options};
+    use crate::options::{AutoFix, Options, RootFinder};
 
     fn options() -> Options {
         Options {
@@ -227,7 +229,14 @@ mod tests {
     }
 
     fn parse(dir: &TempDir, name: &str, read_only: bool) -> ParsedFile {
-        ParsedFile::parse(&options(), &patterns(), &dir.path().join(name), read_only).unwrap()
+        ParsedFile::parse(
+            &options(),
+            &patterns(),
+            &RootFinder::new(&options()),
+            &dir.path().join(name),
+            read_only,
+        )
+        .unwrap()
     }
 
     fn path_text(dir: &TempDir, name: &str) -> String {
@@ -370,8 +379,14 @@ mod tests {
         };
 
         // Act
-        let result =
-            ParsedFile::parse(&options, &patterns(), &dir.path().join("a.js"), false).unwrap();
+        let result = ParsedFile::parse(
+            &options,
+            &patterns(),
+            &RootFinder::new(&options),
+            &dir.path().join("a.js"),
+            false,
+        )
+        .unwrap();
 
         // Assert
         assert!(result.errors.is_empty());
@@ -490,7 +505,14 @@ mod tests {
         let detail = fs::read(&missing).unwrap_err().to_string();
 
         // Act
-        let result = ParsedFile::parse(&options(), &patterns(), &missing, false).unwrap();
+        let result = ParsedFile::parse(
+            &options(),
+            &patterns(),
+            &RootFinder::new(&options()),
+            &missing,
+            false,
+        )
+        .unwrap();
 
         // Assert
         assert_eq!(
@@ -525,8 +547,14 @@ mod tests {
         };
 
         // Act
-        let result =
-            ParsedFile::parse(&options, &patterns(), &dir.path().join("sub/a.js"), false).unwrap();
+        let result = ParsedFile::parse(
+            &options,
+            &patterns(),
+            &RootFinder::new(&options),
+            &dir.path().join("sub/a.js"),
+            false,
+        )
+        .unwrap();
 
         // Assert
         assert_eq!(
@@ -547,7 +575,13 @@ mod tests {
         let dir = root(&[]);
 
         // Act
-        let result = ParsedFile::parse(&options, &patterns(), &dir.path().join("a.js"), false);
+        let result = ParsedFile::parse(
+            &options,
+            &patterns(),
+            &RootFinder::new(&options),
+            &dir.path().join("a.js"),
+            false,
+        );
 
         // Assert
         assert!(

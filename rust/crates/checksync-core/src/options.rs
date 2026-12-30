@@ -6,6 +6,9 @@ use crate::migration::MigrationOptions;
 
 mod config_json;
 mod root;
+mod root_finder;
+
+pub(crate) use root_finder::RootFinder;
 
 /// The file the marker cache is written to when no path is given.
 const DEFAULT_CACHE_PATH: &str = "cache.json";

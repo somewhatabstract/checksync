@@ -11,7 +11,7 @@ use super::{Annotation, Level, Log};
 use crate::errors::{ErrorCode, ErrorDetails};
 use crate::exit_code::ExitCode;
 use crate::node_path::node_relative;
-use crate::options::{AutoFix, Options};
+use crate::options::{AutoFix, Options, RootFinder};
 use crate::relative_path::DEFAULT_ROOT_MARKER;
 use crate::types::RootMarkerError;
 use autofix::FixFileError;
@@ -86,6 +86,7 @@ impl std::error::Error for SinkError {}
 /// problems are reported, and each fix is written as it's made.
 pub(crate) struct OutputSink<'a> {
     options: &'a Options,
+    roots: RootFinder<'a>,
     cwd: &'a Path,
     launch_string: &'a str,
     log: &'a mut dyn Log,
@@ -116,6 +117,7 @@ impl<'a> OutputSink<'a> {
     ) -> Self {
         Self {
             options,
+            roots: RootFinder::new(options),
             cwd,
             launch_string,
             log,
@@ -153,7 +155,7 @@ impl<'a> OutputSink<'a> {
         failure: Option<&RootMarkerError>,
     ) -> Result<(), SinkError> {
         let key = self
-            .options
+            .roots
             .root_relative(file)
             .unwrap_or_else(|_| file.to_path_buf());
         if let Some(other_file) = self.files_by_key.get(&key) {
