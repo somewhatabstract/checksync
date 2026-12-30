@@ -10,3 +10,6 @@ cache.json
 /rust/target/
 __conformance__/**/*.actual.*
 .conformance-output/
+# The binaries that CI puts in the platform packages.
+/packages/*/checksync
+/packages/*/checksync.exe

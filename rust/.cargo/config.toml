@@ -1,0 +1,4 @@
+# Builds the C runtime into Windows binaries. Otherwise they need a DLL that
+# isn't on every Windows computer.
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "target-feature=+crt-static"]
