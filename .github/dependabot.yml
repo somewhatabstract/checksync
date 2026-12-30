@@ -14,6 +14,11 @@ updates:
   cooldown:
     default-days: 7
     semver-major-days: 14
+  # The major version of Node's types should match the Node version we run, so
+  # raise it by hand when that changes.
+  ignore:
+  - dependency-name: "@types/node"
+    update-types: ["version-update:semver-major"]
   reviewers:
   - somewhatabstract
 
