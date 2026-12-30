@@ -1,7 +1,8 @@
 //! Finding the root folders of many files without repeating the search.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::ffi::OsString;
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::Options;
@@ -19,7 +20,11 @@ use crate::types::RootMarkerError;
 pub(crate) struct RootFinder<'a> {
     options: &'a Options,
     /// The root folder of each folder searched, or `None` if it has none.
-    roots: Mutex<HashMap<PathBuf, Option<PathBuf>>>,
+    ///
+    /// Folders are told apart by their text. As paths, two that differ only
+    /// in the case of a Windows drive letter are equal, so one would be given
+    /// a root spelled like the other's.
+    roots: Mutex<HashMap<OsString, Option<PathBuf>>>,
 }
 
 impl<'a> RootFinder<'a> {
@@ -38,15 +43,20 @@ impl<'a> RootFinder<'a> {
     ///
     /// Returns the errors [`Options::root_of`] returns.
     pub(crate) fn root_of(&self, file: &Path) -> Result<PathBuf, RootMarkerError> {
-        let searches_folders = self.options.root.is_none() && file.is_absolute();
-        let Some(folder) = file.parent().filter(|_| searches_folders) else {
-            return self.options.root_of(file);
-        };
         let marker = self
             .options
             .root_marker
             .as_deref()
             .unwrap_or(DEFAULT_ROOT_MARKER);
+        // Nothing with a plain name can be inside a file, so the search can
+        // start from the file's folder. A marker that's a path, such as an
+        // absolute one, can be found from the file itself, so it needs the
+        // full search.
+        let starts_in_folder =
+            self.options.root.is_none() && file.is_absolute() && is_plain_name(marker);
+        let Some(folder) = file.parent().filter(|_| starts_in_folder) else {
+            return self.options.root_of(file);
+        };
         self.closest_root(folder, marker)
             .ok_or_else(|| RootMarkerError::NotFound {
                 marker: marker.to_owned(),
@@ -79,12 +89,12 @@ impl<'a> RootFinder<'a> {
         let mut searched = Vec::new();
         let mut root = None;
         for candidate in folder.ancestors() {
-            let known = self.lock_roots().get(candidate).cloned();
+            let known = self.lock_roots().get(candidate.as_os_str()).cloned();
             if let Some(known) = known {
                 root = known;
                 break;
             }
-            searched.push(candidate.to_path_buf());
+            searched.push(candidate.as_os_str().to_owned());
             if candidate.join(marker).exists() {
                 root = Some(candidate.to_path_buf());
                 break;
@@ -99,9 +109,15 @@ impl<'a> RootFinder<'a> {
     ///
     /// The map is whole even if a thread panicked while it held the lock, so
     /// it's used all the same.
-    fn lock_roots(&self) -> MutexGuard<'_, HashMap<PathBuf, Option<PathBuf>>> {
+    fn lock_roots(&self) -> MutexGuard<'_, HashMap<OsString, Option<PathBuf>>> {
         self.roots.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Checks whether a root marker is just a name, rather than a path with folders in it.
+fn is_plain_name(marker: &str) -> bool {
+    let mut components = Path::new(marker).components();
+    matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none()
 }
 
 #[cfg(test)]
@@ -227,6 +243,22 @@ mod tests {
 
         // Assert
         assert_eq!(result, Ok(dir.path().to_path_buf()));
+    }
+
+    #[test]
+    fn searches_from_the_file_itself_for_a_marker_that_is_a_path() {
+        // Arrange
+        let dir = tree(&["a"]);
+        let marker = dir.path().join("a").join(MARKER);
+        let options = options().with_root_marker(Some(marker.to_string_lossy().into_owned()));
+        let file = dir.path().join("a/b/file.js");
+        let expected = options.root_of(&file);
+
+        // Act
+        let result = RootFinder::new(&options).root_of(&file);
+
+        // Assert
+        assert_eq!(result, expected);
     }
 
     #[test]
