@@ -274,7 +274,22 @@ jobs:
     # Release mode, with the optimizations the published binary gets, so
     # this checks what users will run.
     - name: Build
+      if: runner.os != 'Linux'
       run: cargo build --release --locked
+
+    # The published Linux binary is a static one, built with musl, which has
+    # a memory allocator written in C. That needs a C compiler for musl.
+    - name: Build for Linux
+      if: runner.os == 'Linux'
+      env:
+        TARGET: x86_64-unknown-linux-musl
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes musl-tools
+        rustup target add "$TARGET"
+        cargo build --release --locked --target "$TARGET"
+        mkdir -p target/release
+        cp "target/$TARGET/release/checksync" target/release/
 
     - name: Run conformance cases
       working-directory: .
