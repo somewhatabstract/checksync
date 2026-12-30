@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use rayon::prelude::*;
+
 use super::GlobPlan;
 use crate::file_search::GetFilesError;
 use crate::file_search::excludes::ExcludeGlobs;
@@ -50,7 +52,7 @@ impl GlobPlan {
 /// Each path is compared as text with `/` between names, so the order is the
 /// same on every platform.
 fn sort_paths_like_javascript(paths: &mut Vec<PathBuf>) {
-    paths.sort_by_cached_key(|path| utf16_key(path));
+    paths.par_sort_by_cached_key(|path| utf16_key(path));
     paths.dedup();
 }
 

@@ -6,7 +6,6 @@
 
 mod build;
 mod file_errors;
-mod file_threads;
 mod json;
 #[cfg(all(test, unix))]
 mod link_tests;
@@ -23,12 +22,12 @@ use indexmap::IndexMap;
 use rayon::prelude::*;
 
 use crate::errors::ErrorDetails;
+use crate::file_threads::on_file_threads;
 use crate::marker_parser::TagPatterns;
 use crate::options::{Options, RootFinder};
 use crate::parse_file::ParsedFile;
 use crate::types::{Markers, RootMarkerError};
 
-use self::file_threads::on_file_threads;
 pub(crate) use self::real_path::real_path;
 use self::real_path_finder::RealPathFinder;
 

@@ -1,10 +1,10 @@
-//! Choosing how many threads open files at once.
+//! Choosing how many threads open files and folders at once.
 
 use rayon::ThreadPoolBuilder;
 
-/// The most threads that open files at once, or `None` for no limit.
+/// The most threads that open files or folders at once, or `None` for no limit.
 ///
-/// macOS makes threads wait for each other to open files, so past about four
+/// macOS makes threads wait for each other to open them, so past about four
 /// or five of them, each one more makes the whole run slower.
 const MAX_FILE_THREADS: Option<usize> = if cfg!(target_os = "macos") {
     Some(4)
@@ -12,14 +12,14 @@ const MAX_FILE_THREADS: Option<usize> = if cfg!(target_os = "macos") {
     None
 };
 
-/// Runs work that opens many files on as many threads as suit it.
+/// Runs work that opens many files or folders on as many threads as suit it.
 ///
 /// Parallel iterators in `work` use those threads.
 ///
 /// # Panics
 ///
 /// Panics if the threads can't be started.
-pub(super) fn on_file_threads<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+pub(crate) fn on_file_threads<T: Send>(work: impl FnOnce() -> T + Send) -> T {
     on_at_most(MAX_FILE_THREADS, work)
 }
 
