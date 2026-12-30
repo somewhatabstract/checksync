@@ -10,7 +10,6 @@ use serde_json::Value;
 use super::schema::check_config;
 use crate::migration::{MigrationConfig, MigrationOptions};
 use crate::output::Log;
-use crate::release::VERSION;
 
 /// The settings a configuration file gives, each `None` when it isn't given.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -136,17 +135,14 @@ impl ConfigFile {
     }
 }
 
-/// Returns a configuration with a `$schema` or `$schemaVersion` that's
-/// `null`, `false`, `0` or empty replaced by one that's valid, since an empty
-/// value of either means it isn't given.
+/// Returns a configuration without a `$schema` or `$schemaVersion` that's
+/// `null`, `false`, `0` or empty, since an empty value of either means it
+/// isn't given.
 fn without_empty_schema_details(mut config: Value) -> Value {
-    for (key, valid) in [
-        ("$schema", "checksync.schema.json"),
-        ("$schemaVersion", VERSION),
-    ] {
-        if let Some(value) = config.get_mut(key).filter(|value| is_empty(value)) {
-            *value = Value::from(valid);
-        }
+    if let Some(settings) = config.as_object_mut() {
+        settings.retain(|key, value| {
+            !(matches!(key.as_str(), "$schema" | "$schemaVersion") && is_empty(value))
+        });
     }
     config
 }
