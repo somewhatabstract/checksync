@@ -16,7 +16,9 @@ on:
     - '.github/workflows/trial-install.yml'
     - 'bin/trial-install.ts'
     - 'packages/**'
+    - 'pnpm-workspace.yaml'
     - 'rust/.cargo/**'
+    - 'rust/crates/checksync-core/checksync.schema.json'
     - 'rust/rust-toolchain.toml'
     - 'src/trial-install/**'
 

@@ -70,18 +70,17 @@ Nothing updates the golden files automatically. The tests never change the examp
 
 The repository is a workspace. The packages that we publish are in `packages`: `checksync`, which finds and starts the right binary, and one package with the binary for each platform. They always share one version. The binary's source is in `rust`. The JavaScript version in `src` isn't published anymore. We keep it to compare the Rust version with.
 
-Anyone can create a local build of the distributed code by running `pnpm build`.
+### Building what we publish
 
-Running the build will execute tests first.
+- **The binary:** run `cargo build --release` in the `rust` folder.
+- **A package:** run `pnpm pack` in its folder to see what would be published. A platform package needs its binary copied into it first.
 
-### Runing `checksync` locally
+### Running the JavaScript version
 
-To run `checksync` locally without building, you can use `./bin/checksync.dev.js`.
-
-To run a `checksync` build, use `./bin/checksync.js` instead.
+`pnpm build` runs the unit tests, then builds the JavaScript version. Run that build with `./bin/checksync.js`. To run it without building, use `./bin/checksync.dev.js`.
 
 ### Publishing
 
-Publishing is automated through our use of [changesets][1]. When a PR is merged, a release PR is created that bundles all the changes since the last release. This PR is then merged and the changeset is published to npm.
+Releases use [changesets][1]. When a PR is merged, a release PR is created or updated with all the changes since the last release. Merging that PR updates the versions and the changelog. It doesn't publish anything to npm at the moment, because the packages are private until our release workflow can publish the binaries.
 
 [1]:https://github.com/changesets/changesets/blob/main/README.md#documentation
