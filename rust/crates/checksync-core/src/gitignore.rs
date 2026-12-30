@@ -7,6 +7,7 @@
 
 mod decide;
 mod ignore_file;
+mod ignored_folders;
 mod pattern;
 
 pub(crate) use ignore_file::IgnoreFile;

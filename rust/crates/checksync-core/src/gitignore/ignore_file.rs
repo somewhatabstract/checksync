@@ -1,6 +1,7 @@
 //! Loaded ignore files, and how they decide about paths in their folder.
 
 use super::decide::decide_path;
+use super::ignored_folders::IgnoredFolders;
 use super::pattern::GitignorePattern;
 use crate::node_path::node_relative;
 use crate::types::IgnoreDecision;
@@ -18,6 +19,8 @@ pub(crate) struct IgnoreFile {
     folder: PathBuf,
     /// The ignore file's patterns, in order.
     patterns: Vec<GitignorePattern>,
+    /// What the patterns said about the folders of the files decided so far.
+    ignored_folders: IgnoredFolders,
 }
 
 impl IgnoreFile {
@@ -34,6 +37,7 @@ impl IgnoreFile {
         Ok(Self {
             folder: path.parent().map(Path::to_path_buf).unwrap_or_default(),
             patterns: parse(&contents),
+            ignored_folders: IgnoredFolders::default(),
         })
     }
 
@@ -48,7 +52,7 @@ impl IgnoreFile {
     #[must_use]
     pub(crate) fn decide(&self, file_path: &Path) -> IgnoreDecision {
         relative_path(&self.folder, file_path).map_or(IgnoreDecision::NoOpinion, |relative| {
-            decide_path(&self.patterns, &relative)
+            decide_path(&self.patterns, &self.ignored_folders, &relative)
         })
     }
 }
