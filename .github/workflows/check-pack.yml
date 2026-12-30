@@ -1,0 +1,11 @@
+name: Check pack
+on:
+  push:
+    branches: [claude/project-thread-049y1x-8-check]
+permissions: {}
+jobs:
+  x:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+    - uses: changesets/action/pack@8e7ff653316c02f4d48119ea3c54515d9625d65a
