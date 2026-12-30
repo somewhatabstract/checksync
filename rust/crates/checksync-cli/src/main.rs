@@ -23,7 +23,7 @@ use platform::version_line;
 /// The memory allocator of the static Linux build.
 ///
 /// musl's own allocator makes threads wait for each other, which makes a
-/// run over a large repository more than ten times slower.
+/// run over a large repository several times slower.
 #[cfg(target_env = "musl")]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
