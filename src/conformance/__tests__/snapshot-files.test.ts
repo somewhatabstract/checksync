@@ -1,9 +1,10 @@
+import {describe, expect, it, rs} from "@rstest/core";
 import fs from "fs";
 import path from "path";
 
 import snapshotFiles from "../snapshot-files";
 
-jest.mock("fs");
+rs.mock("fs");
 
 type FakeEntry =
     {kind: "file"; content: string} | {kind: "symlink"; target: string};
@@ -17,7 +18,7 @@ const fakeTree = (entries: Record<string, FakeEntry>): void => {
     const isDir = (relative: string): boolean =>
         relative === "" ||
         Object.keys(entries).some((e) => e.startsWith(`${relative}/`));
-    jest.spyOn(fs, "readdirSync").mockImplementation(((p: unknown) => {
+    rs.spyOn(fs, "readdirSync").mockImplementation(((p: unknown) => {
         const relative = toRelative(p);
         const prefix = relative === "" ? "" : `${relative}/`;
         const names = Object.keys(entries)
@@ -25,18 +26,18 @@ const fakeTree = (entries: Record<string, FakeEntry>): void => {
             .map((e) => e.slice(prefix.length).split("/")[0]);
         return [...new Set(names)];
     }) as any);
-    jest.spyOn(fs, "lstatSync").mockImplementation(((p: unknown) => {
+    rs.spyOn(fs, "lstatSync").mockImplementation(((p: unknown) => {
         const relative = toRelative(p);
         return {
             isSymbolicLink: () => entries[relative]?.kind === "symlink",
             isDirectory: () => isDir(relative),
         };
     }) as any);
-    jest.spyOn(fs, "readlinkSync").mockImplementation(((p: unknown) => {
+    rs.spyOn(fs, "readlinkSync").mockImplementation(((p: unknown) => {
         const entry = entries[toRelative(p)];
         return entry.kind === "symlink" ? entry.target : "";
     }) as any);
-    jest.spyOn(fs, "readFileSync").mockImplementation(((p: unknown) => {
+    rs.spyOn(fs, "readFileSync").mockImplementation(((p: unknown) => {
         const entry = entries[toRelative(p)];
         return Buffer.from(entry.kind === "file" ? entry.content : "");
     }) as any);
@@ -83,7 +84,7 @@ describe("#snapshotFiles", () => {
     it("should not read through a symbolic link", () => {
         // Arrange
         fakeTree({"link.js": {kind: "symlink", target: "../a.js"}});
-        const readFileSyncSpy = jest.spyOn(fs, "readFileSync");
+        const readFileSyncSpy = rs.spyOn(fs, "readFileSync");
 
         // Act
         snapshotFiles("/scratch");

@@ -1,10 +1,11 @@
+import {describe, expect, it, rs} from "@rstest/core";
 import * as ChildProcess from "child_process";
 import {EventEmitter} from "events";
 import {Readable} from "stream";
 
 import runCommand from "../run-command";
 
-jest.mock("child_process");
+rs.mock("child_process");
 
 /**
  * Fake a command that writes `stdout` and `stderr`, then ends with `event`.
@@ -14,7 +15,7 @@ const fakeCommand = (
     stdout = "",
     stderr = "",
 ) =>
-    jest.spyOn(ChildProcess, "spawn").mockImplementation(() => {
+    rs.spyOn(ChildProcess, "spawn").mockImplementation(() => {
         const child = Object.assign(new EventEmitter(), {
             stdout: Readable.from([stdout]),
             stderr: Readable.from([stderr]),
@@ -24,10 +25,6 @@ const fakeCommand = (
     });
 
 describe("#runCommand", () => {
-    beforeEach(() => {
-        jest.useRealTimers();
-    });
-
     it("should give what the command wrote with its exit code", async () => {
         // Arrange
         fakeCommand(["close", 3], "out", "err");
@@ -53,7 +50,7 @@ describe("#runCommand", () => {
     it("should leave out the settings of the package manager running us", async () => {
         // Arrange
         const spawnSpy = fakeCommand(["close", 0]);
-        jest.replaceProperty(process, "env", {
+        rs.spyOn(process, "env", "get").mockReturnValue({
             PATH: "/bin",
             npm_config_registry: "http://elsewhere",
             pnpm_config_registry: "http://elsewhere",

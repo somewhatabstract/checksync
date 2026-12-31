@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import formatJsonOutput from "../format-json-output";
 
 describe("#formatJsonOutput", () => {

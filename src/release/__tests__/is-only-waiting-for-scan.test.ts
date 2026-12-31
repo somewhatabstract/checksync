@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import isOnlyWaitingForScan from "../is-only-waiting-for-scan";
 
 const SCANNING = `@checksync/linux-x64@1.0.0
@@ -17,7 +18,7 @@ describe("#isOnlyWaitingForScan", () => {
         expect(result).toBe(true);
     });
 
-    it.each`
+    it.each<{description: string; output: string}>`
         description                                | output
         ${"a package failed for another reason"}   | ${`${SCANNING}\n${REFUSED}`}
         ${"there's no error for a single package"} | ${"Exited with code 1"}

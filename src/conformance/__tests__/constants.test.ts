@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import {CLI_CASES} from "../constants";
 
 describe("CLI_CASES", () => {
@@ -20,7 +21,7 @@ describe("CLI_CASES", () => {
         const outsideCli = ids.filter((id) => !id.startsWith("cli/"));
 
         // Assert
-        expect(outsideCli).toBeEmpty();
+        expect(outsideCli).toEqual([]);
     });
 
     it("should mark exactly the cases that ask for JSON as JSON cases", () => {
@@ -39,6 +40,6 @@ describe("CLI_CASES", () => {
         ).map((c) => c.id);
 
         // Assert
-        expect(mismatched).toBeEmpty();
+        expect(mismatched).toEqual([]);
     });
 });

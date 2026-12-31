@@ -1,14 +1,15 @@
+import {describe, expect, it, rs} from "@rstest/core";
 import fs from "fs";
 
 import checkGolden from "../check-golden";
 
-jest.mock("fs");
+rs.mock("fs");
 
 describe("#checkGolden", () => {
     describe("when updating", () => {
         it("should write the transcript as the golden file", () => {
             // Arrange
-            const writeFileSyncSpy = jest.spyOn(fs, "writeFileSync");
+            const writeFileSyncSpy = rs.spyOn(fs, "writeFileSync");
 
             // Act
             checkGolden("/goldens/a/json.txt", "transcript", true);
@@ -23,7 +24,7 @@ describe("#checkGolden", () => {
 
         it("should create the golden file's directory so new examples can be recorded", () => {
             // Arrange
-            const mkdirSyncSpy = jest.spyOn(fs, "mkdirSync");
+            const mkdirSyncSpy = rs.spyOn(fs, "mkdirSync");
 
             // Act
             checkGolden("/goldens/a/json.txt", "transcript", true);
@@ -52,7 +53,7 @@ describe("#checkGolden", () => {
     describe("when checking", () => {
         it("should report a missing golden file", () => {
             // Arrange
-            jest.spyOn(fs, "existsSync").mockReturnValue(false);
+            rs.spyOn(fs, "existsSync").mockReturnValue(false);
 
             // Act
             const result = checkGolden(
@@ -67,8 +68,8 @@ describe("#checkGolden", () => {
 
         it("should report a match when the golden file has the same content", () => {
             // Arrange
-            jest.spyOn(fs, "existsSync").mockReturnValue(true);
-            jest.spyOn(fs, "readFileSync").mockReturnValue("transcript");
+            rs.spyOn(fs, "existsSync").mockReturnValue(true);
+            rs.spyOn(fs, "readFileSync").mockReturnValue("transcript");
 
             // Act
             const result = checkGolden(
@@ -83,8 +84,8 @@ describe("#checkGolden", () => {
 
         it("should report a mismatch when the golden file has different content", () => {
             // Arrange
-            jest.spyOn(fs, "existsSync").mockReturnValue(true);
-            jest.spyOn(fs, "readFileSync").mockReturnValue("old transcript");
+            rs.spyOn(fs, "existsSync").mockReturnValue(true);
+            rs.spyOn(fs, "readFileSync").mockReturnValue("old transcript");
 
             // Act
             const result = checkGolden(
@@ -99,9 +100,9 @@ describe("#checkGolden", () => {
 
         it("should write mismatched output next to the golden file so the two can be diffed", () => {
             // Arrange
-            jest.spyOn(fs, "existsSync").mockReturnValue(true);
-            jest.spyOn(fs, "readFileSync").mockReturnValue("old transcript");
-            const writeFileSyncSpy = jest.spyOn(fs, "writeFileSync");
+            rs.spyOn(fs, "existsSync").mockReturnValue(true);
+            rs.spyOn(fs, "readFileSync").mockReturnValue("old transcript");
+            const writeFileSyncSpy = rs.spyOn(fs, "writeFileSync");
 
             // Act
             checkGolden("/goldens/a/json.txt", "transcript", false);

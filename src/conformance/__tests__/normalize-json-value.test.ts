@@ -1,7 +1,8 @@
+import {describe, expect, it, rs} from "@rstest/core";
 import * as NormalizeOutput from "../normalize-output";
 import normalizeJsonValue from "../normalize-json-value";
 
-jest.mock("../normalize-output");
+rs.mock("../normalize-output");
 
 describe("#normalizeJsonValue", () => {
     const options = {
@@ -12,7 +13,7 @@ describe("#normalizeJsonValue", () => {
 
     it("should sort object keys so key order doesn't affect the comparison", () => {
         // Arrange
-        jest.spyOn(NormalizeOutput, "default").mockImplementation((s) => s);
+        rs.spyOn(NormalizeOutput, "default").mockImplementation((s) => s);
         const value = {c: 1, a: 2, b: 3};
 
         // Act
@@ -25,7 +26,7 @@ describe("#normalizeJsonValue", () => {
 
     it("should sort the keys of nested objects", () => {
         // Arrange
-        jest.spyOn(NormalizeOutput, "default").mockImplementation((s) => s);
+        rs.spyOn(NormalizeOutput, "default").mockImplementation((s) => s);
         const value = {outer: {y: 1, x: 2}};
 
         // Act
@@ -38,7 +39,7 @@ describe("#normalizeJsonValue", () => {
 
     it("should keep array order since it can be meaningful", () => {
         // Arrange
-        jest.spyOn(NormalizeOutput, "default").mockImplementation((s) => s);
+        rs.spyOn(NormalizeOutput, "default").mockImplementation((s) => s);
         const value = ["b", "a"];
 
         // Act
@@ -50,7 +51,7 @@ describe("#normalizeJsonValue", () => {
 
     it("should normalize string values so machine-specific paths are replaced", () => {
         // Arrange
-        jest.spyOn(NormalizeOutput, "default").mockImplementation((s) =>
+        rs.spyOn(NormalizeOutput, "default").mockImplementation((s) =>
             s.replace("/repo", "<ROOT>"),
         );
         const value = {target: "/repo/a.js"};
@@ -64,7 +65,7 @@ describe("#normalizeJsonValue", () => {
 
     it("should normalize object keys since the cache is keyed by file path", () => {
         // Arrange
-        jest.spyOn(NormalizeOutput, "default").mockImplementation((s) =>
+        rs.spyOn(NormalizeOutput, "default").mockImplementation((s) =>
             s.replace("/repo", "<ROOT>"),
         );
         const value = {"/repo/a.js": 1};

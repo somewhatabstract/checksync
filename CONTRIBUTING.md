@@ -43,15 +43,13 @@ We love code reviews. If there are open pull requests, please feel free to revie
 
 #### Automated
 
-To ensure code quality, we use prettier, TypeScript, eslint, and jest. These are all executed when you submit a pull request to ensure contributions meet our code quality standards.
+To ensure code quality, we use prettier, TypeScript, eslint, and [🔗Rstest](https://rstest.rs), the JavaScript test runner. (The Rust tests use a crate that's also called `rstest`. The two have nothing to do with each other.) These are all executed when you submit a pull request to ensure contributions meet our code quality standards.
 
 To execute these operations outside of a pull request, you can use `pnpm`.
 
 - `pnpm typecheck`
 - `pnpm eslint`
 - `pnpm test` (or `pnpm test:unit` and `pnpm test:conformance` to run test categories separately)
-
-If you make changes that change snapshots, you may need to run tests with the `-u` jest option and commit the updated snapshot files along with the rest of your contribution.
 
 #### Conformance tests
 

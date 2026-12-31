@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import formatFileEntry from "../format-file-entry";
 import {FileEntry} from "../types";
 

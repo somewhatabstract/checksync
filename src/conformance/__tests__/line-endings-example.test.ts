@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import fs from "fs";
 import path from "path";
 
@@ -18,7 +19,7 @@ const getLineEndings = (file: string): Array<string> => {
 };
 
 describe("line_endings example", () => {
-    it.each`
+    it.each<{file: string; expected: Array<string>}>`
         file          | expected
         ${"lf.txt"}   | ${["\n"]}
         ${"crlf.txt"} | ${["\r\n"]}

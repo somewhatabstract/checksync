@@ -1,10 +1,11 @@
+import {describe, expect, it, rs} from "@rstest/core";
 import * as Timers from "timers/promises";
 
 import * as IsOnNpm from "../is-on-npm";
 import waitUntilOnNpm from "../wait-until-on-npm";
 
-jest.mock("timers/promises");
-jest.mock("../is-on-npm");
+rs.mock("timers/promises");
+rs.mock("../is-on-npm");
 
 const LINUX = {name: "@checksync/linux-x64", version: "1.2.3"};
 const MACOS = {name: "@checksync/darwin-x64", version: "1.2.3"};
@@ -12,8 +13,8 @@ const MACOS = {name: "@checksync/darwin-x64", version: "1.2.3"};
 describe("#waitUntilOnNpm", () => {
     it("should not wait when npm offers every package", async () => {
         // Arrange
-        jest.spyOn(IsOnNpm, "default").mockResolvedValue(true);
-        const sleepSpy = jest.spyOn(Timers, "setTimeout");
+        rs.spyOn(IsOnNpm, "default").mockResolvedValue(true);
+        const sleepSpy = rs.spyOn(Timers, "setTimeout");
 
         // Act
         await waitUntilOnNpm([LINUX, MACOS], 1);
@@ -24,7 +25,7 @@ describe("#waitUntilOnNpm", () => {
 
     it("should ask again only for the packages that npm didn't offer yet", async () => {
         // Arrange
-        const isOnNpmSpy = jest
+        const isOnNpmSpy = rs
             .spyOn(IsOnNpm, "default")
             .mockResolvedValue(true)
             .mockResolvedValueOnce(true)
@@ -40,7 +41,7 @@ describe("#waitUntilOnNpm", () => {
 
     it("should name the missing packages when the time is up", async () => {
         // Arrange
-        jest.spyOn(IsOnNpm, "default").mockImplementation((planned) =>
+        rs.spyOn(IsOnNpm, "default").mockImplementation((planned) =>
             Promise.resolve(planned === LINUX),
         );
 

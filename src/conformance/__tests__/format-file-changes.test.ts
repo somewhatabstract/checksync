@@ -1,8 +1,9 @@
+import {beforeEach, describe, expect, it, rs} from "@rstest/core";
 import formatFileChanges from "../format-file-changes";
 import formatFileEntry from "../format-file-entry";
 import {FileEntry} from "../types";
 
-jest.mock("../format-file-entry");
+rs.mock("../format-file-entry");
 
 const file = (content: string): FileEntry => ({
     kind: "file",
@@ -11,7 +12,7 @@ const file = (content: string): FileEntry => ({
 
 describe("#formatFileChanges", () => {
     beforeEach(() => {
-        jest.mocked(formatFileEntry).mockImplementation((entry) =>
+        rs.mocked(formatFileEntry).mockImplementation((entry) =>
             entry.kind === "file"
                 ? `<${entry.content.toString("utf8")}>\n`
                 : `<link ${entry.target}>\n`,

@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import findBinary from "../find-binary";
 
 const PACKAGES = ["@checksync/linux-x64", "@checksync/win32-x64"];

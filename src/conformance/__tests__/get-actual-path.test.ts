@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import getActualPath from "../get-actual-path";
 
 describe("#getActualPath", () => {

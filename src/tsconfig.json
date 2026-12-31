@@ -3,7 +3,7 @@
     "extends": "../tsconfig-shared.json",
     "compilerOptions": {
         "rootDir": ".",
-        "types": ["node", "jest", "jest-extended"],
+        "types": ["node"],
         "outDir": "../dist"
     },
     "references": [

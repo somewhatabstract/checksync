@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import getReleaseNotes from "../get-release-notes";
 
 const CHANGELOG = `# checksync

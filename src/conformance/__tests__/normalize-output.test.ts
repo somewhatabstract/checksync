@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import normalizeOutput from "../normalize-output";
 
 describe("#normalizeOutput", () => {
