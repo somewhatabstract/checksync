@@ -92,7 +92,7 @@ jobs:
   # Formatting and lints don't depend on the OS, so one runner is enough.
   lint:
     name: Format and lint
-    # The nightly run is only for macOS; see the test job.
+    # The nightly run is only for macOS; see the tests job.
     needs: changes
     if: needs.changes.outputs.rust == 'true' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -131,7 +131,10 @@ jobs:
   # in short supply, so pull requests test only Ubuntu and Windows. Pushes to
   # main test all three, the nightly run tests macOS only, and a manual run
   # tests the platforms picked for it.
-  test:
+  #
+  # One job runs both the conformance cases and the Rust tests, so that each
+  # platform needs only one machine.
+  tests:
     name: Test
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -139,95 +142,6 @@ jobs:
     strategy:
       # Don't let one platform's failure, or a cancelled macOS run, cancel the
       # others.
-      fail-fast: false
-      matrix:
-        os: >-
-          ${{ fromJSON(
-          github.event_name == 'schedule' && '["macOS-latest"]'
-          || github.event_name == 'workflow_dispatch' && inputs.os != 'all'
-          && format('["{0}"]', inputs.os)
-          || github.event_name == 'pull_request'
-          && '["ubuntu-latest", "windows-latest"]'
-          || '["ubuntu-latest", "macOS-latest", "windows-latest"]'
-          ) }}
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-
-    # See the lint job for what these two steps do.
-    - name: Install Rust toolchain
-      run: rustup toolchain install
-
-    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      with:
-        workspaces: rust
-
-    # Builds every crate in debug mode and runs all of its tests: the unit
-    # tests in each module plus doc examples.
-    - name: Test
-      run: cargo test --workspace --locked
-
-
-  # Measures test coverage and uploads it to Codecov under the `rust` flag,
-  # separately from the TypeScript coverage. Coverage doesn't depend on the
-  # OS, so one runner is enough.
-  coverage:
-    name: Coverage
-    # The nightly run is only for macOS; see the test job.
-    needs: changes
-    if: needs.changes.outputs.rust == 'true' && github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-
-    # See the lint job for what these two steps do. Coverage also needs the
-    # LLVM tools component, which only this job uses.
-    - name: Install Rust toolchain
-      run: |
-        rustup toolchain install
-        rustup component add llvm-tools-preview
-
-    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      with:
-        workspaces: rust
-
-    # cargo-llvm-cov runs the tests with the compiler's built-in coverage
-    # instrumentation. It's a prebuilt binary, which is much faster than
-    # building it with `cargo install`.
-    - name: Install cargo-llvm-cov
-      uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
-      with:
-        tool: cargo-llvm-cov
-
-    # Writes Codecov's own JSON format, which includes region (sub-line)
-    # coverage as well as lines.
-    - name: Measure coverage
-      run: cargo llvm-cov --workspace --locked --codecov --output-path codecov.json
-
-    - name: Upload coverage
-      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-      with:
-        files: rust/codecov.json
-        flags: rust
-      env:
-        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
-
-  # Builds the release binary and runs the conformance oracle against it, on
-  # the same platforms as the test job. This is the main check that the Rust
-  # checksync behaves as the JavaScript one does. Until the port is done it
-  # runs only the cases in rust/conformance-allowlist.txt; run
-  # `pnpm test:conformance:rust:all` locally to see which others now match.
-  conformance:
-    name: Conformance
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      # See the test job for these platforms.
       fail-fast: false
       matrix:
         os: >-
@@ -274,7 +188,7 @@ jobs:
 
     # Release mode, with the optimizations the published binary gets, so
     # this checks what users will run.
-    - name: Build
+    - name: Build for Windows or macOS
       if: runner.os != 'Linux'
       run: cargo build --release --locked
 
@@ -292,9 +206,67 @@ jobs:
         mkdir -p target/release
         cp "target/$TARGET/release/checksync" target/release/
 
+    # Runs the conformance oracle against that binary. This is the main check
+    # that the Rust checksync behaves as the JavaScript one does. Until the
+    # port is done it runs only the cases in rust/conformance-allowlist.txt; run
+    # `pnpm test:conformance:rust:all` locally to see which others now match.
     - name: Run conformance cases
       working-directory: .
       run: pnpm test:conformance:rust
+
+    # Builds every crate in debug mode and runs all of its tests: the unit
+    # tests in each module plus doc examples. It runs even if the conformance
+    # cases failed, so that one failure doesn't hide another.
+    - name: Test
+      if: ${{ !cancelled() }}
+      run: cargo test --workspace --locked
+
+
+  # Measures test coverage and uploads it to Codecov under the `rust` flag,
+  # separately from the TypeScript coverage. Coverage doesn't depend on the
+  # OS, so one runner is enough.
+  coverage:
+    name: Coverage
+    # The nightly run is only for macOS; see the tests job.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    # See the lint job for what these two steps do. Coverage also needs the
+    # LLVM tools component, which only this job uses.
+    - name: Install Rust toolchain
+      run: |
+        rustup toolchain install
+        rustup component add llvm-tools-preview
+
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: rust
+
+    # cargo-llvm-cov runs the tests with the compiler's built-in coverage
+    # instrumentation. It's a prebuilt binary, which is much faster than
+    # building it with `cargo install`.
+    - name: Install cargo-llvm-cov
+      uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      with:
+        tool: cargo-llvm-cov
+
+    # Writes Codecov's own JSON format, which includes region (sub-line)
+    # coverage as well as lines.
+    - name: Measure coverage
+      run: cargo llvm-cov --workspace --locked --codecov --output-path codecov.json
+
+    - name: Upload coverage
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      with:
+        files: rust/codecov.json
+        flags: rust
+      env:
+        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
 
   # The one check the main branch's ruleset requires from this workflow. It
@@ -306,7 +278,7 @@ jobs:
     name: Rust CI result
     # Runs whatever the other jobs did, except when the run is cancelled.
     if: ${{ !cancelled() }}
-    needs: [changes, lint, test, coverage, conformance]
+    needs: [changes, lint, tests, coverage]
     runs-on: ubuntu-latest
     steps:
     - name: Check job results
