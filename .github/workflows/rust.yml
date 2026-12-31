@@ -92,7 +92,7 @@ jobs:
   # Formatting and lints don't depend on the OS, so one runner is enough.
   lint:
     name: Format and lint
-    # The nightly run is only for macOS; see the test job.
+    # The nightly run is only for macOS; see the tests job.
     needs: changes
     if: needs.changes.outputs.rust == 'true' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -134,7 +134,7 @@ jobs:
   #
   # One job runs both the conformance cases and the Rust tests, so that each
   # platform needs only one machine.
-  test:
+  tests:
     name: Test
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -227,7 +227,7 @@ jobs:
   # OS, so one runner is enough.
   coverage:
     name: Coverage
-    # The nightly run is only for macOS; see the test job.
+    # The nightly run is only for macOS; see the tests job.
     needs: changes
     if: needs.changes.outputs.rust == 'true' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -278,7 +278,7 @@ jobs:
     name: Rust CI result
     # Runs whatever the other jobs did, except when the run is cancelled.
     if: ${{ !cancelled() }}
-    needs: [changes, lint, test, coverage]
+    needs: [changes, lint, tests, coverage]
     runs-on: ubuntu-latest
     steps:
     - name: Check job results
