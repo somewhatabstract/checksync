@@ -807,21 +807,23 @@ fn crab_line(args: &[&str], cwd: PathBuf) -> String {
     sand.text()
 }
 
-/// A configuration file with a crab in it.
-const CRAB_CONFIG: (&str, &str) = (".checksyncrc.json", r#"{"$comment": "🦀"}"#);
-
-/// A file whose sync tag has a crab in its id.
-const CRAB_TAG: (&str, &str) = (
-    "a.js",
-    "// sync-start:my-🦀 102760893 b.js\nline\n// sync-end:my-🦀\n",
-);
-
-#[rstest]
-#[case::the_configuration(CRAB_CONFIG)]
-#[case::a_tag(CRAB_TAG)]
-fn walks_a_crab_found_in(#[case] file: (&str, &str)) {
+#[test]
+fn walks_the_crab_asked_for() {
     // Arrange
-    let (_dir, cwd) = root(&[B, file]);
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let drawn = crab_line(&["checksync", "--progress=🦀"], cwd);
+
+    // Assert
+    assert!(drawn.contains('🦀'));
+}
+
+#[test]
+fn walks_the_crab_the_configuration_asks_for() {
+    // Arrange
+    let config = (".checksyncrc.json", r#"{"progress": "crab"}"#);
+    let (_dir, cwd) = root(&[config, IN_SYNC, B]);
 
     // Act
     let drawn = crab_line(&["checksync"], cwd);
@@ -831,12 +833,13 @@ fn walks_a_crab_found_in(#[case] file: (&str, &str)) {
 }
 
 #[rstest]
-#[case::json(&["checksync", "--json"])]
-#[case::json_cache(&["checksync", "--json", "--output-cache"])]
-#[case::print_config(&["checksync", "--print-config"])]
+#[case::json(&["checksync", "--progress=🦀", "--json"])]
+#[case::json_cache(&["checksync", "--progress=🦀", "--json", "--output-cache"])]
+#[case::print_config(&["checksync", "--progress=🦀", "--print-config"])]
+#[case::no_progress(&["checksync", "--progress=none"])]
 fn keeps_the_crab_in_with(#[case] args: &[&str]) {
     // Arrange
-    let (_dir, cwd) = root(&[CRAB_CONFIG, CRAB_TAG, B]);
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
 
     // Act
     let drawn = crab_line(args, cwd);
@@ -848,20 +851,8 @@ fn keeps_the_crab_in_with(#[case] args: &[&str]) {
 #[test]
 fn keeps_the_crab_in_when_the_configuration_asks_for_json() {
     // Arrange
-    let config = (".checksyncrc.json", r#"{"$comment": "🦀", "json": true}"#);
-    let (_dir, cwd) = root(&[config, CRAB_TAG, B]);
-
-    // Act
-    let drawn = crab_line(&["checksync"], cwd);
-
-    // Assert
-    assert_eq!(drawn, "");
-}
-
-#[test]
-fn walks_no_crab_without_one_in_the_repository() {
-    // Arrange
-    let (_dir, cwd) = root(&[IN_SYNC, B]);
+    let config = (".checksyncrc.json", r#"{"progress": "🦀", "json": true}"#);
+    let (_dir, cwd) = root(&[config, IN_SYNC, B]);
 
     // Act
     let drawn = crab_line(&["checksync"], cwd);

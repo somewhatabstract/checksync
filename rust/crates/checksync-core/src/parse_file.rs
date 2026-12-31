@@ -187,6 +187,7 @@ mod tests {
     use crate::errors::ErrorDetails;
     use crate::marker_parser::TagPatterns;
     use crate::options::{AutoFix, Options, RootFinder};
+    use crate::progress::Progress;
 
     fn options() -> Options {
         Options {
@@ -201,7 +202,7 @@ mod tests {
             json: false,
             auto_fix: AutoFix::Off,
             output_cache: None,
-            crab: false,
+            progress: Progress::Auto,
         }
     }
 

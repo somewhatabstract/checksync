@@ -46,7 +46,8 @@ fn main() -> std::process::ExitCode {
     );
     let beach = Beach::find(
         io::stderr(),
-        terminal_size_of(io::stderr()),
+        || terminal_size_of(io::stderr()),
+        io::stdout().is_terminal(),
         std::env::var_os("TERM").as_deref(),
         std::env::var_os("GITHUB_ACTIONS").as_deref(),
     );
@@ -61,7 +62,7 @@ fn main() -> std::process::ExitCode {
         annotate_from,
         beach,
         io::stdout().lock(),
-        // Not locked, since a crab may write to it too.
+        // Not locked, since the crab writes to it too.
         io::stderr(),
     )
     .into()
@@ -83,8 +84,8 @@ fn main() -> std::process::ExitCode {
 /// `out`, and nothing is checked. Likewise, with `--print-config`, only the
 /// resolved settings are written, as the JSON of a configuration file, and
 /// `--verbose` is ignored. Otherwise, with `--verbose`, the exit code is
-/// written last. A crab may be let out on `beach`, and it's gone by the time
-/// this returns.
+/// written last. Progress is shown on `beach`, if there is one, and it's gone
+/// by the time this returns.
 ///
 /// The running version and platform are written to `err` before anything
 /// else, even when the command line is wrong, since a stale binary that
@@ -172,6 +173,7 @@ fn run_parsed(
         update_tags: parsed.update_tags,
         dry_run: parsed.dry_run,
         migrate: parsed.migrate,
+        progress: parsed.progress,
         output_cache: parsed.output_cache,
         config: parsed.config,
         root: parsed.root.map(PathBuf::from),

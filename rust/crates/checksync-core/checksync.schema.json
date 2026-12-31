@@ -86,6 +86,17 @@
             "type": "string",
             "minLength": 1
         },
+        "progress": {
+            "description": "What to show in a terminal while checksync works: auto shows a crab for as long as there is work to do, 🦀 (or crab) shows one that takes its time, and none shows nothing",
+            "type": "string",
+            "enum": [
+                "auto",
+                "🦀",
+                "crab",
+                "none"
+            ],
+            "default": "auto"
+        },
         "allowEmptyTags": {
             "description": "When true, checksync will not report an error if a sync-tag is empty",
             "type": "boolean",

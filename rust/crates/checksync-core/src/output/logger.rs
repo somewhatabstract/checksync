@@ -5,6 +5,7 @@ use std::path::{self, Path, PathBuf};
 
 use super::{Annotation, Format};
 use crate::marker_cache::real_path;
+use crate::progress::Progress;
 
 /// Somewhere checksync writes its messages.
 pub trait Log {
@@ -41,10 +42,10 @@ pub trait Log {
     /// of it.
     fn annotate(&mut self, annotation: &Annotation<'_>);
 
-    /// Lets a crab out, if there's somewhere for it to walk.
+    /// Shows `progress` until the run ends, if there's somewhere to show it.
     ///
-    /// Letting it out again changes nothing. By default, there's nowhere.
-    fn release_crab(&mut self) {}
+    /// By default, there's nowhere.
+    fn show_progress(&mut self, _progress: Progress) {}
 }
 
 /// Writes messages to a standard output and a standard error.

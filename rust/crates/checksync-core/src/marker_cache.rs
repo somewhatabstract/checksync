@@ -21,7 +21,6 @@ use std::path::{Path, PathBuf};
 use indexmap::IndexMap;
 use rayon::prelude::*;
 
-use crate::crab::has_crab;
 use crate::errors::ErrorDetails;
 use crate::file_threads::on_file_threads;
 use crate::marker_parser::TagPatterns;
@@ -109,15 +108,6 @@ impl MarkerCache {
         self.entries
             .iter()
             .map(|(path, entry)| (path.as_path(), self.info(*entry)))
-    }
-
-    /// Returns whether any marker's id has a crab in it.
-    #[must_use]
-    pub(crate) fn has_crab(&self) -> bool {
-        self.contents
-            .iter()
-            .flat_map(|contents| contents.markers.keys())
-            .any(|id| has_crab(id))
     }
 
     fn info(&self, entry: Entry) -> FileInfo<'_> {
@@ -244,6 +234,7 @@ mod tests {
     use super::real_path::real_path;
     use crate::errors::ErrorDetails;
     use crate::options::{AutoFix, Options};
+    use crate::progress::Progress;
 
     pub(super) fn options() -> Options {
         Options {
@@ -258,7 +249,7 @@ mod tests {
             json: false,
             auto_fix: AutoFix::Off,
             output_cache: None,
-            crab: false,
+            progress: Progress::Auto,
         }
     }
 
@@ -284,32 +275,6 @@ mod tests {
 
     const TAGGED_A: &str = "// sync-start:x b.js\ncontent\n// sync-end:x\n";
     const TAGGED_B: &str = "// sync-start:x a.js\ncontent\n// sync-end:x\n";
-
-    #[test]
-    fn spots_a_crab_in_a_marker_id() {
-        // Arrange
-        let tagged = "// sync-start:my-🦀 a.js\ncontent\n// sync-end:my-🦀\n";
-        let (_dir, root) = root(&[("a.js", ""), ("b.js", tagged)]);
-
-        // Act
-        let cache = MarkerCache::from_files(&options(), &[root.join("a.js"), root.join("b.js")]);
-
-        // Assert
-        assert!(cache.has_crab());
-    }
-
-    #[test]
-    fn spots_no_crab_outside_marker_ids() {
-        // Arrange
-        let tagged = "// sync-start:x a.js\n🦀\n// sync-end:x\n";
-        let (_dir, root) = root(&[("a.js", ""), ("b.js", tagged)]);
-
-        // Act
-        let cache = MarkerCache::from_files(&options(), &[root.join("a.js"), root.join("b.js")]);
-
-        // Assert
-        assert!(!cache.has_crab());
-    }
 
     #[test]
     fn adds_each_file_in_the_order_given() {

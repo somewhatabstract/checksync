@@ -126,6 +126,14 @@ Where:
                        without checking any files. The output can be saved
                        as a configuration file.
 
+    `--progress`         What to show while checksync is working:
+                           `auto` shows a crab for as long as there is work
+                                to do
+                           `🦀`   shows a crab that takes its time
+                           `none` shows nothing
+                       Only shown in a terminal, and never with `--json` or in
+                       GitHub Actions. Defaults to `auto`.
+
     `--root`             The root directory used to interpret and generate
                        target paths for sync-start tags. Relative to the
                        current working directory (or the `--cwd` folder).
@@ -181,6 +189,8 @@ configuration file.
 
     `includeGlobs`        Equivalent to the `include_paths` passed at the
                         end of the command line.
+
+    `progress`            Equivalent to using the `--progress` option.
 
     `rootMarker`          Equivalent to using the `--root-marker` option.
 

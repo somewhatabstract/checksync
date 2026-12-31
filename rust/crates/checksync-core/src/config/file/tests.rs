@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::{ConfigError, ConfigFile, is_empty};
 use crate::migration::{MigrationMode, MigrationOptions};
 use crate::output::{Format, Logger};
+use crate::progress::Progress;
 
 /// Creates a folder holding a configuration file, `config.json`, with `text`.
 fn folder(text: &str) -> (TempDir, PathBuf) {
@@ -46,6 +47,7 @@ fn reads_each_setting() {
             "json": true,
             "autoFix": true,
             "dryRun": false,
+            "progress": "🦀",
             "migration": {"mode": "all", "mappings": [{"to": "u/", "from": ["ab/"]}]}
         }"#,
     );
@@ -71,7 +73,7 @@ fn reads_each_setting() {
                 mode: MigrationMode::All,
                 mappings: IndexMap::from([("ab/".to_owned(), "u/".to_owned())]),
             }),
-            crab: false,
+            progress: Some(Progress::Crab),
         })
     );
 }
@@ -320,16 +322,4 @@ fn takes_other_values_as_not_empty(#[case] value: Value) {
 
     // Assert
     assert!(!result);
-}
-
-#[test]
-fn spots_a_crab_in_the_file() {
-    // Arrange
-    let (_dir, cwd) = folder(r#"{"$comment": "🦀"}"#);
-
-    // Act
-    let (result, _, _) = load(Path::new("config.json"), &cwd);
-
-    // Assert
-    assert_eq!(result.map(|config| config.crab), Ok(true));
 }

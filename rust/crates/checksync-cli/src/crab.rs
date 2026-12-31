@@ -4,27 +4,29 @@ mod walk;
 
 use std::ffi::OsStr;
 use std::io::Write;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use checksync_core::{Annotation, Format, Log};
-
+use checksync_core::{Annotation, Format, Log, Progress};
 use terminal_size::{Height, Width};
 use walk::Walk;
 
 /// How long the crab stays in one place.
-const FRAME: Duration = Duration::from_millis(33);
+const FRAME: Duration = Duration::from_millis(20);
 
 /// How long the crab takes to walk from one side of the terminal to the other.
 const CROSSING: Duration = Duration::from_secs(3);
+
+/// A way to find the size of a terminal, which is `None` when it isn't one.
+type Size = Box<dyn Fn() -> Option<(Width, Height)> + Send>;
 
 /// Somewhere a crab can walk.
 pub(crate) struct Beach {
     /// What the crab is drawn on.
     sand: Box<dyn Write + Send>,
-    /// How many columns wide it is.
-    width: usize,
+    /// Finds the size of the terminal, which can change at any time.
+    size: Size,
     /// How long the crab takes to cross it.
     crossing: Duration,
 }
@@ -32,26 +34,30 @@ pub(crate) struct Beach {
 impl Beach {
     /// Returns the beach that writing to `sand` draws on, if a crab can walk there.
     ///
-    /// `size` is the size of the terminal that `sand` writes to, or `None`
-    /// when it isn't a terminal. `term` and `github_actions` are the values
+    /// `size` finds the size of the terminal that `sand` writes to, or
+    /// `None` when it isn't a terminal, and `out_is_terminal` says whether
+    /// the standard output is one. `term` and `github_actions` are the values
     /// of the `TERM` and `GITHUB_ACTIONS` environment variables, if they're
-    /// set. A crab needs a terminal that can draw over a line, and stays out
-    /// of GitHub Actions.
+    /// set.
+    ///
+    /// A crab needs a terminal that can draw over a line, and stays out of
+    /// GitHub Actions. It also stays away when the standard output goes to
+    /// another program, which could write over it at any time, and would
+    /// wait for it to leave.
     pub(crate) fn find(
         sand: impl Write + Send + 'static,
-        size: Option<(Width, Height)>,
+        size: impl Fn() -> Option<(Width, Height)> + Send + 'static,
+        out_is_terminal: bool,
         term: Option<&OsStr>,
         github_actions: Option<&OsStr>,
     ) -> Option<Self> {
-        let (Width(width), _) = size?;
-        if term.is_some_and(|term| term == "dumb")
-            || github_actions.is_some_and(|value| value == "true")
-        {
-            return None;
-        }
-        Some(Self {
+        let can_walk = size().is_some()
+            && out_is_terminal
+            && term.is_none_or(|term| term != "dumb")
+            && github_actions.is_none_or(|value| value != "true");
+        can_walk.then(|| Self {
             sand: Box::new(sand),
-            width: width.into(),
+            size: Box::new(size),
             crossing: CROSSING,
         })
     }
@@ -71,17 +77,23 @@ pub(crate) struct CrabLog<L> {
 
 /// A crab that's out for a walk.
 struct Crab {
-    scene: Arc<Mutex<Scene>>,
-    /// When it came out.
+    stage: Arc<Stage>,
+    /// When it was let out.
     released: Instant,
     /// The thread that moves it.
     walking: JoinHandle<()>,
 }
 
+/// What the thread that moves the crab shares with the log.
+struct Stage {
+    scene: Mutex<Scene>,
+    /// Tells the thread not to wait for the next frame.
+    changed: Condvar,
+}
+
 /// What's drawn on the crab's line.
 struct Scene {
-    /// What the crab is drawn on.
-    sand: Box<dyn Write + Send>,
+    beach: Beach,
     /// Where the crab is.
     walk: Walk,
     /// How many columns the last drawing took up.
@@ -103,7 +115,8 @@ impl<L: Log> CrabLog<L> {
     /// Waits for the crab, if one is out, to scurry off.
     pub(crate) fn finish(self) {
         if let Some(crab) = self.crab {
-            lock(&crab.scene).walk.leave(crab.released.elapsed());
+            crab.stage.lock().walk.leave(crab.released.elapsed());
+            crab.stage.changed.notify_one();
             // Nothing is left to do about a crab that fell over.
             let _ = crab.walking.join();
         }
@@ -111,7 +124,7 @@ impl<L: Log> CrabLog<L> {
 
     /// Writes to the log with the crab out of the way.
     fn write(&mut self, write: impl FnOnce(&mut L)) {
-        let mut scene = self.crab.as_ref().map(|crab| lock(&crab.scene));
+        let mut scene = self.crab.as_ref().map(|crab| crab.stage.lock());
         if let Some(scene) = &mut scene {
             scene.draw("");
         }
@@ -156,67 +169,98 @@ impl<L: Log> Log for CrabLog<L> {
         self.write(|log| log.annotate(annotation));
     }
 
-    fn release_crab(&mut self) {
-        let Some(beach) = self.beach.take() else {
+    fn show_progress(&mut self, progress: Progress) {
+        let Some(beach) = self.beach.take_if(|_| progress != Progress::None) else {
             return;
         };
         let released = Instant::now();
-        let scene = Arc::new(Mutex::new(Scene {
-            sand: beach.sand,
-            walk: Walk::new(beach.width, beach.crossing),
-            drawn: 0,
-        }));
-        let shared = Arc::clone(&scene);
-        let walking = thread::spawn(move || {
-            while lock(&shared).step(released.elapsed()) {
-                thread::sleep(FRAME);
-            }
+        let stage = Arc::new(Stage {
+            scene: Mutex::new(Scene {
+                walk: Walk::new(beach.crossing, progress == Progress::Crab),
+                beach,
+                drawn: 0,
+            }),
+            changed: Condvar::new(),
         });
-        self.crab = Some(Crab {
-            scene,
-            released,
-            walking,
-        });
+        let shared = Arc::clone(&stage);
+        // Without a thread to move the crab, the run goes on without one.
+        self.crab = thread::Builder::new()
+            .spawn(move || shared.walk(released))
+            .ok()
+            .map(|walking| Crab {
+                stage,
+                released,
+                walking,
+            });
+    }
+}
+
+impl Stage {
+    /// Locks the scene, even if drawing it once failed.
+    fn lock(&self) -> MutexGuard<'_, Scene> {
+        self.scene.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Draws the crab, which was let out at `released`, until it's gone.
+    fn walk(&self, released: Instant) {
+        let mut scene = self.lock();
+        while scene.step(released.elapsed()) {
+            scene = self
+                .changed
+                .wait_timeout(scene, FRAME)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
     }
 }
 
 impl Scene {
+    /// Returns how many columns the crab has, which is all but the last.
+    ///
+    /// Some terminals move to the next line when the last column is written.
+    fn width(&self) -> usize {
+        (self.beach.size)().map_or(0, |(Width(width), _)| usize::from(width).saturating_sub(1))
+    }
+
     /// Draws the crab where it is after walking for `time`, and returns
     /// whether it's still there.
     fn step(&mut self, time: Duration) -> bool {
-        let line = self.walk.line_at(time);
+        let line = self.walk.line_at(time, self.width());
         self.draw(line.as_deref().unwrap_or_default());
         line.is_some()
     }
 
     /// Draws `line` over the last drawing, and goes back to the line's start.
     fn draw(&mut self, line: &str) {
-        let width = walk::columns(line);
-        let rest = " ".repeat(self.drawn.saturating_sub(width));
-        self.drawn = width;
+        if line.is_empty() && self.drawn == 0 {
+            return;
+        }
+        let columns = walk::columns(line);
+        // The terminal may be narrower than when the last line was drawn.
+        let rest = " ".repeat(self.drawn.min(self.width()).saturating_sub(columns));
+        self.drawn = columns;
         // A crab that can't be drawn isn't missed.
-        let _ = self.sand.write_all(format!("\r{line}{rest}\r").as_bytes());
-        let _ = self.sand.flush();
+        let _ = self
+            .beach
+            .sand
+            .write_all(format!("\r{line}{rest}\r").as_bytes());
+        let _ = self.beach.sand.flush();
     }
-}
-
-/// Locks the scene, even if drawing it once failed.
-fn lock(scene: &Mutex<Scene>) -> MutexGuard<'_, Scene> {
-    scene.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use std::ffi::OsStr;
     use std::io::{self, Write};
+    use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
-    use checksync_core::{Annotation, Format, Level, Log, Logger};
+    use checksync_core::{Annotation, Format, Level, Log, Logger, Progress};
     use rstest::rstest;
     use terminal_size::{Height, Width};
 
-    use super::{Beach, CrabLog};
+    use super::{Beach, CrabLog, Scene, Walk};
 
     /// A stream whose clones all write to the same place.
     #[derive(Clone, Default)]
@@ -232,7 +276,7 @@ pub(crate) mod tests {
         pub(crate) fn beach(&self) -> Beach {
             Beach {
                 sand: Box::new(self.clone()),
-                width: 12,
+                size: Box::new(|| Some((Width(13), Height(24)))),
                 crossing: Duration::from_millis(100),
             }
         }
@@ -275,23 +319,25 @@ pub(crate) mod tests {
     const SIZE: Option<(Width, Height)> = Some((Width(80), Height(24)));
 
     #[test]
-    fn finds_a_beach_as_wide_as_the_terminal() {
+    fn finds_a_beach_in_a_terminal() {
         // Arrange
         let term = Some(OsStr::new("xterm-256color"));
 
         // Act
-        let beach = Beach::find(io::sink(), SIZE, term, None);
+        let beach = Beach::find(io::sink(), || SIZE, true, term, None);
 
         // Assert
-        assert_eq!(beach.map(|beach| beach.width), Some(80));
+        assert!(beach.is_some());
     }
 
     #[rstest]
-    #[case::outside_a_terminal(None, None, None)]
-    #[case::in_a_dumb_terminal(SIZE, Some("dumb"), None)]
-    #[case::in_github_actions(SIZE, None, Some("true"))]
+    #[case::outside_a_terminal(None, true, None, None)]
+    #[case::when_the_output_goes_elsewhere(SIZE, false, None, None)]
+    #[case::in_a_dumb_terminal(SIZE, true, Some("dumb"), None)]
+    #[case::in_github_actions(SIZE, true, None, Some("true"))]
     fn finds_no_beach(
         #[case] size: Option<(Width, Height)>,
+        #[case] out_is_terminal: bool,
         #[case] term: Option<&str>,
         #[case] github_actions: Option<&str>,
     ) {
@@ -300,10 +346,41 @@ pub(crate) mod tests {
         let github_actions = github_actions.map(OsStr::new);
 
         // Act
-        let beach = Beach::find(io::sink(), size, term, github_actions);
+        let beach = Beach::find(
+            io::sink(),
+            move || size,
+            out_is_terminal,
+            term,
+            github_actions,
+        );
 
         // Assert
         assert!(beach.is_none());
+    }
+
+    #[test]
+    fn stays_within_a_terminal_that_gets_narrower() {
+        // Arrange
+        let shared = Shared::default();
+        let width = Arc::new(AtomicU16::new(13));
+        let size = Arc::clone(&width);
+        let mut scene = Scene {
+            beach: Beach {
+                size: Box::new(move || Some((Width(size.load(Relaxed)), Height(24)))),
+                ..shared.beach()
+            },
+            walk: Walk::new(Duration::from_millis(100), true),
+            drawn: 0,
+        };
+        scene.step(Duration::from_millis(100));
+        let before = shared.text().len();
+
+        // Act
+        width.store(7, Relaxed);
+        scene.step(Duration::from_millis(100));
+
+        // Assert
+        assert_eq!(shared.text()[before..], *"\r    🦀\r");
     }
 
     #[test]
@@ -313,7 +390,7 @@ pub(crate) mod tests {
         let mut log = log(&shared);
 
         // Act
-        log.release_crab();
+        log.show_progress(Progress::Crab);
         log.finish();
 
         // Assert
@@ -327,7 +404,7 @@ pub(crate) mod tests {
         let mut log = log(&shared);
 
         // Act
-        log.release_crab();
+        log.show_progress(Progress::Crab);
         log.finish();
 
         // Assert
@@ -348,6 +425,20 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn draws_nothing_when_asked_for_no_progress() {
+        // Arrange
+        let shared = Shared::default();
+        let mut log = log(&shared);
+
+        // Act
+        log.show_progress(Progress::None);
+        log.finish();
+
+        // Assert
+        assert_eq!(shared.text(), "");
+    }
+
+    #[test]
     fn draws_nothing_without_a_beach() {
         // Arrange
         let shared = Shared::default();
@@ -355,7 +446,7 @@ pub(crate) mod tests {
         let mut log = CrabLog::new(logger, None);
 
         // Act
-        log.release_crab();
+        log.show_progress(Progress::Crab);
         log.finish();
 
         // Assert
@@ -367,15 +458,15 @@ pub(crate) mod tests {
         // Arrange
         let shared = Shared::default();
         let mut log = log(&shared);
-        log.release_crab();
-        let first = Arc::clone(&log.crab.as_ref().unwrap().scene);
+        log.show_progress(Progress::Crab);
+        let first = Arc::clone(&log.crab.as_ref().unwrap().stage);
 
         // Act
-        log.release_crab();
+        log.show_progress(Progress::Crab);
 
         // Assert
-        let scene = &log.crab.as_ref().unwrap().scene;
-        assert!(Arc::ptr_eq(scene, &first));
+        let stage = &log.crab.as_ref().unwrap().stage;
+        assert!(Arc::ptr_eq(stage, &first));
     }
 
     #[test]
@@ -383,10 +474,10 @@ pub(crate) mod tests {
         // Arrange
         let shared = Shared::default();
         let mut log = log(&shared);
-        log.release_crab();
+        log.show_progress(Progress::Crab);
         // The crab is drawn before each message.
         let draw = |log: &CrabLog<_>| {
-            super::lock(&log.crab.as_ref().unwrap().scene).draw("          🦀");
+            log.crab.as_ref().unwrap().stage.lock().draw("          🦀");
         };
 
         // Act

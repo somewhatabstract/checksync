@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use crate::migration::MigrationOptions;
+use crate::progress::Progress;
 
 mod config_json;
 mod root;
@@ -48,8 +49,10 @@ pub struct Options {
     /// A relative path is relative to the working folder. With `json`, the
     /// cache is written to the standard output instead.
     pub(crate) output_cache: Option<PathBuf>,
-    /// Whether the configuration file has a crab in it.
-    pub(crate) crab: bool,
+    /// What to show while the run is working.
+    ///
+    /// With `json`, nothing is shown.
+    pub(crate) progress: Progress,
 }
 
 /// Whether a run fixes the tags of files whose problems can all be fixed.
@@ -69,7 +72,8 @@ impl Options {
     ///
     /// Every other setting is checksync's default: tags start with `#`, `//`
     /// or `{/*`, `.gitignore` files name the files to leave out, tagged
-    /// blocks can't be empty, there's no migration, and no tags are fixed.
+    /// blocks can't be empty, there's no migration, no tags are fixed, and
+    /// progress is shown only while there's work to do.
     /// With no globs, every file below the working folder is checked.
     #[must_use]
     pub fn new(include_globs: Vec<String>) -> Self {
@@ -90,7 +94,7 @@ impl Options {
             json: false,
             auto_fix: AutoFix::Off,
             output_cache: None,
-            crab: false,
+            progress: Progress::Auto,
         }
     }
 
@@ -177,6 +181,12 @@ impl Options {
         }
     }
 
+    /// Returns these settings, showing `progress` while the run is working.
+    #[must_use]
+    pub fn with_progress(self, progress: Progress) -> Self {
+        Self { progress, ..self }
+    }
+
     /// Returns these settings, fixing tags when `update_tags` is `true`.
     ///
     /// With `dry_run` as well, the fixes that would be made are reported but
@@ -198,7 +208,7 @@ mod tests {
 
     use rstest::rstest;
 
-    use super::{AutoFix, Options};
+    use super::{AutoFix, Options, Progress};
 
     #[test]
     fn checks_the_given_globs() {
@@ -247,7 +257,7 @@ mod tests {
                 json: false,
                 auto_fix: AutoFix::Off,
                 output_cache: None,
-                crab: false,
+                progress: Progress::Auto,
             }
         );
     }

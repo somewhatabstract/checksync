@@ -9,6 +9,7 @@ use crate::exit_code::ExitCode;
 use crate::migration::{MigrationMode, MigrationOptions};
 use crate::options::{AutoFix, Options};
 use crate::output::{Format, Logger};
+use crate::progress::Progress;
 
 /// Creates a folder, with symlinks in its path resolved, holding each file in
 /// `files` with its text. A file's folders are created as needed.
@@ -546,13 +547,29 @@ fn escapes_glob_characters_in_the_starting_folder() {
 mod root;
 
 #[test]
-fn keeps_the_configuration_files_crab() {
+fn shows_the_progress_the_configuration_file_gives() {
     // Arrange
-    let (_dir, cwd) = folder(&[(".checksyncrc", r#"{"$comment": "🦀"}"#)]);
+    let (_dir, cwd) = folder(&[(".checksyncrc", r#"{"progress": "none"}"#)]);
 
     // Act
     let result = options(GivenOptions::default(), &cwd);
 
     // Assert
-    assert!(result.crab);
+    assert_eq!(result.progress, Progress::None);
+}
+
+#[test]
+fn shows_the_progress_given_over_the_configuration_files() {
+    // Arrange
+    let (_dir, cwd) = folder(&[(".checksyncrc", r#"{"progress": "none"}"#)]);
+    let given = GivenOptions {
+        progress: Some(Progress::Crab),
+        ..GivenOptions::default()
+    };
+
+    // Act
+    let result = options(given, &cwd);
+
+    // Assert
+    assert_eq!(result.progress, Progress::Crab);
 }

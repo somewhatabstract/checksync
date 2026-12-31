@@ -47,8 +47,8 @@ pub(crate) fn check_sync(
     if options.auto_fix == AutoFix::DryRun && options.output_cache.is_none() && !options.json {
         log.info("DRY-RUN: Files will not be modified");
     }
-    if options.crab && !options.json {
-        log.release_crab();
+    if !options.json {
+        log.show_progress(options.progress);
     }
     let cache = match MarkerCache::build(options, cwd, log) {
         Ok(cache) => cache,
@@ -61,9 +61,6 @@ pub(crate) fn check_sync(
             return ExitCode::Catastrophic;
         }
     };
-    if !options.json && cache.has_crab() {
-        log.release_crab();
-    }
     if let Some(path) = &options.output_cache {
         return output_cache(options, cwd, path, &cache, log);
     }

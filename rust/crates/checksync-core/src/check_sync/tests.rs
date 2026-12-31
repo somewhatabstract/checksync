@@ -8,6 +8,7 @@ use crate::exit_code::ExitCode;
 use crate::marker_cache::real_path;
 use crate::options::{AutoFix, Options};
 use crate::output::{Format, Logger};
+use crate::progress::Progress;
 
 fn options(include_globs: &[&str]) -> Options {
     Options {
@@ -22,7 +23,7 @@ fn options(include_globs: &[&str]) -> Options {
         json: false,
         auto_fix: AutoFix::Off,
         output_cache: None,
-        crab: false,
+        progress: Progress::Auto,
     }
 }
 
@@ -386,21 +387,4 @@ fn fails_when_the_cache_cannot_be_written() {
             ExitCode::Catastrophic
         )
     );
-}
-
-#[test]
-fn checks_as_usual_when_a_crab_has_nowhere_to_walk() {
-    // Arrange
-    let tagged = "// sync-start:🦀 1 https://example.com\ncontent\n// sync-end:🦀\n";
-    let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", tagged)]);
-    let options = Options {
-        crab: true,
-        ..options(&["*.js"])
-    };
-
-    // Act
-    let (_, code) = run(&options, &cwd);
-
-    // Assert
-    assert_eq!(code, ExitCode::DesynchronizedBlocks);
 }
