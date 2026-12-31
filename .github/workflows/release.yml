@@ -21,8 +21,8 @@ on:
 # one.
 #
 # npm only lets this workflow publish from the "npm" environment, and GitHub only
-# lets main use that. So nothing is published that isn't on main. npm knows both
-# by name, so renaming this file or the environment stops us from publishing.
+# lets main use that. So a copy of it on another branch can't publish. npm knows
+# both by name, so renaming this file or the environment stops us from publishing.
 #
 # For more info about the actions used here, see:
 # https://github.com/changesets/action#readme

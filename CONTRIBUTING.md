@@ -102,7 +102,7 @@ Releases use [changesets][1]. When a PR is merged, a release PR is created or up
 3. Those same files are published, the platform packages first. npm scans every new version before anyone can install it, which can take 15 minutes or more, so `checksync` is only published once npm offers all the platform packages. The run ends when npm offers `checksync` too.
 4. A GitHub release is created, with a tag such as `v12.0.0`.
 
-npm only accepts packages from the release workflow's `npm` environment, which GitHub only lets `main` use. Each package's settings on npm and the repository's environment settings on GitHub have these rules.
+npm only lets the release workflow publish from its `npm` environment, which GitHub only lets `main` use. Each package's settings on npm and the repository's environment settings on GitHub have these rules.
 
 You can do the first step without a release, by running the "Trial install" workflow from the Actions tab.
 
