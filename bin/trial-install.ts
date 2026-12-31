@@ -81,20 +81,29 @@ const main = async (tarballs: string): Promise<boolean> => {
     const {port} = server.address() as AddressInfo;
     const registry = `http://127.0.0.1:${port}/`;
 
-    let failed = false;
     const check = async (
         command: string,
         folder: string,
         expected: Expectation,
-    ): Promise<void> => {
+    ): Promise<boolean> => {
         const result = await runCommand(command, folder);
         const mismatches = getMismatches(result, expected);
-        console.log(`${mismatches.length ? "❌" : "✅"} ${command}`);
-        if (mismatches.length) {
-            failed = true;
+        const passed = mismatches.length === 0;
+        console.log(`${passed ? "✅" : "❌"} ${command}`);
+        if (!passed) {
             console.log(`   It ${mismatches.join(", and ")}. It wrote:`);
             console.log(result.stdout + result.stderr);
         }
+        return passed;
+    };
+    const checkOnlyOnePlatform = (folder: string): boolean => {
+        const scope = path.join(folder, "node_modules", "@checksync");
+        const names = fs.existsSync(scope) ? fs.readdirSync(scope) : [];
+        const passed = names.length === 1 && names[0] === PLATFORM;
+        console.log(
+            `${passed ? "✅" : "❌"} installed for: ${names.join(", ") || "nothing"}`,
+        );
+        return passed;
     };
 
     const installed = {exitCode: ExitCode.SUCCESS};
@@ -106,67 +115,75 @@ const main = async (tarballs: string): Promise<boolean> => {
     const folders: Array<string> = [];
     const inNewProject = async (
         title: string,
-        run: (folder: string) => Promise<void>,
-    ): Promise<void> => {
+        run: (folder: string) => Promise<Array<boolean>>,
+    ): Promise<boolean> => {
         console.log(`\n${title}`);
         const folder = createProject(registry);
         folders.push(folder);
-        await run(folder);
+        const results = await run(folder);
+        return results.every(Boolean);
     };
 
     try {
         console.log(`Trying checksync ${version} on ${PLATFORM}`);
 
-        await inNewProject("With npm", async (folder) => {
-            await check("npm install checksync --no-audit", folder, installed);
-            await check("npx checksync --version", folder, showsVersion);
-            await check("npx checksync", folder, {
-                exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
-                stdout: "npx checksync -u a.js b.js",
-            });
-            await check("npx checksync -u", folder, installed);
-            await check("npx checksync", folder, installed);
+        // Every trial runs, even after one fails, so that all failures show.
+        const results = [
+            await inNewProject("With npm", async (folder) => [
+                await check(
+                    "npm install checksync --no-audit",
+                    folder,
+                    installed,
+                ),
+                await check("npx checksync --version", folder, showsVersion),
+                await check("npx checksync", folder, {
+                    exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
+                    stdout: "npx checksync -u a.js b.js",
+                }),
+                await check("npx checksync -u", folder, installed),
+                await check("npx checksync", folder, installed),
+                checkOnlyOnePlatform(folder),
+            ]),
 
-            const scope = path.join(folder, "node_modules", "@checksync");
-            const names = fs.existsSync(scope) ? fs.readdirSync(scope) : [];
-            const onlyOne = names.length === 1 && names[0] === PLATFORM;
-            failed ||= !onlyOne;
-            console.log(
-                `${onlyOne ? "✅" : "❌"} installed for: ${names.join(", ") || "nothing"}`,
-            );
-        });
+            await inNewProject(
+                "With npx, without installing",
+                async (folder) => [
+                    await check(
+                        "npx --yes checksync --version",
+                        folder,
+                        showsVersion,
+                    ),
+                ],
+            ),
 
-        await inNewProject("With npx, without installing", (folder) =>
-            check("npx --yes checksync --version", folder, showsVersion),
-        );
+            await inNewProject("With pnpm", async (folder) => [
+                await check("pnpm add checksync", folder, installed),
+                await check("pnpm checksync --version", folder, showsVersion),
+                await check("pnpm checksync", folder, {
+                    exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
+                    stdout: "pnpm checksync -u a.js b.js",
+                }),
+            ]),
 
-        await inNewProject("With pnpm", async (folder) => {
-            await check("pnpm add checksync", folder, installed);
-            await check("pnpm checksync --version", folder, showsVersion);
-            await check("pnpm checksync", folder, {
-                exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
-                stdout: "pnpm checksync -u a.js b.js",
-            });
-        });
-
-        await inNewProject("Without optional packages", async (folder) => {
-            await check(
-                "npm install checksync --no-audit --omit=optional",
-                folder,
-                installed,
-            );
-            await check("npx checksync", folder, {
-                exitCode: ExitCode.CATASTROPHIC,
-                stderr: `@checksync/${PLATFORM}`,
-            });
-        });
+            await inNewProject("Without optional packages", async (folder) => [
+                await check(
+                    "npm install checksync --no-audit --omit=optional",
+                    folder,
+                    installed,
+                ),
+                await check("npx checksync", folder, {
+                    exitCode: ExitCode.CATASTROPHIC,
+                    stderr: `@checksync/${PLATFORM}`,
+                }),
+            ]),
+        ];
+        return results.every(Boolean);
     } finally {
         server.close();
         for (const folder of folders) {
             fs.rmSync(folder, {recursive: true, force: true, maxRetries: 5});
         }
     }
-    return !failed;
 };
 
 const [tarballs, expectedPlatform = PLATFORM] = process.argv.slice(2);
