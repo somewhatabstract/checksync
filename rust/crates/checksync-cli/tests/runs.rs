@@ -3,6 +3,7 @@
 use std::fs;
 use std::process::Command;
 
+use checksync_core::VERSION;
 use tempfile::TempDir;
 
 /// Creates a checksync root holding `a.js` and `b.js`, whose tags point at each other.
@@ -93,7 +94,7 @@ fn starts_standard_error_with_the_running_version() {
     assert!(
         String::from_utf8(output.stderr)
             .unwrap()
-            .starts_with(concat!("checksync ", env!("CARGO_PKG_VERSION"), " ("))
+            .starts_with(&format!("checksync {VERSION} ("))
     );
 }
 

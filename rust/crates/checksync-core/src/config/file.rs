@@ -5,12 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::schema::check_config;
 use crate::migration::{MigrationConfig, MigrationOptions};
 use crate::output::Log;
-use crate::release::VERSION;
 
 /// The settings a configuration file gives, each `None` when it isn't given.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -93,11 +92,11 @@ impl ConfigFile {
                 .map_err(|error| vec![format!("Could not read the file: {error}")])?;
             let json: Value = serde_json::from_str(&text)
                 .map_err(|error| vec![format!("Could not parse the JSON: {error}")])?;
-            if !json.is_object() {
+            let Value::Object(settings) = json else {
                 return Err(vec!["The configuration must be a JSON object".to_owned()]);
-            }
+            };
             log.verbose(&|| Some("Validating configuration".to_owned()));
-            let json = without_empty_schema_details(json);
+            let json = Value::Object(without_empty_schema_details(settings));
             check_config(&json).map_err(|failure| vec![failure.to_string()])?;
             let raw: RawConfig =
                 serde_json::from_value(json).expect("a configuration that follows the schema");
@@ -136,19 +135,14 @@ impl ConfigFile {
     }
 }
 
-/// Returns a configuration with a `$schema` or `$schemaVersion` that's
-/// `null`, `false`, `0` or empty replaced by one that's valid, since an empty
-/// value of either means it isn't given.
-fn without_empty_schema_details(mut config: Value) -> Value {
-    for (key, valid) in [
-        ("$schema", "checksync.schema.json"),
-        ("$schemaVersion", VERSION),
-    ] {
-        if let Some(value) = config.get_mut(key).filter(|value| is_empty(value)) {
-            *value = Value::from(valid);
-        }
-    }
-    config
+/// Returns a configuration's settings without a `$schema` or `$schemaVersion` that's
+/// `null`, `false`, `0` or empty, since an empty value of either means it
+/// isn't given.
+fn without_empty_schema_details(mut settings: Map<String, Value>) -> Map<String, Value> {
+    settings.retain(|key, value| {
+        !(matches!(key.as_str(), "$schema" | "$schemaVersion") && is_empty(value))
+    });
+    settings
 }
 
 /// Returns whether a JSON value is `null`, `false`, zero or an empty string.
