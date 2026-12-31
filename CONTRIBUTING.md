@@ -104,6 +104,6 @@ Releases use [changesets][1]. When a PR is merged, a release PR is created or up
 
 You can do the first step without a release, by running the "Trial install" workflow from the Actions tab.
 
-If a release fails, look at the cause, then re-run it from its page on GitHub, which allows that for 30 days. "Re-run failed jobs" is quicker, as it keeps what's done, but "Re-run all jobs" works too. Either one carries on with whatever is missing.
+If a release fails, look at the cause, then re-run it from its page on GitHub, which allows that for 30 days. "Re-run failed jobs" is quicker, as it keeps what's done, but "Re-run all jobs" works too. Either one publishes the packages that aren't on npm yet, and creates the GitHub release if there isn't one.
 
 [1]:https://github.com/changesets/changesets/blob/main/README.md#documentation

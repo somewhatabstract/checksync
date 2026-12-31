@@ -16,8 +16,9 @@ on:
 #
 # A push with neither, such as one with only empty changesets, does nothing.
 #
-# If a release fails part of the way, re-run it. It carries on with whatever is
-# missing.
+# If a release fails part of the way, re-run it. It publishes the
+# packages that aren't on npm yet, and creates the GitHub release if there isn't
+# one.
 #
 # npm trusts this workflow by its file name, so renaming it stops us from
 # publishing.
