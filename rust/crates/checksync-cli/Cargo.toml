@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 checksync-core = { path = "../checksync-core" }
 indexmap = "2"
+terminal_size = "0.4.4"
 
 # Only the static Linux build needs another allocator.
 [target.'cfg(target_env = "musl")'.dependencies]

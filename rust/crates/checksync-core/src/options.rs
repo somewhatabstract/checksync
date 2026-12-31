@@ -48,6 +48,8 @@ pub struct Options {
     /// A relative path is relative to the working folder. With `json`, the
     /// cache is written to the standard output instead.
     pub(crate) output_cache: Option<PathBuf>,
+    /// Whether the configuration file has a crab in it.
+    pub(crate) crab: bool,
 }
 
 /// Whether a run fixes the tags of files whose problems can all be fixed.
@@ -88,6 +90,7 @@ impl Options {
             json: false,
             auto_fix: AutoFix::Off,
             output_cache: None,
+            crab: false,
         }
     }
 
@@ -244,6 +247,7 @@ mod tests {
                 json: false,
                 auto_fix: AutoFix::Off,
                 output_cache: None,
+                crab: false,
             }
         );
     }

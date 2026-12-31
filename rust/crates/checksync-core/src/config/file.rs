@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::schema::check_config;
+use crate::crab::has_crab;
 use crate::migration::{MigrationConfig, MigrationOptions};
 use crate::output::Log;
 
@@ -36,6 +37,8 @@ pub(crate) struct ConfigFile {
     pub dry_run: Option<bool>,
     /// The migration to suggest for tags whose targets it matches.
     pub migration: Option<MigrationOptions>,
+    /// Whether the file has a crab anywhere in it.
+    pub crab: bool,
 }
 
 /// A configuration file's settings as its JSON gives them.
@@ -120,6 +123,7 @@ impl ConfigFile {
                 auto_fix: raw.auto_fix,
                 dry_run: raw.dry_run,
                 migration,
+                crab: has_crab(&text),
             })
         };
         read(log).map_err(|problems| {

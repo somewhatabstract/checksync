@@ -29,6 +29,7 @@ fn options() -> Options {
         json: false,
         auto_fix: AutoFix::Off,
         output_cache: None,
+        crab: false,
     }
 }
 

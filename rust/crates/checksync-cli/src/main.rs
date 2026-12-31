@@ -2,6 +2,7 @@
 
 mod args;
 mod color;
+mod crab;
 mod github;
 mod help;
 mod launch;
@@ -10,6 +11,7 @@ mod platform;
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use checksync_core::{
     ExitCode, Format, GivenOptions, Log, Logger, VERSION, enter_folder, resolve_options,
@@ -17,6 +19,7 @@ use checksync_core::{
 
 use args::{Args, parse_args};
 use color::use_color;
+use crab::{Beach, CrabLog, Gait, crab_can_walk};
 use github::annotation_workspace;
 use help::help_text;
 use launch::{PackageManagerEnv, package_command};
@@ -41,6 +44,21 @@ fn main() -> std::process::ExitCode {
         std::env::var_os("GITHUB_ACTIONS").as_deref(),
         std::env::var_os("GITHUB_WORKSPACE").as_deref(),
     );
+    let beach = crab_can_walk(
+        io::stderr().is_terminal(),
+        std::env::var_os("TERM").as_deref(),
+        std::env::var_os("GITHUB_ACTIONS").as_deref(),
+    )
+    .then(|| Beach {
+        sand: Box::new(io::stderr()),
+        width: terminal_size::terminal_size_of(io::stderr())
+            .map_or(80, |(width, _)| width.0.into()),
+        gait: if std::env::var_os("CRAB").is_some_and(|gait| gait == "sprint") {
+            Gait::Sprint
+        } else {
+            Gait::Stroll
+        },
+    });
     run(
         std::env::args_os(),
         &PackageManagerEnv {
@@ -50,8 +68,10 @@ fn main() -> std::process::ExitCode {
         std::env::current_dir(),
         color,
         annotate_from,
+        beach,
         io::stdout().lock(),
-        io::stderr().lock(),
+        // Not locked, since a crab may write to it too.
+        io::stderr(),
     )
     .into()
 }
@@ -83,9 +103,11 @@ fn run(
     cwd: io::Result<PathBuf>,
     color: bool,
     annotate_from: Option<PathBuf>,
+    beach: Option<Beach>,
     out: impl Write,
     mut err: impl Write,
 ) -> ExitCode {
+    let started = Instant::now();
     let mut args = args.into_iter();
     let launched_as = PathBuf::from(args.next().unwrap_or_else(|| "checksync".into()));
     let launched_as = match package_command(&launched_as, env) {
@@ -108,8 +130,10 @@ fn run(
     if let Some(workspace) = annotate_from {
         log = log.annotating(workspace);
     }
+    let mut log = CrabLog::new(log, started, beach);
     let code = run_parsed(parsed, cwd, &launched_as, &mut log);
     log.verbose(&|| Some(format!("Exiting with code {}: {}", code as u8, code.name())));
+    log.finish();
     code
 }
 

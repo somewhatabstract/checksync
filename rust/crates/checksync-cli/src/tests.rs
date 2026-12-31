@@ -47,6 +47,7 @@ fn run_annotating(
         cwd,
         false,
         annotate_from,
+        None,
         &mut out,
         &mut err,
     );

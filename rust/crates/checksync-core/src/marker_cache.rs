@@ -21,6 +21,7 @@ use std::path::{Path, PathBuf};
 use indexmap::IndexMap;
 use rayon::prelude::*;
 
+use crate::crab::has_crab;
 use crate::errors::ErrorDetails;
 use crate::file_threads::on_file_threads;
 use crate::marker_parser::TagPatterns;
@@ -108,6 +109,15 @@ impl MarkerCache {
         self.entries
             .iter()
             .map(|(path, entry)| (path.as_path(), self.info(*entry)))
+    }
+
+    /// Returns whether any marker's id has a crab in it.
+    #[must_use]
+    pub(crate) fn has_crab(&self) -> bool {
+        self.contents
+            .iter()
+            .flat_map(|contents| contents.markers.keys())
+            .any(|id| has_crab(id))
     }
 
     fn info(&self, entry: Entry) -> FileInfo<'_> {
@@ -248,6 +258,7 @@ mod tests {
             json: false,
             auto_fix: AutoFix::Off,
             output_cache: None,
+            crab: false,
         }
     }
 

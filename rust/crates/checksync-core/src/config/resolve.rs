@@ -169,6 +169,7 @@ pub fn resolve_options(
     let options = Options {
         include_globs,
         migration,
+        crab: config.crab,
         ..options
     };
     Ok((options, run_folder))

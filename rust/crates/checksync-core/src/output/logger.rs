@@ -40,6 +40,11 @@ pub trait Log {
     /// This is written as well as the message about the problem, not instead
     /// of it.
     fn annotate(&mut self, annotation: &Annotation<'_>);
+
+    /// Lets a crab out, if there's somewhere for it to walk.
+    ///
+    /// Letting it out again changes nothing. By default, there's nowhere.
+    fn release_crab(&mut self) {}
 }
 
 /// Writes messages to a standard output and a standard error.
