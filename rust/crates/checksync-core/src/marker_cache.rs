@@ -286,6 +286,32 @@ mod tests {
     const TAGGED_B: &str = "// sync-start:x a.js\ncontent\n// sync-end:x\n";
 
     #[test]
+    fn spots_a_crab_in_a_marker_id() {
+        // Arrange
+        let tagged = "// sync-start:my-🦀 a.js\ncontent\n// sync-end:my-🦀\n";
+        let (_dir, root) = root(&[("a.js", ""), ("b.js", tagged)]);
+
+        // Act
+        let cache = MarkerCache::from_files(&options(), &[root.join("a.js"), root.join("b.js")]);
+
+        // Assert
+        assert!(cache.has_crab());
+    }
+
+    #[test]
+    fn spots_no_crab_outside_marker_ids() {
+        // Arrange
+        let tagged = "// sync-start:x a.js\n🦀\n// sync-end:x\n";
+        let (_dir, root) = root(&[("a.js", ""), ("b.js", tagged)]);
+
+        // Act
+        let cache = MarkerCache::from_files(&options(), &[root.join("a.js"), root.join("b.js")]);
+
+        // Assert
+        assert!(!cache.has_crab());
+    }
+
+    #[test]
     fn adds_each_file_in_the_order_given() {
         // Arrange
         let (_dir, root) = root(&[("a.js", ""), ("b.js", "")]);

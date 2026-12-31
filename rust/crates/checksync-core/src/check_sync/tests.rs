@@ -387,3 +387,20 @@ fn fails_when_the_cache_cannot_be_written() {
         )
     );
 }
+
+#[test]
+fn checks_as_usual_when_a_crab_has_nowhere_to_walk() {
+    // Arrange
+    let tagged = "// sync-start:🦀 1 https://example.com\ncontent\n// sync-end:🦀\n";
+    let (_dir, cwd) = folder(&[("package.json", "{}"), ("a.js", tagged)]);
+    let options = Options {
+        crab: true,
+        ..options(&["*.js"])
+    };
+
+    // Act
+    let (_, code) = run(&options, &cwd);
+
+    // Assert
+    assert_eq!(code, ExitCode::DesynchronizedBlocks);
+}

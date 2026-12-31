@@ -2,102 +2,250 @@
 
 use std::time::Duration;
 
+/// A crab.
 const CRAB: &str = "🦀";
+
 /// How many columns a crab takes up.
 const CRAB_WIDTH: usize = 2;
+
 /// The dust a scurrying crab kicks up behind it.
 const DUST: &str = "--=";
-/// How long the crab takes to walk from one side to the other.
-const CROSSING: Duration = Duration::from_millis(3000);
 
-/// How a crab walks, and how it leaves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Gait {
-    /// Leaves as soon as the run is done, as quickly as the run was.
-    Sprint,
-    /// Finishes its walk, notices that the run is done, and scurries off.
-    Stroll,
-}
+/// What a crab shows beside it when it notices that it's time to go.
+const STARTLED: &str = " !";
 
-/// A crab's walk, from side to side until it leaves.
+/// A crab's walk along a line, from side to side until it's time to go.
+///
+/// Then, once it has walked far enough to be seen, the crab stops, startled,
+/// and scurries off the right-hand side. Times are measured from when the
+/// crab came out.
 #[derive(Debug)]
-pub(crate) struct Walk {
+pub(super) struct Walk {
+    /// How many columns wide the line is.
     width: usize,
-    gait: Gait,
-    /// How long the run took, once it's done.
-    run_time: Option<Duration>,
-    exit: Option<Exit>,
-}
-
-/// How a crab leaves.
-#[derive(Debug, Clone, Copy)]
-struct Exit {
-    startled_at: Duration,
-    dash_at: Duration,
-    gone_at: Duration,
+    /// How long the crab takes to walk from one side to the other.
+    crossing: Duration,
+    /// When the crab notices that it's time to go, once it is.
+    startled_at: Option<Duration>,
 }
 
 impl Walk {
-    pub(crate) fn new(width: usize, gait: Gait) -> Self {
-        Self { width, gait, run_time: None, exit: None }
-    }
-
-    /// Tells the crab that the run is done, after `run_time`.
-    pub(crate) fn leave(&mut self, run_time: Duration) {
-        self.run_time = Some(run_time);
-    }
-
-    /// Returns what the crab's line looks like after walking for `time`, or `None` once it's gone.
-    pub(crate) fn line_at(&mut self, time: Duration) -> Option<String> {
-        if self.exit.is_none() && let Some(run_time) = self.run_time {
-            let ms = Duration::from_millis;
-            let (startled_at, dash_at, dash) = match self.gait {
-                Gait::Sprint => (time, time, run_time.clamp(ms(200), ms(1500))),
-                Gait::Stroll => {
-                    let at = time.max(ms(1700));
-                    (at, at + ms(450), ms(350))
-                }
-            };
-            self.exit = Some(Exit { startled_at, dash_at, gone_at: dash_at + dash });
+    /// Creates a walk along a line of `width` columns, which the crab takes
+    /// `crossing` to cross.
+    pub(super) fn new(width: usize, crossing: Duration) -> Self {
+        Self {
+            width,
+            crossing,
+            startled_at: None,
         }
-        let Some(exit) = self.exit else {
-            return Some(self.crab(self.column_at(time), "", ""));
+    }
+
+    /// Tells the crab, at `time`, that it's time to go.
+    pub(super) fn leave(&mut self, time: Duration) {
+        self.startled_at = Some(time.max(self.crossing * 3 / 5));
+    }
+
+    /// Returns what the crab's line looks like at `time`, or `None` once the
+    /// crab is gone.
+    pub(super) fn line_at(&self, time: Duration) -> Option<String> {
+        let Some(startled_at) = self.startled_at.filter(|at| time >= *at) else {
+            return Some(self.line(self.column_at(time), "", ""));
         };
-        let from = self.column_at(exit.startled_at.min(time));
-        if time < exit.startled_at {
-            Some(self.crab(from, "", ""))
-        } else if time < exit.dash_at {
-            Some(self.crab(from, "", " !"))
-        } else if time < exit.gone_at {
-            let share = (time - exit.dash_at).as_secs_f64()
-                / (exit.gone_at - exit.dash_at).as_secs_f64();
-            let to_go = (self.width - from) as f64 * share;
-            Some(self.crab(from + to_go as usize, DUST, ""))
-        } else {
-            None
+        let column = self.column_at(startled_at);
+        let dash_at = startled_at + self.crossing * 3 / 20;
+        if time < dash_at {
+            return Some(self.line(column, "", STARTLED));
         }
+        let dash = self.crossing / 8;
+        let dashed = time.saturating_sub(dash_at);
+        (dashed < dash).then(|| {
+            let column = column + portion(self.width - column, dashed, dash);
+            self.line(column, DUST, "")
+        })
     }
 
+    /// Returns the column a walking crab has reached at `time`.
     fn column_at(&self, time: Duration) -> usize {
-        let span = self.width.saturating_sub(CRAB_WIDTH) as f64;
-        let crossings = time.as_secs_f64() / CROSSING.as_secs_f64() % 2.0;
-        (span * (1.0 - (1.0 - crossings).abs())) as usize
+        let there_and_back = self.crossing.as_nanos() * 2;
+        let walked = Duration::from_nanos_u128(time.as_nanos() % there_and_back);
+        let from_left = walked.min((self.crossing * 2).saturating_sub(walked));
+        portion(
+            self.width.saturating_sub(CRAB_WIDTH),
+            from_left,
+            self.crossing,
+        )
     }
 
-    fn crab(&self, column: usize, dust: &str, after: &str) -> String {
-        let dust = &dust[dust.len().saturating_sub(column)..];
-        let mut line = " ".repeat(column - dust.len()) + dust;
-        if column + CRAB_WIDTH <= self.width {
-            line += CRAB;
-        }
-        if column + CRAB_WIDTH + after.len() <= self.width {
-            line += after;
+    /// Returns a line with a crab at `column`, `behind` on its left and
+    /// `beside` on its right.
+    ///
+    /// Whatever doesn't fit on the line is left out, so that it never wraps.
+    fn line(&self, column: usize, behind: &str, beside: &str) -> String {
+        let behind = &behind[behind.len().saturating_sub(column)..];
+        let mut line = format!("{behind:>column$}");
+        let mut end = column;
+        for (text, width) in [(CRAB, CRAB_WIDTH), (beside, beside.len())] {
+            end += width;
+            if end <= self.width {
+                line += text;
+            }
         }
         line
     }
 }
 
+/// Returns the part of `columns` that `time` is of `whole`, rounded down.
+///
+/// `time` is at most `whole`, so the result is at most `columns`.
+fn portion(columns: usize, time: Duration, whole: Duration) -> usize {
+    let portion = columns as u128 * time.as_nanos() / whole.as_nanos();
+    usize::try_from(portion).unwrap_or(columns)
+}
+
 /// Returns how many columns a line takes up.
-pub(crate) fn columns(line: &str) -> usize {
-    line.chars().map(|c| if c == '🦀' { CRAB_WIDTH } else { 1 }).sum()
+pub(super) fn columns(line: &str) -> usize {
+    let crabs = line.matches(CRAB).count();
+    line.chars().count() + crabs * (CRAB_WIDTH - 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use rstest::rstest;
+
+    use super::{Walk, columns};
+
+    /// Returns the time `ms` milliseconds after the crab comes out.
+    fn at(ms: u64) -> Duration {
+        Duration::from_millis(ms)
+    }
+
+    /// Creates a walk along 12 columns, so that the crab's left edge moves
+    /// 10 columns, one every 100 milliseconds.
+    fn walk() -> Walk {
+        Walk::new(12, at(1000))
+    }
+
+    #[rstest]
+    #[case::at_the_start(0, "🦀")]
+    #[case::on_its_way(350, "   🦀")]
+    #[case::at_the_far_side(1000, "          🦀")]
+    #[case::on_its_way_back(1300, "       🦀")]
+    #[case::setting_off_again(2200, "  🦀")]
+    fn walks_from_side_to_side(#[case] time: u64, #[case] expected: &str) {
+        // Arrange
+        let walk = walk();
+
+        // Act
+        let line = walk.line_at(at(time));
+
+        // Assert
+        assert_eq!(line.as_deref(), Some(expected));
+    }
+
+    #[test]
+    fn keeps_walking_after_a_short_run_so_that_it_is_seen() {
+        // Arrange
+        let mut walk = walk();
+        walk.leave(at(10));
+
+        // Act
+        let line = walk.line_at(at(500));
+
+        // Assert
+        assert_eq!(line.as_deref(), Some("     🦀"));
+    }
+
+    #[test]
+    fn is_startled_when_it_is_time_to_go() {
+        // Arrange
+        let mut walk = walk();
+        walk.leave(at(1700));
+
+        // Act
+        let line = walk.line_at(at(1700));
+
+        // Assert
+        assert_eq!(line.as_deref(), Some("   🦀 !"));
+    }
+
+    #[rstest]
+    #[case::setting_off(1850, "--=🦀")]
+    #[case::most_of_the_way(1920, "     --=🦀")]
+    #[case::leaving(1970, "        --=")]
+    fn scurries_off_to_the_right(#[case] time: u64, #[case] expected: &str) {
+        // Arrange
+        let mut walk = walk();
+        walk.leave(at(1700));
+
+        // Act
+        let line = walk.line_at(at(time));
+
+        // Assert
+        assert_eq!(line.as_deref(), Some(expected));
+    }
+
+    #[test]
+    fn is_gone_after_scurrying_off() {
+        // Arrange
+        let mut walk = walk();
+        walk.leave(at(1700));
+
+        // Act
+        let line = walk.line_at(at(1975));
+
+        // Assert
+        assert_eq!(line, None);
+    }
+
+    #[test]
+    fn kicks_up_no_dust_beyond_the_start_of_the_line() {
+        // Arrange
+        let mut walk = walk();
+        walk.leave(at(1900));
+
+        // Act
+        let line = walk.line_at(at(2050));
+
+        // Assert
+        assert_eq!(line.as_deref(), Some("=🦀"));
+    }
+
+    #[test]
+    fn leaves_out_what_does_not_fit_beside_it() {
+        // Arrange
+        let mut walk = walk();
+        walk.leave(at(1000));
+
+        // Act
+        let line = walk.line_at(at(1000));
+
+        // Assert
+        assert_eq!(line.as_deref(), Some("          🦀"));
+    }
+
+    #[test]
+    fn stays_off_a_line_too_narrow_for_it() {
+        // Arrange
+        let walk = Walk::new(1, at(1000));
+
+        // Act
+        let line = walk.line_at(at(500));
+
+        // Assert
+        assert_eq!(line.as_deref(), Some(""));
+    }
+
+    #[test]
+    fn counts_a_crab_as_two_columns() {
+        // Arrange
+        let line = " 🦀 !";
+
+        // Act
+        let result = columns(line);
+
+        // Assert
+        assert_eq!(result, 5);
+    }
 }

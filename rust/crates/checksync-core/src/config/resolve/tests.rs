@@ -544,3 +544,15 @@ fn escapes_glob_characters_in_the_starting_folder() {
 }
 
 mod root;
+
+#[test]
+fn keeps_the_configuration_files_crab() {
+    // Arrange
+    let (_dir, cwd) = folder(&[(".checksyncrc", r#"{"$comment": "🦀"}"#)]);
+
+    // Act
+    let result = options(GivenOptions::default(), &cwd);
+
+    // Assert
+    assert!(result.crab);
+}
