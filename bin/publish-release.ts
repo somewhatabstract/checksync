@@ -14,7 +14,8 @@
  * waits until npm offers those before it goes on. Otherwise people could get a
  * checksync whose binary npm is still scanning.
  *
- * It's safe to run again after a failure: it goes on with what's missing.
+ * It's safe to run again after a failure: it publishes only the
+ * packages that aren't on npm yet.
  */
 
 import {execFileSync} from "child_process";

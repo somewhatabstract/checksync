@@ -17,8 +17,9 @@ on:
 # A push with neither, such as one with only empty changesets, does nothing.
 #
 # If publishing fails part of the way, use "Re-run failed jobs" on that run,
-# not "Re-run all jobs". It carries on with whatever is missing.
-# CONTRIBUTING.md has more about this.
+# not "Re-run all jobs". It publishes the packages that aren't on npm yet, and
+# creates the GitHub release if there isn't one. CONTRIBUTING.md has more about
+# this.
 #
 # npm trusts this workflow by its file name, so renaming it stops us from
 # publishing.
