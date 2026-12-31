@@ -1,5 +1,5 @@
 {
-    "$schema": "./src/checksync.schema.json",
+    "$schema": "./rust/crates/checksync-core/checksync.schema.json",
     "$comment": "This is the config file for our integration tests. By not specifying it directly, we also test configuration file discovery.",
     "autoFix": false,
     "comments": [

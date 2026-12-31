@@ -43,26 +43,6 @@ pub(crate) enum ErrorCode {
 }
 
 impl ErrorCode {
-    /// Every error code, in the order of checksync's published list.
-    #[cfg(test)]
-    pub(crate) const ALL: [Self; 15] = [
-        Self::CouldNotParse,
-        Self::MalformedStartTag,
-        Self::MalformedEndTag,
-        Self::EndTagWithoutStartTag,
-        Self::EmptyMarker,
-        Self::DuplicateMarker,
-        Self::StartTagWithoutEndTag,
-        Self::MismatchedChecksum,
-        Self::DuplicateTarget,
-        Self::StartTagAfterContent,
-        Self::FileDoesNotExist,
-        Self::NoReturnTag,
-        Self::SelfTargeting,
-        Self::DifferentCommentSyntax,
-        Self::PendingMigration,
-    ];
-
     /// Returns the code as it appears in checksync's output.
     #[must_use]
     pub(crate) fn as_str(self) -> &'static str {
@@ -197,4 +177,39 @@ pub(crate) struct ErrorDetails {
     /// How to fix the error, if it can be fixed automatically.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix: Option<FixAction>,
+}
+
+#[cfg(test)]
+mod tests {
+    use rstest::rstest;
+
+    use super::ErrorCode;
+
+    // Tools that read checksync's JSON depend on these.
+    #[rstest]
+    #[case::could_not_parse(ErrorCode::CouldNotParse, "could-not-parse")]
+    #[case::malformed_start_tag(ErrorCode::MalformedStartTag, "malformed-start-tag")]
+    #[case::malformed_end_tag(ErrorCode::MalformedEndTag, "malformed-end-tag")]
+    #[case::end_tag_without_start_tag(
+        ErrorCode::EndTagWithoutStartTag,
+        "end-tag-without-start-tag"
+    )]
+    #[case::empty_marker(ErrorCode::EmptyMarker, "empty-marker")]
+    #[case::duplicate_marker(ErrorCode::DuplicateMarker, "duplicate-marker")]
+    #[case::start_tag_without_end_tag(ErrorCode::StartTagWithoutEndTag, "start-tag-witout-end-tag")]
+    #[case::mismatched_checksum(ErrorCode::MismatchedChecksum, "mismatched-checksum")]
+    #[case::duplicate_target(ErrorCode::DuplicateTarget, "duplicate-target")]
+    #[case::start_tag_after_content(ErrorCode::StartTagAfterContent, "start-tag-after-content")]
+    #[case::file_does_not_exist(ErrorCode::FileDoesNotExist, "file-does-not-exist")]
+    #[case::no_return_tag(ErrorCode::NoReturnTag, "no-return-tag")]
+    #[case::self_targeting(ErrorCode::SelfTargeting, "self-targeting")]
+    #[case::different_comment_syntax(ErrorCode::DifferentCommentSyntax, "different-comment-syntax")]
+    #[case::pending_migration(ErrorCode::PendingMigration, "pending-migration")]
+    fn writes_each_code_as_published(#[case] code: ErrorCode, #[case] expected: &str) {
+        // Act
+        let result = code.as_str();
+
+        // Assert
+        assert_eq!(result, expected);
+    }
 }

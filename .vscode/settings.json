@@ -4,9 +4,10 @@
         {
             "fileMatch": [
                 "**/.checksyncrc",
-                "**/.checksyncrc.json"
+                "**/.checksyncrc.json",
+                "**/checksync.json"
             ],
-            "url": "./src/checksync.schema.json"
+            "url": "./rust/crates/checksync-core/checksync.schema.json"
         }
     ],
     "typescript.tsdk": "node_modules/typescript/lib",
