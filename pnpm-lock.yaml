@@ -213,11 +213,11 @@ importers:
         specifier: ^3.1.2
         version: 3.2.2(eslint@9.39.2(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
       '@rstest/core':
-        specifier: ^1.0.2
-        version: 1.0.2
+        specifier: ^1.0.0
+        version: 1.0.0
       '@rstest/coverage-istanbul':
-        specifier: ^1.0.2
-        version: 1.0.2(@rstest/core@1.0.2)(supports-color@7.2.0)
+        specifier: ^1.0.0
+        version: 1.0.0(@rstest/core@1.0.0)(supports-color@7.2.0)
       '@swc-node/register':
         specifier: ^1.10.9
         version: 1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.17)(supports-color@7.2.0)(typescript@5.9.3)
@@ -988,8 +988,8 @@ packages:
       '@swc/helpers':
         optional: true
 
-  '@rstest/core@1.0.2':
-    resolution: {integrity: sha512-S7B4S3eRWiMD+hTwirf3P7/q5/Uid1i8/IN0NxhmhcuiuCIS+T6qE3mBnMOLnuU6LhySEXNteJq4aSb9WVzeWQ==}
+  '@rstest/core@1.0.0':
+    resolution: {integrity: sha512-XsTVOyENK1PWZ+SyMk7zCAQx/2PlN6rx8hKT5skwIUiaMqIJsO7lxvY8RrXfvJUDhFvy4irT2TLY4P8WPQj9Gg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -1001,8 +1001,8 @@ packages:
       jsdom:
         optional: true
 
-  '@rstest/coverage-istanbul@1.0.2':
-    resolution: {integrity: sha512-L7MyqJzHqAta6kIex6HUTPjRMxEDpCPj4xB+jOJJEoGSyXVklX1xL2XSZ+6qGTCNNjDHjd33qu5C2RM4C9dk+A==}
+  '@rstest/coverage-istanbul@1.0.0':
+    resolution: {integrity: sha512-HaUXD7XD01+OAWXm393XJd8PDCpX4xtjbcz/3MyduK3386cnN5DEkhn8Xg8KydU20rkLlRCjZRQISOqSEzeMdg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       '@rstest/core': ^1.0.0
@@ -3412,7 +3412,7 @@ snapshots:
     optionalDependencies:
       '@swc/helpers': 0.5.24
 
-  '@rstest/core@1.0.2':
+  '@rstest/core@1.0.0':
     dependencies:
       '@rsbuild/core': 2.4.0
       '@types/chai': 5.2.3
@@ -3421,9 +3421,9 @@ snapshots:
       - '@module-federation/runtime-tools'
       - core-js
 
-  '@rstest/coverage-istanbul@1.0.2(@rstest/core@1.0.2)(supports-color@7.2.0)':
+  '@rstest/coverage-istanbul@1.0.0(@rstest/core@1.0.0)(supports-color@7.2.0)':
     dependencies:
-      '@rstest/core': 1.0.2
+      '@rstest/core': 1.0.0
       '@types/istanbul-lib-coverage': 2.0.6
       istanbul-lib-coverage: 3.2.2
       istanbul-lib-report: 3.0.1
