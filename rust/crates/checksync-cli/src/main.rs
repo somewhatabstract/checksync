@@ -1,6 +1,7 @@
 //! The checksync command-line tool.
 
 mod args;
+mod ci;
 mod color;
 mod crab;
 mod github;
@@ -13,11 +14,12 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use checksync_core::{
-    ExitCode, Format, GivenOptions, Log, Logger, VERSION, enter_folder, resolve_options,
+    ExitCode, Format, GivenOptions, Log, Logger, Progress, VERSION, enter_folder, resolve_options,
 };
 use terminal_size::terminal_size_of;
 
 use args::{Args, parse_args};
+use ci::is_ci;
 use color::use_color;
 use crab::{Beach, CrabLog};
 use github::annotation_workspace;
@@ -49,6 +51,8 @@ fn main() -> std::process::ExitCode {
         || terminal_size_of(io::stderr()),
         io::stdout().is_terminal(),
         std::env::var_os("TERM").as_deref(),
+    );
+    let in_ci = is_ci(
         std::env::var_os("CI").as_deref(),
         std::env::var_os("GITHUB_ACTIONS").as_deref(),
     );
@@ -61,6 +65,7 @@ fn main() -> std::process::ExitCode {
         std::env::current_dir(),
         color,
         annotate_from,
+        in_ci,
         beach,
         io::stdout().lock(),
         // Not locked, since the crab writes to it too.
@@ -86,7 +91,8 @@ fn main() -> std::process::ExitCode {
 /// resolved settings are written, as the JSON of a configuration file, and
 /// `--verbose` is ignored. Otherwise, with `--verbose`, the exit code is
 /// written last. Progress is shown on `beach`, if there is one, and it's gone
-/// by the time this returns.
+/// by the time this returns. When `in_ci` is `true`, no progress is shown,
+/// whatever the settings ask for, since a CI log would keep every drawing.
 ///
 /// The running version and platform are written to `err` before anything
 /// else, even when the command line is wrong, since a stale binary that
@@ -101,6 +107,7 @@ fn run(
     cwd: io::Result<PathBuf>,
     color: bool,
     annotate_from: Option<PathBuf>,
+    in_ci: bool,
     beach: Option<Beach>,
     out: impl Write,
     mut err: impl Write,
@@ -128,7 +135,7 @@ fn run(
         log = log.annotating(workspace);
     }
     let mut log = CrabLog::new(log, beach);
-    let code = run_parsed(parsed, cwd, &launched_as, &mut log);
+    let code = run_parsed(parsed, cwd, &launched_as, in_ci, &mut log);
     log.verbose(&|| Some(format!("Exiting with code {}: {}", code as u8, code.name())));
     log.finish();
     code
@@ -140,11 +147,13 @@ fn run(
 /// `cwd` is the working folder, or the error from reading it, and
 /// `launched_as` is the path checksync was started from, or the command that a
 /// package manager runs it with. With `--cwd`, the run starts in the folder it
-/// names instead, relative to `cwd`.
+/// names instead, relative to `cwd`. When `in_ci` is `true`, no progress is
+/// shown, though printed settings still give the progress they ask for.
 fn run_parsed(
     parsed: Args,
     cwd: io::Result<PathBuf>,
     launched_as: &Path,
+    in_ci: bool,
     log: &mut dyn Log,
 ) -> ExitCode {
     if parsed.version {
@@ -194,6 +203,11 @@ fn run_parsed(
         log.log(&options.to_config_json(&run_folder));
         return ExitCode::Success;
     }
+    let options = if in_ci {
+        options.with_progress(Progress::None)
+    } else {
+        options
+    };
     // A path that checksync was started from is relative to the folder it
     // started in, which the run may not be in. A command isn't a path, so it
     // stays as it is.

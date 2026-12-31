@@ -49,6 +49,7 @@ fn run_annotating(
         cwd,
         false,
         annotate_from,
+        false,
         None,
         &mut out,
         &mut err,
@@ -793,6 +794,11 @@ fn makes_tag_paths_relative_to_the_root_folder_of_the_configuration_file() {
 
 /// Runs the command line `args` in `cwd` with room for a crab, and returns what's drawn there.
 fn crab_line(args: &[&str], cwd: PathBuf) -> String {
+    crab_line_in(false, args, cwd)
+}
+
+/// Does what [`crab_line`] does, in CI when `in_ci` is `true`.
+fn crab_line_in(in_ci: bool, args: &[&str], cwd: PathBuf) -> String {
     let sand = Shared::default();
     run(
         args.iter().map(OsString::from),
@@ -800,6 +806,7 @@ fn crab_line(args: &[&str], cwd: PathBuf) -> String {
         Ok(cwd),
         false,
         None,
+        in_ci,
         Some(sand.beach()),
         io::sink(),
         io::sink(),
@@ -859,4 +866,41 @@ fn keeps_the_crab_in_when_the_configuration_asks_for_json() {
 
     // Assert
     assert_eq!(drawn, "");
+}
+
+#[test]
+fn keeps_the_crab_in_when_in_ci() {
+    // Arrange
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let drawn = crab_line_in(true, &["checksync", "--progress=🦀"], cwd);
+
+    // Assert
+    assert_eq!(drawn, "");
+}
+
+#[test]
+fn prints_the_progress_asked_for_when_in_ci() {
+    // Arrange
+    let (_dir, cwd) = root(&[]);
+    let mut out = Vec::new();
+    let args = ["checksync", "--print-config", "--progress=🦀"];
+
+    // Act
+    run(
+        args.map(OsString::from),
+        &PackageManagerEnv::default(),
+        Ok(cwd),
+        false,
+        None,
+        true,
+        None,
+        &mut out,
+        io::sink(),
+    );
+
+    // Assert
+    let out = String::from_utf8(out).unwrap();
+    assert!(out.contains(r#""progress": "🦀""#), "{out}");
 }

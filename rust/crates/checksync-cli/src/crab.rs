@@ -36,27 +36,20 @@ impl Beach {
     ///
     /// `size` finds the size of the terminal that `sand` writes to, or
     /// `None` when it isn't a terminal, and `out_is_terminal` says whether
-    /// the standard output is one. `term`, `ci` and `github_actions` are the
-    /// values of the `TERM`, `CI` and `GITHUB_ACTIONS` environment variables,
-    /// if they're set.
+    /// the standard output is one. `term` is the value of the `TERM`
+    /// environment variable, if it's set.
     ///
-    /// A crab needs a terminal that can draw over a line, and stays out of CI,
-    /// where a log would keep every drawing. It also stays away when the
-    /// standard output goes to another program, which could write over it at
-    /// any time, and would wait for it to leave.
+    /// A crab needs a terminal that can draw over a line. It stays away when
+    /// the standard output goes to another program, which could write over it
+    /// at any time, and would wait for it to leave.
     pub(crate) fn find(
         sand: impl Write + Send + 'static,
         size: impl Fn() -> Option<(Width, Height)> + Send + 'static,
         out_is_terminal: bool,
         term: Option<&OsStr>,
-        ci: Option<&OsStr>,
-        github_actions: Option<&OsStr>,
     ) -> Option<Self> {
-        let can_walk = size().is_some()
-            && out_is_terminal
-            && term.is_none_or(|term| term != "dumb")
-            && ci.is_none_or(|value| value.is_empty() || value == "false")
-            && github_actions.is_none_or(|value| value != "true");
+        let can_walk =
+            size().is_some() && out_is_terminal && term.is_none_or(|term| term != "dumb");
         can_walk.then(|| Self {
             sand: Box::new(sand),
             size: Box::new(size),
@@ -344,46 +337,26 @@ pub(crate) mod tests {
         let term = Some(OsStr::new("xterm-256color"));
 
         // Act
-        let beach = Beach::find(
-            io::sink(),
-            || SIZE,
-            true,
-            term,
-            Some(OsStr::new("false")),
-            None,
-        );
+        let beach = Beach::find(io::sink(), || SIZE, true, term);
 
         // Assert
         assert!(beach.is_some());
     }
 
     #[rstest]
-    #[case::outside_a_terminal(None, true, None, None, None)]
-    #[case::when_the_output_goes_elsewhere(SIZE, false, None, None, None)]
-    #[case::in_a_dumb_terminal(SIZE, true, Some("dumb"), None, None)]
-    #[case::in_ci(SIZE, true, None, Some("true"), None)]
-    #[case::in_github_actions(SIZE, true, None, None, Some("true"))]
+    #[case::outside_a_terminal(None, true, None)]
+    #[case::when_the_output_goes_elsewhere(SIZE, false, None)]
+    #[case::in_a_dumb_terminal(SIZE, true, Some("dumb"))]
     fn finds_no_beach(
         #[case] size: Option<(Width, Height)>,
         #[case] out_is_terminal: bool,
         #[case] term: Option<&str>,
-        #[case] ci: Option<&str>,
-        #[case] github_actions: Option<&str>,
     ) {
         // Arrange
         let term = term.map(OsStr::new);
-        let ci = ci.map(OsStr::new);
-        let github_actions = github_actions.map(OsStr::new);
 
         // Act
-        let beach = Beach::find(
-            io::sink(),
-            move || size,
-            out_is_terminal,
-            term,
-            ci,
-            github_actions,
-        );
+        let beach = Beach::find(io::sink(), move || size, out_is_terminal, term);
 
         // Assert
         assert!(beach.is_none());
