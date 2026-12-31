@@ -1,0 +1,32 @@
+{
+    "name": "@checksync/linux-arm64",
+    "version": "0.0.0",
+    "private": true,
+    "description": "The Linux arm64 binary of checksync.",
+    "bugs": {
+        "url": "https://github.com/somewhatabstract/checksync/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/somewhatabstract/checksync.git",
+        "directory": "packages/linux-arm64"
+    },
+    "author": "Jeff Yates <jeff@somewhatabstract.com>",
+    "license": "MIT",
+    "publishConfig": {
+        "access": "public",
+        "executableFiles": [
+            "checksync"
+        ]
+    },
+    "os": [
+        "linux"
+    ],
+    "cpu": [
+        "arm64"
+    ],
+    "preferUnplugged": true,
+    "files": [
+        "checksync"
+    ]
+}

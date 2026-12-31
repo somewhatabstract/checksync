@@ -1,0 +1,29 @@
+{
+    "name": "@checksync/win32-x64",
+    "version": "0.0.0",
+    "private": true,
+    "description": "The Windows x64 binary of checksync.",
+    "bugs": {
+        "url": "https://github.com/somewhatabstract/checksync/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/somewhatabstract/checksync.git",
+        "directory": "packages/win32-x64"
+    },
+    "author": "Jeff Yates <jeff@somewhatabstract.com>",
+    "license": "MIT",
+    "publishConfig": {
+        "access": "public"
+    },
+    "os": [
+        "win32"
+    ],
+    "cpu": [
+        "x64"
+    ],
+    "preferUnplugged": true,
+    "files": [
+        "checksync.exe"
+    ]
+}

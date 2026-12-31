@@ -1,0 +1,110 @@
+name: Build binaries
+
+# Builds the checksync binary for every platform we ship one for, and uploads
+# each as an artifact named after its platform package. Other workflows call
+# this one to get the binaries they package.
+on:
+  workflow_call:
+
+  # Lets a maintainer run this workflow by hand from the Actions tab.
+  workflow_dispatch:
+
+  # Pull requests run this only when they change how the binaries are built
+  # or packaged. The Rust CI workflow covers changes to the code itself.
+  pull_request:
+    paths:
+    - '.github/workflows/build-binaries.yml'
+    - 'packages/**'
+    - 'rust/.cargo/**'
+    - 'rust/rust-toolchain.toml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.package }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Let the other platforms finish when one fails, to show every failure.
+      fail-fast: false
+      matrix:
+        include:
+        # The Linux binaries use musl, a C library that's built into them, so
+        # they run on every distribution.
+        - package: linux-x64
+          os: ubuntu-latest
+          target: x86_64-unknown-linux-musl
+        - package: linux-arm64
+          os: ubuntu-24.04-arm
+          target: aarch64-unknown-linux-musl
+        # Each macOS and Windows runner has the tools to build for both kinds
+        # of processor.
+        - package: darwin-x64
+          os: macos-latest
+          target: x86_64-apple-darwin
+        - package: darwin-arm64
+          os: macos-latest
+          target: aarch64-apple-darwin
+        - package: win32-x64
+          os: windows-latest
+          target: x86_64-pc-windows-msvc
+        - package: win32-arm64
+          os: windows-latest
+          target: aarch64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    # Installs the Rust version pinned in rust-toolchain.toml, and the
+    # standard library for the platform to build for. There's no cache of
+    # earlier builds, so that nothing but this commit goes into a binary.
+    - name: Install Rust toolchain
+      run: |
+        rustup toolchain install
+        rustup target add "$TARGET"
+
+    # The Linux build's memory allocator is written in C, so it needs a C
+    # compiler that targets musl.
+    - name: Install musl tools
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes musl-tools
+
+    - name: Build
+      run: cargo build --release --locked --target "$TARGET"
+
+    # Alpine has no glibc, so this fails if the binary still needs it.
+    - name: Run on Alpine Linux
+      if: runner.os == 'Linux'
+      run: |
+        docker run --rm --volume "$PWD/target/$TARGET/release:/build:ro" \
+          alpine:3 /build/checksync --version
+
+    # Windows itself doesn't have this DLL; other software installs it. The
+    # runner has it, so running the binary here wouldn't show the problem.
+    - name: Check for the C runtime DLL
+      if: runner.os == 'Windows'
+      run: |
+        if grep --quiet --ignore-case --text vcruntime \
+          "target/$TARGET/release/checksync.exe"; then
+          echo "::error::The binary needs the Visual C++ runtime DLL."
+          exit 1
+        fi
+
+    - name: Upload binary
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: binary-${{ matrix.package }}
+        path: |
+          rust/target/${{ matrix.target }}/release/checksync
+          rust/target/${{ matrix.target }}/release/checksync.exe
+        if-no-files-found: error
