@@ -12,6 +12,20 @@ npx checksync --help
 
 For detailed usage information, run `npx checksync --help`.
 
+### Running it quickly
+
+`checksync` is fast enough that starting it can take longer than the check itself. When it isn't installed, `npx checksync` and `pnpm dlx checksync` have to find the package every time, which can add half a second or more. That's fine for trying it out. If you run it often, such as in a commit hook, install it and add a script to your `package.json`:
+
+```json
+{
+    "scripts": {
+        "checksync": "checksync"
+    }
+}
+```
+
+`node --run checksync` starts that script with almost no delay. `npm run checksync` and `pnpm checksync` add a little more, as does `npx checksync` once `checksync` is installed. Within a script, write `checksync` rather than `npx checksync`.
+
 ### Example workflow
 
 1. Add synchronization tags to files indicating what sections to synchronize and with which files or URLs:
@@ -91,7 +105,7 @@ repository.
 - `--update-tags --dry-run` reports which files would be changed without writing fixes.
 - In a terminal, a crab walks along while `checksync` works, for as long as there's something to do. The name's Nails. Hard As Nails. The job is nailing two pieces of code together so they can't drift apart. Use `--progress=🦀` to give them time for a proper stroll, or `--progress=none` (or `"progress": "none"` in your configuration file) to give them the day off. They never appear with `--json`, in CI, or when the output goes to a file or another program.
 - `--json` emits machine-readable errors and violations for tooling.
-- `--output-cache` and `--use-cache` let you parse once and process from a saved cache, which is useful in CI workflows that separate file discovery from reporting.
+- `--output-cache` writes every file that was scanned, and the checksums of every tag, to a JSON file. It's for finding out what `checksync` saw. It can't be read back in: `--use-cache` was removed in version 12, because a full run is fast enough without it.
 - Empty tagged blocks are rejected by default, but can be allowed with `--allow-empty-tags` or `allowEmptyTags`.
 - Migration rules can rewrite local tag targets to new targets, including remote URLs. Use the `migration` configuration with `--migrate missing` to migrate missing local targets, or `--migrate all` to migrate every matching target.
 
