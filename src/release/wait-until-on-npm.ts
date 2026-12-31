@@ -10,6 +10,7 @@ const SECONDS_BETWEEN_CHECKS = 15;
  *
  * @param group The packages to wait for.
  * @param minutes How long to wait before giving up.
+ * @returns A promise that resolves once npm offers them all.
  * @throws When npm still doesn't offer them all by then. The message names the
  * ones that are missing.
  */
