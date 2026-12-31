@@ -48,6 +48,7 @@ export default [
         files: [
             "**/src/**",
             "**/bin/**",
+            "**/launcher/**",
             "**/__tests__/**/*.ts",
             "**/__mocks__/**/*.ts",
         ],
@@ -170,7 +171,7 @@ export default [
     },
 
     {
-        files: ["**/bin/**"],
+        files: ["**/bin/**", "**/launcher/**"],
 
         rules: {
             "import/extensions": "off",
