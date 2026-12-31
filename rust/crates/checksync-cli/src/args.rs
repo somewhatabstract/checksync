@@ -194,8 +194,8 @@ pub(crate) struct Args {
 /// `--version`, `--allow-empty-tags` (`-a`), `--verbose` and `--print-config`,
 /// and the strings `--comments` (`-c`), `--root-marker` (`-m`), `--ignore`
 /// (`-i`), `--ignore-files`, `--config`, `--cwd`, `--root`, `--output-cache`
-/// (`-o`), `--migrate` and `--progress`. A boolean option takes `true` or `false`: after `=`,
-/// or as the next argument, and `--no-` before its name turns it off. Dashed
+/// (`-o`), `--migrate` and `--progress`. A boolean option takes `true` or
+/// `false`: after `=`, or as the next argument, and `--no-` before its name turns it off. Dashed
 /// names also have their camel case alias, such as `--updateTags`, and a letter
 /// works as a long name, such as `--u`. A group of letters, such as `-un`,
 /// works like this: only the last letter takes the next argument as its value,

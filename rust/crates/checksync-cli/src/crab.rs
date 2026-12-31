@@ -36,24 +36,26 @@ impl Beach {
     ///
     /// `size` finds the size of the terminal that `sand` writes to, or
     /// `None` when it isn't a terminal, and `out_is_terminal` says whether
-    /// the standard output is one. `term` and `github_actions` are the values
-    /// of the `TERM` and `GITHUB_ACTIONS` environment variables, if they're
-    /// set.
+    /// the standard output is one. `term`, `ci` and `github_actions` are the
+    /// values of the `TERM`, `CI` and `GITHUB_ACTIONS` environment variables,
+    /// if they're set.
     ///
-    /// A crab needs a terminal that can draw over a line, and stays out of
-    /// GitHub Actions. It also stays away when the standard output goes to
-    /// another program, which could write over it at any time, and would
-    /// wait for it to leave.
+    /// A crab needs a terminal that can draw over a line, and stays out of CI,
+    /// where a log would keep every drawing. It also stays away when the
+    /// standard output goes to another program, which could write over it at
+    /// any time, and would wait for it to leave.
     pub(crate) fn find(
         sand: impl Write + Send + 'static,
         size: impl Fn() -> Option<(Width, Height)> + Send + 'static,
         out_is_terminal: bool,
         term: Option<&OsStr>,
+        ci: Option<&OsStr>,
         github_actions: Option<&OsStr>,
     ) -> Option<Self> {
         let can_walk = size().is_some()
             && out_is_terminal
             && term.is_none_or(|term| term != "dumb")
+            && ci.is_none_or(|value| value.is_empty() || value == "false")
             && github_actions.is_none_or(|value| value != "true");
         can_walk.then(|| Self {
             sand: Box::new(sand),
@@ -236,14 +238,17 @@ impl Scene {
             return;
         }
         let columns = walk::columns(line);
-        // The terminal may be narrower than when the last line was drawn.
-        let rest = " ".repeat(self.drawn.min(self.width()).saturating_sub(columns));
+        let width = self.width();
+        // A terminal that got narrower may have wrapped the last drawing onto
+        // more lines, so everything below is cleared too.
+        let clear = if self.drawn > width { "\x1b[J" } else { "" };
+        let rest = " ".repeat(self.drawn.min(width).saturating_sub(columns));
         self.drawn = columns;
         // A crab that can't be drawn isn't missed.
         let _ = self
             .beach
             .sand
-            .write_all(format!("\r{line}{rest}\r").as_bytes());
+            .write_all(format!("\r{clear}{line}{rest}\r").as_bytes());
         let _ = self.beach.sand.flush();
     }
 }
@@ -324,25 +329,35 @@ pub(crate) mod tests {
         let term = Some(OsStr::new("xterm-256color"));
 
         // Act
-        let beach = Beach::find(io::sink(), || SIZE, true, term, None);
+        let beach = Beach::find(
+            io::sink(),
+            || SIZE,
+            true,
+            term,
+            Some(OsStr::new("false")),
+            None,
+        );
 
         // Assert
         assert!(beach.is_some());
     }
 
     #[rstest]
-    #[case::outside_a_terminal(None, true, None, None)]
-    #[case::when_the_output_goes_elsewhere(SIZE, false, None, None)]
-    #[case::in_a_dumb_terminal(SIZE, true, Some("dumb"), None)]
-    #[case::in_github_actions(SIZE, true, None, Some("true"))]
+    #[case::outside_a_terminal(None, true, None, None, None)]
+    #[case::when_the_output_goes_elsewhere(SIZE, false, None, None, None)]
+    #[case::in_a_dumb_terminal(SIZE, true, Some("dumb"), None, None)]
+    #[case::in_ci(SIZE, true, None, Some("true"), None)]
+    #[case::in_github_actions(SIZE, true, None, None, Some("true"))]
     fn finds_no_beach(
         #[case] size: Option<(Width, Height)>,
         #[case] out_is_terminal: bool,
         #[case] term: Option<&str>,
+        #[case] ci: Option<&str>,
         #[case] github_actions: Option<&str>,
     ) {
         // Arrange
         let term = term.map(OsStr::new);
+        let ci = ci.map(OsStr::new);
         let github_actions = github_actions.map(OsStr::new);
 
         // Act
@@ -351,6 +366,7 @@ pub(crate) mod tests {
             move || size,
             out_is_terminal,
             term,
+            ci,
             github_actions,
         );
 
@@ -359,7 +375,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn stays_within_a_terminal_that_gets_narrower() {
+    fn cleans_up_after_a_terminal_that_gets_narrower() {
         // Arrange
         let shared = Shared::default();
         let width = Arc::new(AtomicU16::new(13));
@@ -380,7 +396,7 @@ pub(crate) mod tests {
         scene.step(Duration::from_millis(100));
 
         // Assert
-        assert_eq!(shared.text()[before..], *"\r    🦀\r");
+        assert_eq!(shared.text()[before..], *"\r\x1b[J    🦀\r");
     }
 
     #[test]

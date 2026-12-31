@@ -49,6 +49,7 @@ fn main() -> std::process::ExitCode {
         || terminal_size_of(io::stderr()),
         io::stdout().is_terminal(),
         std::env::var_os("TERM").as_deref(),
+        std::env::var_os("CI").as_deref(),
         std::env::var_os("GITHUB_ACTIONS").as_deref(),
     );
     run(

@@ -132,7 +132,7 @@ Where:
                            `🦀`   shows a crab that takes its time
                            `none` shows nothing
                        Only shown in a terminal, and never with `--json` or in
-                       GitHub Actions. Defaults to `auto`.
+                       CI. Defaults to `auto`.
 
     `--root`             The root directory used to interpret and generate
                        target paths for sync-start tags. Relative to the

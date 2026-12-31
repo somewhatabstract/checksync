@@ -89,7 +89,7 @@ repository.
 - `includeGlobs`, `excludeGlobs`, `--ignore`, and `--ignore-files` let you control exactly which files are parsed. `.gitignore` is used by default.
 - `--comments` lets you configure comment tokens for languages beyond the defaults of `#`, `//`, and `{/*`.
 - `--update-tags --dry-run` reports which files would be changed without writing fixes.
-- In a terminal, a crab walks along while `checksync` works, for as long as there's something to do. Use `--progress=🦀` to give it time for a proper stroll, or `--progress=none` (or `"progress": "none"` in your configuration file) to do without it. It never appears with `--json`, in GitHub Actions, or when the output goes to a file or another program.
+- In a terminal, a crab walks along while `checksync` works, for as long as there's something to do. Use `--progress=🦀` to give it time for a proper stroll, or `--progress=none` (or `"progress": "none"` in your configuration file) to do without it. It never appears with `--json`, in CI, or when the output goes to a file or another program.
 - `--json` emits machine-readable errors and violations for tooling.
 - `--output-cache` and `--use-cache` let you parse once and process from a saved cache, which is useful in CI workflows that separate file discovery from reporting.
 - Empty tagged blocks are rejected by default, but can be allowed with `--allow-empty-tags` or `allowEmptyTags`.

@@ -544,8 +544,6 @@ fn escapes_glob_characters_in_the_starting_folder() {
     assert_eq!(result, [r"a\[1\]/**"]);
 }
 
-mod root;
-
 #[test]
 fn shows_the_progress_the_configuration_file_gives() {
     // Arrange
@@ -573,3 +571,5 @@ fn shows_the_progress_given_over_the_configuration_files() {
     // Assert
     assert_eq!(result.progress, Progress::Crab);
 }
+
+mod root;
