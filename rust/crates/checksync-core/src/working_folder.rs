@@ -5,13 +5,15 @@ use std::path::{Path, PathBuf};
 
 use crate::exit_code::ExitCode;
 use crate::output::Log;
+use crate::real_names::RealNames;
 
 /// Returns the working folder a run moves to when it's asked to work in `folder`.
 ///
 /// A relative `folder` is relative to `cwd`, the absolute path of the
 /// current working folder. The result is absolute, with symlinks resolved as
-/// the working folder reads once it's moved there. The move is written to
-/// `log` as a verbose message.
+/// the working folder reads once it's moved there, and the names in `folder`
+/// spelled as they are on disk, even if they're given in another case.
+/// The move is written to `log` as a verbose message.
 ///
 /// # Errors
 ///
@@ -30,7 +32,7 @@ pub fn enter_folder(cwd: &Path, folder: &Path, log: &mut dyn Log) -> Result<Path
             "no folder was given",
         ))
     } else {
-        resolved_folder(&cwd.join(folder))
+        resolved_folder(&cwd.join(RealNames::new(cwd).in_path(folder)))
     };
     resolved.map_err(|error| {
         log.error(&format!("Unable to set working directory: {error}"));
@@ -116,6 +118,19 @@ mod tests {
 
         // Act
         let (result, _, _) = enter(&cwd, "sub");
+
+        // Assert
+        assert_eq!(result, Ok(cwd.join("sub")));
+    }
+
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn enters_a_folder_given_in_another_case_by_its_real_name() {
+        // Arrange
+        let (_dir, cwd) = folder();
+
+        // Act
+        let (result, _, _) = enter(&cwd, "SUB");
 
         // Assert
         assert_eq!(result, Ok(cwd.join("sub")));

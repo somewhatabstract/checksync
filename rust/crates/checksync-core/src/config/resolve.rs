@@ -12,6 +12,7 @@ use crate::node_path::{node_normalize, node_relative};
 use crate::options::Options;
 use crate::output::Log;
 use crate::progress::Progress;
+use crate::real_names::RealNames;
 use crate::working_folder::resolved_folder;
 
 /// Where a run's configuration file comes from.
@@ -83,6 +84,11 @@ pub struct GivenOptions {
 /// too replaces the root marker. Each step is written to `log` as a verbose
 /// message.
 ///
+/// Where the disk ignores case, paths and globs in `given`, and either root
+/// folder, can be in another case than the names on disk. The settings have
+/// the names on disk instead. The configuration file's globs stay as they
+/// are.
+///
 /// # Errors
 ///
 /// Returns [`ExitCode::Catastrophic`], after writing an error to `log`, when
@@ -99,7 +105,7 @@ pub fn resolve_options(
     let root_marker = given.root_marker.filter(|marker| !marker.is_empty());
     // An empty root folder isn't given, as an empty marker isn't.
     let root = match given.root.filter(|root| !root.as_os_str().is_empty()) {
-        Some(root) => Some(root_folder(&root, cwd, log)?),
+        Some(root) => Some(root_folder(&RealNames::new(cwd).in_path(&root), cwd, log)?),
         None => None,
     };
     let config_path = match given.config {
@@ -108,7 +114,7 @@ pub fn resolve_options(
             if !path.as_os_str().is_empty() {
                 log.verbose(&|| Some(format!("Using --config file: {}", path.display())));
             }
-            Some(path)
+            Some(RealNames::new(cwd).in_path(&path))
         }
         ConfigSource::Skip => {
             log.verbose(&|| Some("Skipping configuration file search".to_owned()));
@@ -123,7 +129,7 @@ pub fn resolve_options(
         None => (ConfigFile::default(), cwd.to_path_buf()),
     };
     let include_globs = match (given.include_globs, config.include_globs) {
-        (globs, _) if !globs.is_empty() => globs,
+        (globs, _) if !globs.is_empty() => with_real_names(&globs, &run_folder),
         (_, Some(globs)) => globs,
         (_, None) => default_include_globs(cwd, &run_folder),
     };
@@ -131,7 +137,8 @@ pub fn resolve_options(
     // folder, which is relative to the file's folder.
     let root = match (root, config.root) {
         (None, Some(config_root)) if root_marker.is_none() => {
-            let folder = run_folder.join(&config_root);
+            let folder =
+                run_folder.join(RealNames::new(&run_folder).in_path(Path::new(&config_root)));
             Some(root_folder(&folder, &run_folder, log).map_err(|_| ExitCode::BadConfig)?)
         }
         (root, _) => root,
@@ -164,10 +171,18 @@ pub fn resolve_options(
     if let Some(comments) = given.comments.or(config.comments) {
         options = options.with_comments(comments);
     }
-    if let Some(exclude_globs) = given.exclude_globs.or(config.exclude_globs) {
+    if let Some(exclude_globs) = given
+        .exclude_globs
+        .map(|globs| with_real_names(&globs, &run_folder))
+        .or(config.exclude_globs)
+    {
         options = options.with_exclude_globs(exclude_globs);
     }
-    if let Some(ignore_files) = given.ignore_files.or(config.ignore_files) {
+    if let Some(ignore_files) = given
+        .ignore_files
+        .map(|files| with_real_names(&files, &run_folder))
+        .or(config.ignore_files)
+    {
         options = options.with_ignore_files(ignore_files);
     }
     let options = Options {
@@ -176,6 +191,13 @@ pub fn resolve_options(
         ..options
     };
     Ok((options, run_folder))
+}
+
+/// Returns paths and globs given on the command line, relative to `folder`,
+/// with the names in them that exist spelled as they are on disk.
+fn with_real_names(given: &[String], folder: &Path) -> Vec<String> {
+    let mut real_names = RealNames::new(folder);
+    given.iter().map(|text| real_names.in_glob(text)).collect()
 }
 
 /// Returns the absolute path of the root folder `root`, with its symlinks
