@@ -43,7 +43,7 @@ export default function normalizeOutput(
         )
         .replace(/^checksync \d+\.\d+\.\d+\S*/, "checksync 0.0.0")
         .replace(
-            /: [^:\n]+ \(os error (\d+)\)/g,
+            /: [^:\n]+\s+\(os error (\d+)\)/g,
             ": <OS MESSAGE> (os error $1)",
         )
         .replace(/^\d+\.\d+\.\d+\S*\n$/, "0.0.0\n");

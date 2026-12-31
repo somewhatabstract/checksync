@@ -34,10 +34,14 @@ import {NormalizeOptions, RunResult} from "../src/conformance/types";
 
 const ROOT_DIR = path.join(__dirname, "..");
 const GOLDEN_DIR = path.join(ROOT_DIR, "__conformance__");
-const CHECKSYNC = path.join(
+// Cargo takes a relative CARGO_TARGET_DIR from the folder it runs in.
+const TARGET_DIR = path.resolve(
     ROOT_DIR,
     "rust",
-    "target",
+    process.env.CARGO_TARGET_DIR || "target",
+);
+const CHECKSYNC = path.join(
+    TARGET_DIR,
     "release",
     process.platform === "win32" ? "checksync.exe" : "checksync",
 );

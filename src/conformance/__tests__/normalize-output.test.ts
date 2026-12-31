@@ -188,4 +188,18 @@ describe("#normalizeOutput", () => {
             "Could not read the file: <OS MESSAGE> (os error 2)\n",
         );
     });
+
+    it("should replace an operating system's error message that's split over two lines", () => {
+        // Arrange
+        const output =
+            "Could not read the file: The system cannot find the file specified\n(os error 2)\n";
+
+        // Act
+        const result = normalizeOutput(output, options);
+
+        // Assert
+        expect(result).toBe(
+            "Could not read the file: <OS MESSAGE> (os error 2)\n",
+        );
+    });
 });

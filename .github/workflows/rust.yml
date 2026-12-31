@@ -3,11 +3,12 @@ name: Rust CI
 # Runs on every pull request and push to main so that its result check can be
 # required, but the "Find Rust changes" job skips the real work unless the
 # Rust code, the conformance oracle it's checked against (vector tables,
-# golden files, examples and the harness that runs them), the .gitattributes
-# that keeps those files byte-exact on Windows, the npm package's manifest,
-# which has the version, or this workflow changed. So
-# pull requests that only touch the TypeScript implementation don't pay for a
-# Rust build. Pushes to main, nightly runs and manual runs always do the work.
+# golden files, examples, the harness that runs them and the packages it
+# uses), the repository's own checksync settings and ignore file, which some
+# cases read, the .gitattributes that keeps those files byte-exact on Windows,
+# the npm package's manifest, which has the version, or this workflow changed.
+# So pull requests that only touch the TypeScript implementation don't pay for
+# a Rust build. Pushes to main, nightly runs and manual runs always do the work.
 on:
   pull_request:
     types: [edited, opened, synchronize, ready_for_review, reopened]
@@ -80,6 +81,7 @@ jobs:
         files=$(git diff --name-only --no-renames HEAD^1 HEAD)
         pattern='^(rust/|__conformance__/|__examples__/|src/conformance/'
         pattern+='|packages/checksync/package\.json$|bin/conformance\.ts$|src/error-codes\.ts$|src/checksync\.schema\.json$'
+        pattern+='|package\.json$|pnpm-lock\.yaml$|\.checksyncrc\.json$|\.gitignore$'
         pattern+='|\.gitattributes$|\.github/workflows/rust\.yml$)'
         if grep -qE "$pattern" <<< "$files"; then
           echo "rust=true" >> "$GITHUB_OUTPUT"
