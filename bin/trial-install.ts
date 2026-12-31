@@ -15,8 +15,9 @@
  *
  * The packages are served from a registry that runs only for the trial, so
  * package managers pick the platform package as they do from npm. It lists the
- * platform packages that have no tarball too, but can't deliver them, so
- * picking a wrong one fails. Nothing is published.
+ * platform packages that have no tarball too. The trial fails if anything asks
+ * for one of those, as only the package for this platform is needed. Nothing is
+ * published.
  */
 
 import fs from "fs";
@@ -33,6 +34,9 @@ import {Expectation, PackedPackage} from "../src/trial-install/types";
 import {ExitCode} from "../src/exit-codes";
 
 const PLATFORM = `${process.platform}-${process.arch}`;
+
+// How the names of the files that stand in for tarballs end.
+const STAND_IN = "-stand-in.tgz";
 
 /**
  * Create a project with an out-of-date sync tag, which installs from `registry`.
@@ -77,7 +81,7 @@ const getStandIns = (
                     "utf8",
                 ),
             ),
-            fileName: `${folder}-stand-in.tgz`,
+            fileName: `${folder}${STAND_IN}`,
             contents: Buffer.from("This package wasn't packed."),
         }))
         .filter(({manifest}) =>
@@ -101,7 +105,11 @@ const main = async (tarballs: string): Promise<boolean> => {
     // Without a version, npm doesn't install a prerelease.
     const toInstall = `checksync@${version}`;
 
+    const wronglyRequested = new Set<string>();
     const server = http.createServer((request, response) => {
+        if (request.url?.endsWith(STAND_IN)) {
+            wronglyRequested.add(request.url);
+        }
         const origin = `http://${request.headers.host}`;
         const body = getRegistryResponse(packages, origin, request.url ?? "/");
         response.statusCode = body == null ? 404 : 200;
@@ -219,7 +227,15 @@ const main = async (tarballs: string): Promise<boolean> => {
                 }),
             ]),
         ];
-        return results.every(Boolean);
+        // Package managers ignore it when an optional package can't be
+        // installed, so the commands above work even then.
+        const onlyRequestedOne = wronglyRequested.size === 0;
+        console.log(
+            onlyRequestedOne
+                ? "\n✅ no other platform's package was downloaded"
+                : `\n❌ also downloaded: ${[...wronglyRequested].join(", ")}`,
+        );
+        return onlyRequestedOne && results.every(Boolean);
     } finally {
         server.close();
         for (const folder of folders) {
