@@ -53,7 +53,7 @@ const publish = (folder: string): void => {
         throw new Error("Changesets couldn't publish everything");
     }
     console.log(
-        "npm has these from an earlier run, and is still scanning them.",
+        "npm has the ones that failed from an earlier run, and is still scanning them.",
     );
 };
 
