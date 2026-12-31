@@ -11,19 +11,20 @@
  *
  * Changesets decides what to publish, in which order and under which tag, and
  * does the publishing. This has it publish one group of packages at a time, and
- * waits until npm offers those before it goes on. Otherwise people could get a
- * checksync whose binary npm is still scanning.
+ * waits until npm offers those before it publishes the next one. Otherwise
+ * people could get a checksync whose binary npm is still scanning.
  *
- * It's safe to run again after a failure: it publishes only the
- * packages that aren't on npm yet.
+ * It's safe to run again after a failure, even while npm is still scanning: it
+ * publishes only the packages that aren't on npm yet.
  */
 
-import {execFileSync} from "child_process";
+import {execFileSync, spawnSync} from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
 
 import getGroupPlan from "../src/release/get-group-plan";
+import isOnlyWaitingForScan from "../src/release/is-only-waiting-for-scan";
 import {PublishPlan} from "../src/release/types";
 import waitUntilOnNpm from "../src/release/wait-until-on-npm";
 import readPackedPackage from "../src/trial-install/read-packed-package";
@@ -34,6 +35,26 @@ const MINUTES_TO_WAIT = 45;
 
 const changeset = (...args: ReadonlyArray<string>): void => {
     execFileSync("pnpm", ["changeset", ...args], {stdio: "inherit"});
+};
+
+// Publish the packages in the plan in this folder. It's fine if npm has them
+// already and is still scanning them. We wait for that when it matters.
+const publish = (folder: string): void => {
+    const {status, stdout} = spawnSync(
+        "pnpm",
+        ["changeset", "publish", "--from-pack-dir", folder, "--no-git-tag"],
+        {encoding: "utf8", stdio: ["inherit", "pipe", "inherit"]},
+    );
+    console.log(stdout);
+    if (status === 0) {
+        return;
+    }
+    if (!isOnlyWaitingForScan(stdout ?? "")) {
+        throw new Error("Changesets couldn't publish everything");
+    }
+    console.log(
+        "npm has these from an earlier run, and is still scanning them.",
+    );
 };
 
 const main = async (tarballs: string): Promise<void> => {
@@ -54,16 +75,22 @@ const main = async (tarballs: string): Promise<void> => {
     const groupPlans = plan.map((group) =>
         getGroupPlan(version, group, packed, tarballs),
     );
-    for (const groupPlan of groupPlans) {
-        const [group] = groupPlan.plan;
+    for (const [index, groupPlan] of groupPlans.entries()) {
         fs.writeFileSync(planFile, JSON.stringify(groupPlan));
-        changeset("publish", "--from-pack-dir", folder, "--no-git-tag");
+        publish(folder);
 
+        // Nothing depends on the last group, so there's no need to wait for it.
+        if (index === groupPlans.length - 1) {
+            break;
+        }
+        const [group] = groupPlan.plan;
         const names = group.map(({name}) => name).join(", ");
         console.log(`Waiting until npm offers ${names}`);
         await waitUntilOnNpm(group, MINUTES_TO_WAIT);
     }
-    console.log("Everything is on npm.");
+    console.log(
+        "Everything is published. npm may need a while to scan it before it can be installed.",
+    );
 };
 
 const [tarballs] = process.argv.slice(2);
