@@ -106,6 +106,7 @@ jobs:
 
   publish:
     name: Publish to npm
+    # Skipped unless the trial install ran and passed.
     needs: trial-install
     runs-on: ubuntu-latest
     # Two pushes in a row could both find the same versions to publish. The
