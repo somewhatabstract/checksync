@@ -119,6 +119,27 @@ fn names_an_option_without_its_value() {
     assert_eq!(result, "Unknown argument: bogus");
 }
 
+#[rstest]
+#[case::use_cache(&["--use-cache"], "Unknown arguments: use-cache, useCache")]
+#[case::use_cache_camel_case(&["--useCache=c.json"], "Unknown argument: useCache")]
+#[case::from_cache(&["--from-cache"], "Unknown arguments: from-cache, fromCache")]
+#[case::from_cache_camel_case(&["--fromCache"], "Unknown argument: fromCache")]
+#[case::letter(&["-f", "c.json"], "Unknown argument: f")]
+#[case::beside_another(&["--bogus", "-f"], "Unknown arguments: bogus, f")]
+fn says_that_reading_a_cache_was_removed(#[case] args: &[&str], #[case] names: &str) {
+    // Arrange
+    let expected = format!(
+        "{names}\n--use-cache, --from-cache and -f were removed in checksync 12. \
+         A full run is fast enough without a cache."
+    );
+
+    // Act
+    let result = message(args);
+
+    // Assert
+    assert_eq!(result, expected);
+}
+
 #[test]
 fn names_each_letter_of_short_options() {
     // Arrange

@@ -12,20 +12,20 @@ A clear and concise description of what the bug is.
 
 **To Reproduce**
 Steps to reproduce the behavior:
-1. Create marker file '...'
-2. Import '...'
-3. Invoke  `ancesdir` with '....'
+1. Create a file with these tags: '...'
+2. Use this configuration file, if you have one: '...'
+3. Run `checksync ...`
 
 **Expected behavior**
 A clear and concise description of what you expected to happen.
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**Output**
+Copy everything that `checksync` wrote. The first line has its version and platform.
 
-**Desktop (please complete the following information):**
- - OS: [e.g. macOS]
- - Node Version: [e.g. 8.16.0]
- - `checksync` Version [e.g. 1.0.0]
+**Environment (please complete the following information):**
+ - `checksync` version and platform: [e.g. checksync 12.0.0 (darwin-arm64)]
+ - Node.js version: [e.g. 24.11.0]
+ - How you ran it: [e.g. npx checksync, or a package.json script]
 
 **Additional context**
 Add any other context about the problem here.
