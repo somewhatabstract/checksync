@@ -6,6 +6,7 @@ exit code: 2
 🛑  Unfixable errors found. Fix the errors in these files and try again.
   outside.txt
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    outside.txt:1
 Sync-end for 'outside' found, but there was no corresponding sync-start
 

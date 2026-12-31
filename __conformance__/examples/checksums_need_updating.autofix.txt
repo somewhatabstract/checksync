@@ -16,3 +16,4 @@ Updated checksum for sync-tag 'update_me' referencing '__examples__/checksums_ne
 Info     Fixed issues in 3 file(s)
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

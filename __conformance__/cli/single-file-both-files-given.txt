@@ -15,3 +15,4 @@ Make sure you've made corresponding changes in the source file, if necessary (1 
   
   checksync -c "//" -u a.txt b.txt
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

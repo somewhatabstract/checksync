@@ -55,7 +55,9 @@ If you make changes that change snapshots, you may need to run tests with the `-
 
 #### Conformance tests
 
-`pnpm test:conformance` builds `checksync` and runs the real CLI over every folder in `__examples__`, in several scenarios (check-only, `--json`, `--update-tags --dry-run`, `--output-cache` and so on), plus a set of command-line cases such as `--help` and bad arguments. It compares what each run prints, its exit code, and any files it writes with the golden files in `__conformance__/examples` and `__conformance__/cli`. CI runs it on Linux, macOS and Windows as the "Integration tests" job.
+`pnpm test:conformance` runs the real CLI over every folder in `__examples__`, in several scenarios (check-only, `--json`, `--update-tags --dry-run`, `--output-cache` and so on), plus a set of command-line cases such as `--help` and bad arguments. It compares what each run prints, its exit code, and any files it writes with the golden files in `__conformance__/examples` and `__conformance__/cli`. CI runs it on Linux, macOS and Windows as part of the "Test" job in Rust CI.
+
+It runs the release build of the Rust code, so build that first, and again after each change: run `cargo build --release` in the `rust` folder.
 
 When a case doesn't match, the output it got is written next to the golden file with `.actual` before the extension, and the difference is printed.
 
@@ -91,7 +93,7 @@ Build and copy again after each change to the Rust code. If you're only working 
 
 ### The JavaScript version
 
-This is the old `checksync`. We only keep it as the reference that the [conformance tests](#conformance-tests) compare the Rust version with, and we'll remove it once the Rust version has replaced it. You only need it if you're changing those tests or looking into a difference between the two versions. Run it with `./bin/checksync.dev.js`, which doesn't need a build.
+This is the old `checksync`. Nothing uses it anymore, and we'll remove it soon. You only need it if you're looking into a difference between the two versions. Run it with `./bin/checksync.dev.js`, which doesn't need a build.
 
 ### Publishing
 

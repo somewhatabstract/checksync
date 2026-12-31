@@ -6,6 +6,7 @@ exit code: 2
 🛑  Unfixable errors found. Fix the errors in these files and try again.
   c/tagged.txt
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    c/tagged.txt:2
 Sync-end for 'closer_with_extension' found, but there was no corresponding sync-start
 

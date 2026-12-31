@@ -2,5 +2,6 @@ args: ["--migrate","bogus","__examples__/correct_checksums/**"]
 exit code: 4
 --- stdout ---
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    Invalid values:
   Argument: migrate, Given: "bogus", Choices: "all", "missing"

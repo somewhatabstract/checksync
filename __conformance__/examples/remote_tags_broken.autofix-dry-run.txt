@@ -11,3 +11,4 @@ To fix, run:
   checksync -u __examples__/remote_tags_broken/example.jsx
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

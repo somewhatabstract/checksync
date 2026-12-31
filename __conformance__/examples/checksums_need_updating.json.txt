@@ -71,6 +71,8 @@ exit code: 3
         ]
     },
     "launchString": "checksync -u __examples__/checksums_need_updating/unsymlinked/a.js __examples__/checksums_need_updating/unsymlinked/b.py __examples__/checksums_need_updating/unsymlinked/c.jsx",
+    "platform": "<PLATFORM>",
     "version": "0.0.0"
 }
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

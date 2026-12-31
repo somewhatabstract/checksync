@@ -2,4 +2,5 @@ args: ["--json","__examples__/does_not_exist/**"]
 exit code: 1
 --- stdout ---
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    No matching files

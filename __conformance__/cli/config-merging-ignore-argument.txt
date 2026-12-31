@@ -7,6 +7,7 @@ exit code: 2
   excluded/tagged.txt
   tagged.txt
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    excluded/tagged.txt:1
 Sync-end for 'options_excluded' found, but there was no corresponding sync-start
 

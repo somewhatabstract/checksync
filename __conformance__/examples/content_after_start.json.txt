@@ -87,7 +87,9 @@ exit code: 2
         ]
     },
     "launchString": "checksync -u __examples__/content_after_start/a.js __examples__/content_after_start/b.py __examples__/content_after_start/c.js",
+    "platform": "<PLATFORM>",
     "version": "0.0.0"
 }
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    🛑  Unfixable errors found. Fix the errors and try again.

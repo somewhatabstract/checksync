@@ -129,5 +129,9 @@ impl Exclusive {
     }
 }
 
+/// The names of the option that read a cache, which checksync 12 removed.
+pub(super) const REMOVED_CACHE_NAMES: [&str; 5] =
+    ["use-cache", "useCache", "from-cache", "fromCache", "f"];
+
 /// The long names of `--output-cache`.
 pub(super) const OUTPUT_CACHE_NAMES: [&str; 3] = ["output-cache", "outputCache", "o"];

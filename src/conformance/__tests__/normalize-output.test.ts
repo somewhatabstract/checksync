@@ -152,4 +152,54 @@ describe("#normalizeOutput", () => {
         // Assert
         expect(result).toBe("1.2.3\nmore\n");
     });
+
+    it("should replace the platform reported in JSON so goldens are the same on every platform", () => {
+        // Arrange
+        const output = `{"platform": "win32-x64"}`;
+
+        // Act
+        const result = normalizeOutput(output, options);
+
+        // Assert
+        expect(result).toBe(`{"platform": "<PLATFORM>"}`);
+    });
+
+    it("should replace the version and platform in the line that starts stderr", () => {
+        // Arrange
+        const output = "checksync 12.0.0-next.1 (win32-x64)\nInfo\n";
+
+        // Act
+        const result = normalizeOutput(output, options);
+
+        // Assert
+        expect(result).toBe("checksync 0.0.0 (<PLATFORM>)\nInfo\n");
+    });
+
+    it("should replace an operating system's error message but keep its number", () => {
+        // Arrange
+        const output =
+            "Could not read the file: The system cannot find the file specified. (os error 2)\n";
+
+        // Act
+        const result = normalizeOutput(output, options);
+
+        // Assert
+        expect(result).toBe(
+            "Could not read the file: <OS MESSAGE> (os error 2)\n",
+        );
+    });
+
+    it("should replace an operating system's error message that's split over two lines", () => {
+        // Arrange
+        const output =
+            "Could not read the file: The system cannot find the file specified\n(os error 2)\n";
+
+        // Act
+        const result = normalizeOutput(output, options);
+
+        // Assert
+        expect(result).toBe(
+            "Could not read the file: <OS MESSAGE> (os error 2)\n",
+        );
+    });
 });

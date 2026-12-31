@@ -1,5 +1,4 @@
-import removeJsonField from "./remove-json-field";
-import {ConformanceCase, IntentionalDifference} from "./types";
+import {ConformanceCase} from "./types";
 
 /**
  * The fixture folder, relative to the repository root, for configuration
@@ -82,8 +81,6 @@ export const CLI_CASES: ReadonlyArray<ConformanceCase> = [
         // run stops.
         args: ["one", "two"],
         cwd: "__conformance__/fixtures/multiple-roots",
-        // The error is followed by a stack trace.
-        stderrFirstLineOnly: true,
     },
     {
         id: "cli/no-paths",
@@ -124,9 +121,6 @@ export const CLI_CASES: ReadonlyArray<ConformanceCase> = [
         id: "cli/bad-config-malformed-json",
         args: ["--config", "malformed.json", "no-tags.txt"],
         cwd: BAD_CONFIG_DIR,
-        // After naming the file, the error passes on the JSON parser's message
-        // and a stack trace.
-        stderrFirstLineOnly: true,
     },
     {
         id: "cli/bad-config-wrong-type",
@@ -147,8 +141,6 @@ export const CLI_CASES: ReadonlyArray<ConformanceCase> = [
         id: "cli/bad-config-missing-file",
         args: ["--config", "missing.json", "no-tags.txt"],
         cwd: BAD_CONFIG_DIR,
-        // After naming the file, the error passes on the system's message.
-        stderrFirstLineOnly: true,
     },
     {
         id: "cli/config-relative-path-elsewhere",
@@ -280,77 +272,5 @@ export const CLI_CASES: ReadonlyArray<ConformanceCase> = [
             "__examples__/checksums_need_updating/unsymlinked/a.js",
         ],
         scratchExample: "checksums_need_updating",
-    },
-];
-
-/**
- * The ways checksync 12 deliberately differs from the output that the golden
- * files record, each removed from every run's result before it's compared.
- *
- * Each entry is a decision, so it names the issue that made it, and the
- * implementation that differs has its own tests of what it does instead.
- */
-export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
-    {
-        description:
-            "The Rust checksync starts stderr with the version and platform " +
-            "it runs as, such as `checksync 12.0.0 (linux-x64)`, so that a " +
-            "stale or wrong-platform binary is plain to see (#2626).",
-        remove: (result) => ({
-            ...result,
-            stderr: result.stderr.replace(
-                /^checksync \d+\.\d+\.\d+\S* \([^()\s]+\)\r?\n/,
-                "",
-            ),
-        }),
-    },
-    {
-        description:
-            "The Rust checksync's `--json` output names the platform it " +
-            "runs as in a top-level `platform` field (#2626).",
-        remove: (result) => ({
-            ...result,
-            stdout: removeJsonField(result.stdout, "platform"),
-        }),
-    },
-    {
-        description:
-            "The Rust checksync's help describes `--print-config`, " +
-            "`--progress`, `--root` (#2315) and the `progress` and `root` " +
-            "configuration keys, which it adds, each as a block of lines that ends in a blank line.",
-        remove: (result) => ({
-            ...result,
-            stdout: result.stdout.replace(
-                /^ {4}(?:--print-config|--progress|--root|progress|root) {2,}.*\r?\n(?: {10,}.*\r?\n)*\r?\n/gm,
-                "",
-            ),
-        }),
-    },
-    {
-        description:
-            "The Rust checksync's help says that config discovery looks in " +
-            "the `--root` folder first, and that `--root` and " +
-            "`--root-marker` each override both `root` and `rootMarker`, " +
-            "each as a line followed by a blank line (#2802).",
-        remove: (result) => ({
-            ...result,
-            stdout: result.stdout.replace(
-                /^(?: {23}If --root is given, that folder is searched first\.|--root and --root-marker each override both root and rootMarker\.)\r?\n\r?\n/gm,
-                "",
-            ),
-        }),
-    },
-    {
-        description:
-            "The Rust checksync also reads a configuration file named " +
-            "`checksync.json`, after `.checksyncrc` and `.checksyncrc.json`, " +
-            "so its `--help` lists that name too (#2618).",
-        remove: (result) => ({
-            ...result,
-            stdout: result.stdout.replace(
-                /^( {27}\.checksyncrc\.json\r?\n) {27}checksync\.json\r?\n/m,
-                "$1",
-            ),
-        }),
     },
 ];

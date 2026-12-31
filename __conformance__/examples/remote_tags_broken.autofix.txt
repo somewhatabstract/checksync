@@ -7,3 +7,4 @@ Updated checksum for sync-tag 'remote_target_self_hash' referencing 'https://git
 Info     Fixed issues in 1 file(s)
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

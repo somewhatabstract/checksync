@@ -4,6 +4,8 @@ exit code: 0
 {
     "files": {},
     "launchString": "checksync -u ",
+    "platform": "<PLATFORM>",
     "version": "0.0.0"
 }
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

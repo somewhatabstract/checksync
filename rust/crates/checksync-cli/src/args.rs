@@ -13,9 +13,14 @@ use std::path::PathBuf;
 use checksync_core::{ConfigSource, MigrationMode, Progress};
 use indexmap::IndexSet;
 
-use names::{Exclusive, Flag, OUTPUT_CACHE_NAMES, Text};
+use names::{Exclusive, Flag, OUTPUT_CACHE_NAMES, REMOVED_CACHE_NAMES, Text};
 
 mod names;
+
+/// What the message for unknown options ends with when they include one that
+/// read a cache.
+const REMOVED_CACHE_HINT: &str = "\n--use-cache, --from-cache and -f were removed in \
+    checksync 12. A full run is fast enough without a cache.";
 
 /// Why a command line can't be run.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,7 +61,11 @@ impl fmt::Display for ArgsError {
                 } else {
                     "arguments"
                 };
-                write!(f, "Unknown {noun}: {}", names.join(", "))
+                let removed = names
+                    .iter()
+                    .any(|name| REMOVED_CACHE_NAMES.contains(&name.as_str()));
+                let hint = if removed { REMOVED_CACHE_HINT } else { "" };
+                write!(f, "Unknown {noun}: {}{hint}", names.join(", "))
             }
             Self::Conflict { option, with } => {
                 write!(f, "Arguments {option} and {with} are mutually exclusive")

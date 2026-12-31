@@ -3,5 +3,7 @@ cwd: __conformance__/fixtures/bad-config
 exit code: 6
 --- stdout ---
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    malformed.json
-(rest not recorded)
+Could not parse the JSON: key must be a string at line 1 column 3
+

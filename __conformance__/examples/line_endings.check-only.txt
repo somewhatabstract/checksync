@@ -10,3 +10,4 @@ Make sure you've made corresponding changes in the source file, if necessary (1 
   
   checksync -u __examples__/line_endings/crlf.txt
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

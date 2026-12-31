@@ -39,6 +39,8 @@ exit code: 3
         ]
     },
     "launchString": "checksync -u __examples__/no_checksums/example_one-a.js __examples__/no_checksums/example_one-b.py",
+    "platform": "<PLATFORM>",
     "version": "0.0.0"
 }
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

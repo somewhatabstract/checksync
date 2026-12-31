@@ -3,5 +3,7 @@ cwd: __conformance__/fixtures/bad-config
 exit code: 6
 --- stdout ---
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    missing.json
-(rest not recorded)
+Could not read the file: <OS MESSAGE> (os error 2)
+

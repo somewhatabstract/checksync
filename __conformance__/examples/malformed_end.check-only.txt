@@ -6,6 +6,7 @@ exit code: 2
   __examples__/malformed_end/malformed_badid.js
   __examples__/malformed_end/malformed_noid.js
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    __examples__/malformed_end/malformed_badid.js:7
 Malformed sync-end: format should be 'sync-end:<label>'
 

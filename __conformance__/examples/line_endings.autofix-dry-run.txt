@@ -11,3 +11,4 @@ To fix, run:
   checksync -u __examples__/line_endings/crlf.txt
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
