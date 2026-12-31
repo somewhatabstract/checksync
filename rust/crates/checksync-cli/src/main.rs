@@ -4,6 +4,7 @@ mod args;
 mod color;
 mod github;
 mod help;
+mod launch;
 mod platform;
 
 use std::ffi::OsString;
@@ -18,6 +19,7 @@ use args::{Args, parse_args};
 use color::use_color;
 use github::annotation_workspace;
 use help::help_text;
+use launch::{PackageManagerEnv, package_command};
 use platform::version_line;
 
 /// The memory allocator of the static Linux build.
@@ -41,6 +43,10 @@ fn main() -> std::process::ExitCode {
     );
     run(
         std::env::args_os(),
+        &PackageManagerEnv {
+            user_agent: std::env::var_os("npm_config_user_agent"),
+            path: std::env::var_os("PATH"),
+        },
         std::env::current_dir(),
         color,
         annotate_from,
@@ -53,17 +59,18 @@ fn main() -> std::process::ExitCode {
 /// Runs checksync with the given command line, and returns the exit code.
 ///
 /// `args` starts with the path checksync was started from, as the operating
-/// system gives it. `cwd` is the working folder, or the error from reading
-/// it. Messages go to `out`, the standard output, and `err`, the standard
-/// error, and they're colored when `color` is `true`. When `annotate_from`
-/// is a folder, each problem is also annotated for GitHub Actions, with its
-/// file's path relative to that folder. A relative or empty folder is taken
-/// from the process's working folder, not from `cwd`. With JSON output,
-/// whether `--json` or the configuration file asks for it, nothing is
-/// annotated, since annotations would break the JSON. With `--version`
-/// or `--help`, only the version or the help text is written, to `out`, and
-/// nothing is checked. Likewise, with `--print-config`, only the resolved
-/// settings are written, as the JSON of a configuration file, and
+/// system gives it. `env` tells which package manager ran checksync, if
+/// one did, as [`package_command`] takes it. `cwd` is the working folder,
+/// or the error from reading it. Messages go to `out`, the standard output,
+/// and `err`, the standard error, and they're colored when `color` is `true`.
+/// When `annotate_from` is a folder, each problem is also annotated for GitHub
+/// Actions, with its file's path relative to that folder. A relative or empty
+/// folder is taken from the process's working folder, not from `cwd`. With
+/// JSON output, whether `--json` or the configuration file asks for it,
+/// nothing is annotated, since annotations would break the JSON. With
+/// `--version` or `--help`, only the version or the help text is written, to
+/// `out`, and nothing is checked. Likewise, with `--print-config`, only the
+/// resolved settings are written, as the JSON of a configuration file, and
 /// `--verbose` is ignored. Otherwise, with `--verbose`, the exit code is
 /// written last.
 ///
@@ -72,6 +79,7 @@ fn main() -> std::process::ExitCode {
 /// doesn't know a newer option is when they matter most.
 fn run(
     args: impl IntoIterator<Item = OsString>,
+    env: &PackageManagerEnv,
     cwd: io::Result<PathBuf>,
     color: bool,
     annotate_from: Option<PathBuf>,
@@ -80,6 +88,10 @@ fn run(
 ) -> ExitCode {
     let mut args = args.into_iter();
     let launched_as = PathBuf::from(args.next().unwrap_or_else(|| "checksync".into()));
+    let launched_as = match package_command(&launched_as, env) {
+        Some(command) => PathBuf::from(command),
+        None => launched_as,
+    };
     // Like the logger, a line that can't be written is dropped.
     let _ = writeln!(err, "{}", version_line());
     let mut log = Logger::new(out, err, Format::new(color), false);
@@ -105,8 +117,9 @@ fn run(
 /// returns the exit code.
 ///
 /// `cwd` is the working folder, or the error from reading it, and
-/// `launched_as` is the path checksync was started from. With `--cwd`, the
-/// run starts in the folder it names instead, relative to `cwd`.
+/// `launched_as` is the path checksync was started from, or the command that a
+/// package manager runs it with. With `--cwd`, the run starts in the folder it
+/// names instead, relative to `cwd`.
 fn run_parsed(
     parsed: Args,
     cwd: io::Result<PathBuf>,
@@ -160,8 +173,8 @@ fn run_parsed(
         return ExitCode::Success;
     }
     // A path that checksync was started from is relative to the folder it
-    // started in, which the run may not be in. A bare command name isn't a
-    // path, so it stays as it is.
+    // started in, which the run may not be in. A command isn't a path, so it
+    // stays as it is.
     let launched_as = if launched_as.components().count() > 1 {
         cwd.join(launched_as)
     } else {
