@@ -1,7 +1,7 @@
 //! Walking a crab along the terminal while checksync runs.
 //!
-//! The crab is called Nails, or Rusty Nails in full, because checksync nails
-//! pieces of code together so that they can't drift apart.
+//! The name's Nails. Hard As Nails. The crab is called that because checksync
+//! nails pieces of code together so that they can't drift apart.
 
 mod walk;
 
