@@ -1,0 +1,26 @@
+name: Re-run check
+on:
+  push:
+    branches: [claude/project-thread-049y1x-12-rerun-check]
+permissions:
+  contents: read
+jobs:
+  artifacts:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Earlier
+      id: earlier
+      if: github.run_attempt > 1
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: one
+        path: earlier
+    - run: |
+        echo "earlier: ${{ steps.earlier.outcome }}"; cat earlier/* || true
+        echo "attempt $GITHUB_RUN_ATTEMPT" > one.txt; cp one.txt two.txt
+    - name: Same name again, without overwrite
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: one
+        path: one.txt
