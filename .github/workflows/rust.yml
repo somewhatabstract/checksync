@@ -80,7 +80,7 @@ jobs:
         fi
         files=$(git diff --name-only --no-renames HEAD^1 HEAD)
         pattern='^(rust/|__conformance__/|__examples__/|src/conformance/'
-        pattern+='|packages/checksync/package\.json$|bin/conformance\.ts$|src/error-codes\.ts$|src/checksync\.schema\.json$'
+        pattern+='|packages/checksync/package\.json$|bin/conformance\.ts$'
         pattern+='|package\.json$|pnpm-lock\.yaml$|\.checksyncrc\.json$|\.gitignore$'
         pattern+='|\.gitattributes$|\.github/workflows/rust\.yml$)'
         if grep -qE "$pattern" <<< "$files"; then

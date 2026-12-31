@@ -31,7 +31,7 @@ import getRegistryResponse from "../src/trial-install/get-registry-response";
 import readPackedPackage from "../src/trial-install/read-packed-package";
 import runCommand from "../src/trial-install/run-command";
 import {Expectation, PackedPackage} from "../src/trial-install/types";
-import {ExitCode} from "../src/exit-codes";
+import {ExitCode} from "../src/trial-install/exit-code";
 
 const PLATFORM = `${process.platform}-${process.arch}`;
 
