@@ -6,4 +6,5 @@ paths:
   - src
 paths-ignore:
   - "**/__tests__"
+  - rust/crates/*/tests
   - rust/target

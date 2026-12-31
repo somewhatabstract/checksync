@@ -30,7 +30,7 @@ jobs:
       with:
         persist-credentials: false
 
-    # CodeQL reads both languages from their source, without a build.
+    # CodeQL does not need a build for either language.
     - name: Initialize CodeQL
       uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
