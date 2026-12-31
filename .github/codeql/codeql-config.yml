@@ -1,6 +1,10 @@
 name: CheckSync CodeQL config
 paths:
-  - "src"
-  - "packages"
+  - bin
+  - packages
+  - rust
+  - src
 paths-ignore:
   - "**/__tests__"
+  - rust/crates/*/tests
+  - rust/target
