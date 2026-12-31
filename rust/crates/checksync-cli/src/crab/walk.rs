@@ -24,11 +24,11 @@ const QUICK_STEPS: usize = 8;
 /// A crab's walk along a line, from side to side until it's time to go.
 ///
 /// Then the crab scurries off. One that takes its time first walks far enough
-/// to be seen, stops, startled, and runs all the way off the right-hand side.
+/// to be seen, stops, startled, and runs all the way off the line.
 /// One that doesn't comes out only when there's enough to do, and is gone
 /// after a few quick steps, close enough together for the eye to follow.
-/// Either can uncover a message as it runs, starting on whichever side of the
-/// message it's on.
+/// Either can uncover a message at the start of the line as it runs: to the
+/// right when it's over the message, and otherwise back to the line's start.
 /// Times are measured from when the walk started.
 #[derive(Debug)]
 pub(super) struct Walk {
@@ -114,9 +114,15 @@ impl Walk {
             let dash = exit.gone.saturating_sub(exit.dashes);
             let message = &exit.message;
             let target = self.exit_column(column, message, width);
-            let run = portion(column.abs_diff(target), dashed, dash);
             if target < column {
-                let column = column - run;
+                // A quick run from far away would be too fast to follow, so it
+                // starts beside the message instead.
+                let from = if self.leisurely {
+                    column
+                } else {
+                    column.min(columns(message))
+                };
+                let column = from - portion(from, dashed, dash);
                 let beside = column + CRAB_WIDTH + DUST_ON_THE_RIGHT.len();
                 let uncovered = part(message, beside..usize::MAX);
                 // What's still covered is all spaces, one for each column.
@@ -128,7 +134,7 @@ impl Walk {
                     &format!("{DUST_ON_THE_RIGHT}{uncovered}"),
                 )
             } else {
-                let column = column + run;
+                let column = column + portion(target - column, dashed, dash);
                 let dust = &DUST[DUST.len().saturating_sub(column)..];
                 let before = column - dust.len();
                 let uncovered = part(message, 0..before);
@@ -149,6 +155,8 @@ impl Walk {
 
     /// Returns the column that a crab leaving from `column` runs to, on a line
     /// of `width` columns, to uncover all of `message`.
+    ///
+    /// It's 0 for a crab that's past the message, which runs back.
     fn exit_column(&self, column: usize, message: &str, width: usize) -> usize {
         let message = columns(message);
         if message == 0 && self.leisurely {
@@ -466,6 +474,25 @@ mod tests {
 
         // Act
         let line = walk.line_at(at(time), 27);
+
+        // Assert
+        assert_eq!(line.as_deref(), Some(expected));
+    }
+
+    #[rstest]
+    #[case::setting_off(1000, "             🦀=--")]
+    #[case::halfway(1017, "       🦀=--j")]
+    #[case::the_last_step(1033, " 🦀=--defghij")]
+    fn runs_back_from_beside_the_message_when_it_is_brief(
+        #[case] time: u64,
+        #[case] expected: &str,
+    ) {
+        // Arrange
+        let mut walk = brief_walk();
+        walk.leave(at(1000), "🎉 abcdefghij");
+
+        // Act
+        let line = walk.line_at(at(time), 100);
 
         // Assert
         assert_eq!(line.as_deref(), Some(expected));
