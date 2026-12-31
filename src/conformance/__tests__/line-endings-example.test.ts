@@ -6,7 +6,7 @@ import path from "path";
  * while its files really use different ones. If an editor or git ever
  * normalized them, every golden file would still match, so check the bytes.
  */
-const EXAMPLE_DIR = path.join(__dirname, "../../__examples__/line_endings");
+const EXAMPLE_DIR = path.join(__dirname, "../../../__examples__/line_endings");
 
 /**
  * Get each distinct line ending a file uses.

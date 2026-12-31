@@ -3,6 +3,7 @@
     "extends": "../tsconfig-shared.json",
     "compilerOptions": {
         "rootDir": ".",
+        "types": ["node", "jest", "jest-extended"],
         "outDir": "../dist"
     },
     "references": [
@@ -13,8 +14,5 @@
     ],
     "include": [
         "**/*.ts",
-    ],
-    "files": [
-        "checksync.schema.json",
     ]
 }

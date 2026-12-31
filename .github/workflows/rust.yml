@@ -7,8 +7,8 @@ name: Rust CI
 # uses), the repository's own checksync settings and ignore file, which some
 # cases read, the .gitattributes that keeps those files byte-exact on Windows,
 # the npm package's manifest, which has the version, or this workflow changed.
-# So pull requests that only touch the TypeScript implementation don't pay for
-# a Rust build. Pushes to main, nightly runs and manual runs always do the work.
+# So pull requests that only touch other files don't pay for a Rust build.
+# Pushes to main, nightly runs and manual runs always do the work.
 on:
   pull_request:
     types: [edited, opened, synchronize, ready_for_review, reopened]

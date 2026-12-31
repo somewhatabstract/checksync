@@ -16,11 +16,7 @@ module.exports = {
     coverageDirectory: "coverage",
 
     // Where our coverage data does and does not come from.
-    collectCoverageFrom: [
-        "src/**/*.ts",
-        "!src/__tests__/*.ts",
-        "packages/*/launcher/*.js",
-    ],
+    collectCoverageFrom: ["src/**/*.ts", "packages/*/launcher/*.js"],
 
     // The test environment that will be used for testing
     testEnvironment: "node",
@@ -32,5 +28,5 @@ module.exports = {
 
     prettierPath: null,
 
-    setupFilesAfterEnv: ["jest-extended/all", "./jest.setup.js"],
+    setupFilesAfterEnv: ["jest-extended/all"],
 };

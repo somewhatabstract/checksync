@@ -17,16 +17,6 @@
             "console": "integratedTerminal",
             "internalConsoleOptions": "neverOpen",
             "program": "${workspaceFolder}/node_modules/jest/bin/jest"
-        },
-        {
-            "type": "node",
-            "request": "launch",
-            "name": "Launch Program",
-            "program": "${workspaceFolder}/bin/checksync.dev.js",
-            "args": [
-                "--config",
-                "/Users/jeffyates/khan/webapp/.checksyncrc.json"
-            ],
         }
     ]
 }

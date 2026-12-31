@@ -59,7 +59,7 @@ pub(crate) enum TargetType {
 /// A target named by one sync-start tag.
 #[expect(
     clippy::struct_field_names,
-    reason = "the field has the name the JavaScript's `Target` gives it"
+    reason = "a tag's own word for this path or URL is its target"
 )]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Target {
