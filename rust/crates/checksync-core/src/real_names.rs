@@ -3,11 +3,11 @@
 //! Where the disk ignores case, `A.JS` names a file called `a.js`. Tags and
 //! messages need the file's real name, so typed paths are changed to it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf, is_separator};
 
-/// Finds the real names in typed paths, reading each folder only once.
+/// Finds the real names in typed paths, remembering what's in each folder.
 ///
 /// Whether case matters depends on the disk, or even the folder, not on the
 /// operating system. So the file system is asked whether a typed path exists,
@@ -17,7 +17,7 @@ pub(crate) struct RealNames<'a> {
     /// The absolute folder that typed paths are relative to.
     cwd: &'a Path,
     /// The names in each folder read so far.
-    listings: HashMap<PathBuf, Vec<String>>,
+    listings: HashMap<PathBuf, HashSet<String>>,
 }
 
 impl<'a> RealNames<'a> {
@@ -30,13 +30,23 @@ impl<'a> RealNames<'a> {
         }
     }
 
-    /// Returns a typed path or glob with each name in it that exists spelled
-    /// as it is on disk.
+    /// Returns a typed glob with each name in it that exists spelled as it is
+    /// on disk.
     ///
-    /// Symlinks keep their own names. Anything that doesn't exist, such as a
-    /// name with a wildcard, stays as it is, and so do the separators.
+    /// A `!` before the glob is kept, and symlinks keep their own names.
+    /// Anything that doesn't exist, such as a name with a wildcard, a brace
+    /// group or an escape, stays as it is, and so do the separators.
     #[must_use]
-    pub(crate) fn in_text(&mut self, typed: &str) -> String {
+    pub(crate) fn in_glob(&mut self, typed: &str) -> String {
+        match typed.strip_prefix('!') {
+            Some(glob) => format!("!{}", self.in_text(glob)),
+            None => self.in_text(typed),
+        }
+    }
+
+    /// Returns typed text with each name in it that exists spelled as it is
+    /// on disk.
+    fn in_text(&mut self, typed: &str) -> String {
         let mut real = String::with_capacity(typed.len());
         let mut start = 0;
         for part in typed.split_inclusive(is_separator) {
@@ -54,9 +64,10 @@ impl<'a> RealNames<'a> {
     }
 
     /// Returns a typed path with each name in it that exists spelled as it is
-    /// on disk, as [`in_text`](Self::in_text) does.
+    /// on disk.
     ///
-    /// A path that isn't valid Unicode is returned as it is.
+    /// Symlinks keep their own names, and names that don't exist stay as they
+    /// are. A path that isn't valid Unicode is returned as it is.
     #[must_use]
     pub(crate) fn in_path(&mut self, typed: &Path) -> PathBuf {
         match typed.to_str() {
@@ -84,7 +95,7 @@ impl<'a> RealNames<'a> {
 /// Returns the names in a folder, leaving out any that aren't valid Unicode.
 ///
 /// A folder that can't be read has none.
-fn names_in(folder: &Path) -> Vec<String> {
+fn names_in(folder: &Path) -> HashSet<String> {
     fs::read_dir(folder)
         .into_iter()
         .flatten()
@@ -97,10 +108,9 @@ fn names_in(folder: &Path) -> Vec<String> {
 ///
 /// An exact match comes first, since a disk where case matters can have names
 /// that differ only by case. Otherwise it's the name that differs only by case.
-fn find_name<'a>(names: &'a [String], typed: &str) -> Option<&'a str> {
+fn find_name<'a>(names: &'a HashSet<String>, typed: &str) -> Option<&'a str> {
     names
-        .iter()
-        .find(|name| *name == typed)
+        .get(typed)
         .or_else(|| {
             let typed = typed.to_lowercase();
             names.iter().find(|name| name.to_lowercase() == typed)
@@ -151,7 +161,7 @@ mod tests {
         let dir = folder();
 
         // Act
-        let result = RealNames::new(dir.path()).in_text(typed);
+        let result = RealNames::new(dir.path()).in_glob(typed);
 
         // Assert
         assert_eq!(result, typed);
@@ -163,6 +173,7 @@ mod tests {
     #[case::a_folder_before_a_glob("SUB/*.JS", "sub/*.JS")]
     #[case::dots("./SUB/../Sub/A.js", "./sub/../sub/a.js")]
     #[case::brackets("SRC/[SLUG]/B.JS", "src/[slug]/b.js")]
+    #[case::an_exclusion("!SUB/*.js", "!sub/*.js")]
     fn uses_the_real_names_only_where_case_is_ignored(#[case] typed: &str, #[case] real: &str) {
         // Arrange
         let dir = folder();
@@ -173,7 +184,7 @@ mod tests {
         };
 
         // Act
-        let result = RealNames::new(dir.path()).in_text(typed);
+        let result = RealNames::new(dir.path()).in_glob(typed);
 
         // Assert
         assert_eq!(result, expected);
@@ -190,6 +201,19 @@ mod tests {
 
         // Assert
         assert_eq!(result, typed);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn keeps_the_separators_of_a_windows_path() {
+        // Arrange
+        let dir = folder();
+
+        // Act
+        let result = RealNames::new(dir.path()).in_glob(r"SUB\A.JS");
+
+        // Assert
+        assert_eq!(result, r"sub\a.js");
     }
 
     #[cfg(target_os = "linux")]
@@ -216,7 +240,7 @@ mod tests {
     #[case::nothing_for_another_name(&["b.js"], "a.js", None)]
     fn finds(#[case] names: &[&str], #[case] typed: &str, #[case] expected: Option<&str>) {
         // Arrange
-        let names: Vec<String> = names.iter().map(|&name| name.to_owned()).collect();
+        let names = names.iter().map(|&name| name.to_owned()).collect();
 
         // Act
         let result = find_name(&names, typed);

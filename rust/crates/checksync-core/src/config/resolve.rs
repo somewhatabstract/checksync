@@ -81,10 +81,13 @@ pub struct GivenOptions {
 /// marker, and the configuration file is looked for there first. The
 /// configuration file's root folder, relative to its own folder, is used
 /// only when `given` has neither a root folder nor a root marker, and it
-/// too replaces the root marker. Paths in `given` can be in another case
-/// where the disk ignores case, and the settings have the names on disk
-/// instead. Each step is written to `log` as a verbose
+/// too replaces the root marker. Each step is written to `log` as a verbose
 /// message.
+///
+/// Where the disk ignores case, paths and globs in `given`, and either root
+/// folder, can be in another case than the names on disk. The settings have
+/// the names on disk instead. The configuration file's globs stay as they
+/// are.
 ///
 /// # Errors
 ///
@@ -134,7 +137,8 @@ pub fn resolve_options(
     // folder, which is relative to the file's folder.
     let root = match (root, config.root) {
         (None, Some(config_root)) if root_marker.is_none() => {
-            let folder = run_folder.join(&config_root);
+            let folder =
+                run_folder.join(RealNames::new(&run_folder).in_path(Path::new(&config_root)));
             Some(root_folder(&folder, &run_folder, log).map_err(|_| ExitCode::BadConfig)?)
         }
         (root, _) => root,
@@ -167,7 +171,11 @@ pub fn resolve_options(
     if let Some(comments) = given.comments.or(config.comments) {
         options = options.with_comments(comments);
     }
-    if let Some(exclude_globs) = given.exclude_globs.or(config.exclude_globs) {
+    if let Some(exclude_globs) = given
+        .exclude_globs
+        .map(|globs| with_real_names(&globs, &run_folder))
+        .or(config.exclude_globs)
+    {
         options = options.with_exclude_globs(exclude_globs);
     }
     if let Some(ignore_files) = given
@@ -189,7 +197,7 @@ pub fn resolve_options(
 /// with the names in them that exist spelled as they are on disk.
 fn with_real_names(given: &[String], folder: &Path) -> Vec<String> {
     let mut real_names = RealNames::new(folder);
-    given.iter().map(|text| real_names.in_text(text)).collect()
+    given.iter().map(|text| real_names.in_glob(text)).collect()
 }
 
 /// Returns the absolute path of the root folder `root`, with its symlinks

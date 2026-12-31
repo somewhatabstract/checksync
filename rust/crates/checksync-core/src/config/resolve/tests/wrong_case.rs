@@ -39,6 +39,35 @@ fn keeps_the_case_of_the_configuration_files_globs() {
 }
 
 #[test]
+fn uses_the_real_names_of_the_globs_to_ignore_given() {
+    // Arrange
+    let (_dir, cwd) = folder(&[("sub/gen/a.js", "")]);
+    let given = GivenOptions {
+        exclude_globs: Some(strings(&["SUB/gen/**"])),
+        ..given_config(ConfigSource::Skip)
+    };
+
+    // Act
+    let result = options(given, &cwd);
+
+    // Assert
+    assert_eq!(result.exclude_globs, ["sub/gen/**"]);
+}
+
+#[test]
+fn uses_the_real_name_of_the_configuration_files_root_folder() {
+    // Arrange
+    let (_dir, cwd) = folder(&[("rc.json", r#"{"root": "SUB"}"#), ("sub/a.js", "")]);
+    let given = given_config(ConfigSource::File(PathBuf::from("rc.json")));
+
+    // Act
+    let result = options(given, &cwd);
+
+    // Assert
+    assert_eq!(result.root, Some(cwd.join("sub")));
+}
+
+#[test]
 fn uses_the_real_names_of_the_ignore_files_given() {
     // Arrange
     let (_dir, cwd) = folder(&[(".gitignore", "")]);

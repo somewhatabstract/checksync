@@ -11,9 +11,9 @@ use crate::real_names::RealNames;
 ///
 /// A relative `folder` is relative to `cwd`, the absolute path of the
 /// current working folder. The result is absolute, with symlinks resolved as
-/// the working folder reads once it's moved there, and with the names in `folder`
-/// spelled as they are on disk, even if it was typed in another case. The move is written to
-/// `log` as a verbose message.
+/// the working folder reads once it's moved there, and the names in `folder`
+/// spelled as they are on disk, even if they're given in another case.
+/// The move is written to `log` as a verbose message.
 ///
 /// # Errors
 ///
