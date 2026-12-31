@@ -20,8 +20,9 @@ on:
 # packages that aren't on npm yet, and creates the GitHub release if there isn't
 # one.
 #
-# npm trusts this workflow by its file name, so renaming it stops us from
-# publishing.
+# npm only lets this workflow publish from the "npm" environment, and GitHub only
+# lets main use that. So a copy of it on another branch can't publish. npm knows
+# both by name, so renaming this file or the environment stops us from publishing.
 #
 # For more info about the actions used here, see:
 # https://github.com/changesets/action#readme
@@ -93,6 +94,7 @@ jobs:
     # Skipped unless the trial install ran and passed.
     needs: trial-install
     runs-on: ubuntu-latest
+    environment: npm
     # Two pushes in a row could both find the same versions to publish. The
     # second one then waits, and skips what the first has published.
     concurrency:
