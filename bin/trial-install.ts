@@ -7,14 +7,16 @@
  * Usage:
  *   trial-install <folder> [<platform>]
  *
- * <folder>    The folder with the tarballs of checksync and of every platform
- *             package.
+ * <folder>    The folder with the tarballs of checksync and of the platform
+ *             packages to try.
  * <platform>  Fail unless Node.js runs as this platform, such as linux-x64.
  *             Node.js for one kind of processor can often run on another, and
  *             the trial would then be of the wrong package.
  *
  * The packages are served from a registry that runs only for the trial, so
- * package managers pick the platform package as they do from npm. Nothing is
+ * package managers pick the platform package as they do from npm. It lists the
+ * platform packages that have no tarball too. The trial fails if anything asks
+ * for one of those, as only the package for this platform is needed. Nothing is
  * published.
  */
 
@@ -28,10 +30,15 @@ import getMismatches from "../src/trial-install/get-mismatches";
 import getRegistryResponse from "../src/trial-install/get-registry-response";
 import readPackedPackage from "../src/trial-install/read-packed-package";
 import runCommand from "../src/trial-install/run-command";
-import {Expectation} from "../src/trial-install/types";
+import {Expectation, PackedPackage} from "../src/trial-install/types";
 import {ExitCode} from "../src/exit-codes";
 
 const PLATFORM = `${process.platform}-${process.arch}`;
+
+/**
+ * How the names of the files that stand in for tarballs end.
+ */
+const STAND_IN = "-stand-in.tgz";
 
 /**
  * Create a project with an out-of-date sync tag, which installs from `registry`.
@@ -58,12 +65,45 @@ const createProject = (registry: string): string => {
     return folder;
 };
 
+/**
+ * Get stand-ins for the platform packages that weren't packed.
+ *
+ * A machine only packs the packages for its own platforms. The stand-ins give
+ * package managers every platform to choose from, as on npm, so that we can tell
+ * if they choose a wrong one. They have the packages' real details, but no
+ * tarball, because nothing should download them.
+ *
+ * @param packed The packages that were packed.
+ * @returns A stand-in for every other platform package.
+ */
+const getStandIns = (
+    packed: ReadonlyArray<PackedPackage>,
+): ReadonlyArray<PackedPackage> => {
+    const workspace = path.join(__dirname, "..", "packages");
+    return fs
+        .readdirSync(workspace)
+        .map((folder) => ({
+            manifest: JSON.parse(
+                fs.readFileSync(
+                    path.join(workspace, folder, "package.json"),
+                    "utf8",
+                ),
+            ),
+            fileName: `${folder}${STAND_IN}`,
+            contents: Buffer.from("This package wasn't packed."),
+        }))
+        .filter(({manifest}) =>
+            packed.every((found) => found.manifest.name !== manifest.name),
+        );
+};
+
 const main = async (tarballs: string): Promise<boolean> => {
-    const packages = fs
+    const packed = fs
         .readdirSync(tarballs)
         .filter((name) => name.endsWith(".tgz"))
         .map((name) => readPackedPackage(tarballs, name));
-    const checksync = packages.find(
+    const packages = [...packed, ...getStandIns(packed)];
+    const checksync = packed.find(
         ({manifest}) => manifest.name === "checksync",
     );
     if (!checksync) {
@@ -73,7 +113,11 @@ const main = async (tarballs: string): Promise<boolean> => {
     // Without a version, npm doesn't install a prerelease.
     const toInstall = `checksync@${version}`;
 
+    const wronglyRequested = new Set<string>();
     const server = http.createServer((request, response) => {
+        if (request.url?.endsWith(STAND_IN)) {
+            wronglyRequested.add(request.url);
+        }
         const origin = `http://${request.headers.host}`;
         const body = getRegistryResponse(packages, origin, request.url ?? "/");
         response.statusCode = body == null ? 404 : 200;
@@ -169,6 +213,16 @@ const main = async (tarballs: string): Promise<boolean> => {
                 }),
             ]),
 
+            await inNewProject(
+                "With pnpm, without installing",
+                async (folder) => [
+                    await check(`pnpm dlx ${toInstall}`, folder, {
+                        exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
+                        stdout: "pnpm dlx checksync -u a.js b.js",
+                    }),
+                ],
+            ),
+
             await inNewProject("Without optional packages", async (folder) => [
                 await check(
                     `npm install ${toInstall} --no-audit --omit=optional`,
@@ -181,7 +235,15 @@ const main = async (tarballs: string): Promise<boolean> => {
                 }),
             ]),
         ];
-        return results.every(Boolean);
+        // Package managers ignore it when an optional package can't be
+        // installed, so the commands above work even then.
+        const onlyRequestedOne = wronglyRequested.size === 0;
+        console.log(
+            onlyRequestedOne
+                ? "\n✅ no other platform's package was downloaded"
+                : `\n❌ also downloaded: ${[...wronglyRequested].join(", ")}`,
+        );
+        return onlyRequestedOne && results.every(Boolean);
     } finally {
         server.close();
         for (const folder of folders) {

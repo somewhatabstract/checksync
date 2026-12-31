@@ -16,10 +16,9 @@ on:
 #
 # A push with neither, such as one with only empty changesets, does nothing.
 #
-# If publishing fails part of the way, use "Re-run failed jobs" on that run,
-# not "Re-run all jobs". It publishes the packages that aren't on npm yet, and
-# creates the GitHub release if there isn't one. CONTRIBUTING.md has more about
-# this.
+# If a release fails part of the way, re-run it. It publishes the
+# packages that aren't on npm yet, and creates the GitHub release if there isn't
+# one.
 #
 # npm trusts this workflow by its file name, so renaming it stops us from
 # publishing.
@@ -38,7 +37,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
-      publish-plan-artifact-id: ${{ steps.mode.outputs.publish-plan-artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,8 +86,6 @@ jobs:
     needs: release-pr
     if: needs.release-pr.outputs.mode == 'publish'
     uses: $/.github/workflows/trial-install.yml
-    with:
-      publish-plan-artifact-id: ${{ needs.release-pr.outputs.publish-plan-artifact-id }}
 
 
   publish:
@@ -123,8 +119,9 @@ jobs:
       - name: Download the files that were tried
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.trial-install.outputs.pack-dir-artifact-id }}
+          pattern: packages-*
           path: tarballs
+          merge-multiple: true
 
       # The platform packages go first, because checksync depends on them. It's
       # published once npm offers all of them, which can take a while, as npm
@@ -132,7 +129,7 @@ jobs:
       # nothing else depends on it.
       - name: Publish them
         shell: bash
-        run: pnpm release:publish tarballs/packages
+        run: pnpm release:publish tarballs
 
 
   github-release:

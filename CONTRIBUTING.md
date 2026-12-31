@@ -97,15 +97,13 @@ This is the old `checksync`. We only keep it as the reference that the [conforma
 
 Releases use [changesets][1]. When a PR is merged, a release PR is created or updated with all the changes since the last release. Merging that PR updates the versions and the changelog, and publishes to npm:
 
-1. The binary is built for every platform, and the packages are packed.
-2. The packed files are installed and run on each platform. The Intel Mac is left out, as its machines can take long to get. If a platform fails, nothing is published.
+1. On each platform, one job builds the binary and packs it, then installs and runs the packed files. One Mac does both kinds of Mac, and uses Rosetta to run the package for Intel.
+2. If a platform fails, nothing is published.
 3. Those same files are published, the platform packages first. npm scans every new version before anyone can install it, which can take 15 minutes or more, so `checksync` is only published once npm offers all the platform packages. The run doesn't wait for `checksync` itself, so it can take a while after the run before you can install the new version.
 4. A GitHub release is created, with a tag such as `v12.0.0`.
 
-You can do the first two steps without a release, on the Intel Mac too, by running the "Trial install" workflow from the Actions tab.
+You can do the first step without a release, by running the "Trial install" workflow from the Actions tab.
 
-If a release fails, look at the cause, then use "Re-run failed jobs" on that run within 30 days, while its packed files are kept. It publishes the packages that aren't on npm yet, and creates the GitHub release if there isn't one.
-
-- **Don't use "Re-run all jobs"** if some packages are on npm already. It packs only the others, and then the trial install fails because it needs them all.
+If a release fails, look at the cause, then re-run it from its page on GitHub, which allows that for 30 days. "Re-run failed jobs" is quicker, as it keeps what's done, but "Re-run all jobs" works too. Either one publishes the packages that aren't on npm yet, and creates the GitHub release if there isn't one.
 
 [1]:https://github.com/changesets/changesets/blob/main/README.md#documentation
