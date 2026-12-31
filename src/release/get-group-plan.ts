@@ -5,8 +5,9 @@ import {PackedPackage} from "../trial-install/types";
 import {PlannedPackage, PlannedTarball, PublishPlan} from "./types";
 
 /**
- * Get the plan with which Changesets publishes one group of packages from
- * their tarballs.
+ * Get the plan for publishing one group of packages from their tarballs.
+ *
+ * Changesets can publish the group with this plan.
  *
  * @param version The version of the plan's format.
  * @param group The packages to publish.
