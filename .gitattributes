@@ -8,3 +8,8 @@ __examples__/** text eol=lf
 # This example tests that line endings don't change checksums, so git must
 # never convert them.
 __examples__/line_endings/** -text
+
+# Each platform's package is packed on that platform, and gets these files as
+# they were checked out. They should be the same everywhere.
+LICENSE text eol=lf
+packages/** text=auto eol=lf

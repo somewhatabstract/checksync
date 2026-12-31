@@ -7,15 +7,16 @@
  * Usage:
  *   trial-install <folder> [<platform>]
  *
- * <folder>    The folder with the tarballs of checksync and of every platform
- *             package.
+ * <folder>    The folder with the tarballs of checksync and of the platform
+ *             packages to try.
  * <platform>  Fail unless Node.js runs as this platform, such as linux-x64.
  *             Node.js for one kind of processor can often run on another, and
  *             the trial would then be of the wrong package.
  *
  * The packages are served from a registry that runs only for the trial, so
- * package managers pick the platform package as they do from npm. Nothing is
- * published.
+ * package managers pick the platform package as they do from npm. It lists the
+ * platform packages that have no tarball too, but can't deliver them, so
+ * picking a wrong one fails. Nothing is published.
  */
 
 import fs from "fs";
@@ -28,7 +29,7 @@ import getMismatches from "../src/trial-install/get-mismatches";
 import getRegistryResponse from "../src/trial-install/get-registry-response";
 import readPackedPackage from "../src/trial-install/read-packed-package";
 import runCommand from "../src/trial-install/run-command";
-import {Expectation} from "../src/trial-install/types";
+import {Expectation, PackedPackage} from "../src/trial-install/types";
 import {ExitCode} from "../src/exit-codes";
 
 const PLATFORM = `${process.platform}-${process.arch}`;
@@ -58,12 +59,39 @@ const createProject = (registry: string): string => {
     return folder;
 };
 
+/**
+ * Get stand-ins for the platform packages that aren't in `packed`.
+ *
+ * They have the right details, but something that isn't a tarball.
+ */
+const getStandIns = (
+    packed: ReadonlyArray<PackedPackage>,
+): ReadonlyArray<PackedPackage> => {
+    const workspace = path.join(__dirname, "..", "packages");
+    return fs
+        .readdirSync(workspace)
+        .map((folder) => ({
+            manifest: JSON.parse(
+                fs.readFileSync(
+                    path.join(workspace, folder, "package.json"),
+                    "utf8",
+                ),
+            ),
+            fileName: `${folder}-stand-in.tgz`,
+            contents: Buffer.from("This package wasn't packed."),
+        }))
+        .filter(({manifest}) =>
+            packed.every((found) => found.manifest.name !== manifest.name),
+        );
+};
+
 const main = async (tarballs: string): Promise<boolean> => {
-    const packages = fs
+    const packed = fs
         .readdirSync(tarballs)
         .filter((name) => name.endsWith(".tgz"))
         .map((name) => readPackedPackage(tarballs, name));
-    const checksync = packages.find(
+    const packages = [...packed, ...getStandIns(packed)];
+    const checksync = packed.find(
         ({manifest}) => manifest.name === "checksync",
     );
     if (!checksync) {
@@ -168,6 +196,16 @@ const main = async (tarballs: string): Promise<boolean> => {
                     stdout: "pnpm checksync -u a.js b.js",
                 }),
             ]),
+
+            await inNewProject(
+                "With pnpm, without installing",
+                async (folder) => [
+                    await check(`pnpm dlx ${toInstall}`, folder, {
+                        exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
+                        stdout: "pnpm dlx checksync -u a.js b.js",
+                    }),
+                ],
+            ),
 
             await inNewProject("Without optional packages", async (folder) => [
                 await check(
