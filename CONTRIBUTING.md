@@ -70,7 +70,7 @@ Nothing updates the golden files automatically. The tests never change the examp
 
 ## 📦 Build And Publish
 
-The repository is a workspace. The packages that we publish are in `packages`: `checksync`, which finds and starts the right binary, and one package with the binary for each platform. They always share one version. The binary's source is in `rust`. The JavaScript version in `src` isn't published anymore.
+The repository is a workspace. The packages that we publish are in `packages`: `checksync`, which finds and starts the right binary, and one package with the binary for each platform. They always share one version. The binary's source is in `rust`. The TypeScript in `src` and `bin` is for our own tests and releases, and isn't published.
 
 ### Building what we publish
 
@@ -90,10 +90,6 @@ cp rust/target/release/checksync "packages/$(node -p 'process.platform + "-" + p
 On Windows, copy `rust/target/release/checksync.exe` into `packages/win32-x64` or `packages/win32-arm64`, then run `node packages/checksync/bin/checksync.js --version`.
 
 Build and copy again after each change to the Rust code. If you're only working on the Rust code, you don't need the launcher: `cargo run -- --version` in the `rust` folder builds and runs it in one go.
-
-### The JavaScript version
-
-This is the old `checksync`. Nothing uses it anymore, and we'll remove it soon. You only need it if you're looking into a difference between the two versions. Run it with `./bin/checksync.dev.js`, which doesn't need a build.
 
 ### Publishing
 
