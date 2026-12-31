@@ -41,14 +41,6 @@ export default [
         },
     },
     {
-        files: [
-            "**/src/**",
-            "**/bin/**",
-            "**/launcher/**",
-            "**/__tests__/**/*.ts",
-            "**/__mocks__/**/*.ts",
-        ],
-
         rules: {
             "constructor-super": "error",
             curly: "error",
