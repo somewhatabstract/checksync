@@ -14,6 +14,8 @@ on:
 #    versions that aren't on npm. We build and pack those, install and run the
 #    packed files on the platforms we support, and then publish the same files.
 #
+# A push with neither, such as one with only empty changesets, does nothing.
+#
 # If publishing fails part of the way, use "Re-run failed jobs" on that run,
 # not "Re-run all jobs". It carries on with the packages that aren't on npm
 # yet. CONTRIBUTING.md has more about this.
@@ -27,37 +29,15 @@ permissions:
   contents: read
 
 jobs:
-  mode:
-    name: Choose what to do
+  # The common path: most pushes only update the release PR, so this job does
+  # that itself, on the machine that found out that it's needed. The other jobs
+  # are for publishing, and are skipped unless there's something to publish.
+  release-pr:
+    name: Maybe update release PR
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
       publish-plan-artifact-id: ${{ steps.mode.outputs.publish-plan-artifact-id }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        name: Install pnpm
-        with:
-          run_install: false
-          package_json_file: package.json
-
-      - name: Install dependencies
-        shell: bash
-        run: pnpm install --frozen-lockfile
-
-      - name: Choose what to do
-        id: mode
-        uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
-
-
-  version:
-    name: Update release PR
-    needs: mode
-    if: needs.mode.outputs.mode == 'version'
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,11 +55,17 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
+      # Either "version", "publish" or "none", as explained at the top.
+      - name: Choose what to do
+        id: mode
+        uses: changesets/action/select-mode@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+
       # A token from our release bot, a GitHub App, that expires within an hour.
       # We use this rather than the GITHUB_TOKEN so that the release PR triggers
       # our other actions.
       - name: Create release bot token
         id: release-bot-token
+        if: steps.mode.outputs.mode == 'version'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
@@ -90,6 +76,7 @@ jobs:
       # The action pushes the release commit through the GitHub API with this
       # token, so the checkout needs no credentials.
       - name: Create or update release PR
+        if: steps.mode.outputs.mode == 'version'
         uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           github-token: ${{ steps.release-bot-token.outputs.token }}
@@ -97,11 +84,11 @@ jobs:
 
   trial-install:
     name: Trial install
-    needs: mode
-    if: needs.mode.outputs.mode == 'publish'
+    needs: release-pr
+    if: needs.release-pr.outputs.mode == 'publish'
     uses: $/.github/workflows/trial-install.yml
     with:
-      publish-plan-artifact-id: ${{ needs.mode.outputs.publish-plan-artifact-id }}
+      publish-plan-artifact-id: ${{ needs.release-pr.outputs.publish-plan-artifact-id }}
 
 
   publish:
