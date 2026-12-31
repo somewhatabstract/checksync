@@ -127,7 +127,8 @@ jobs:
 
       # The platform packages go first, because checksync depends on them. It's
       # published once npm offers all of them, which can take a while, as npm
-      # scans every new version. This job ends when npm offers checksync too.
+      # scans every new version. This job doesn't wait for checksync itself, as
+      # nothing else depends on it.
       - name: Publish them
         shell: bash
         run: pnpm release:publish tarballs

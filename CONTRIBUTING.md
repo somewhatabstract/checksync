@@ -99,7 +99,7 @@ Releases use [changesets][1]. When a PR is merged, a release PR is created or up
 
 1. On each platform, one job builds the binary and packs it, then installs and runs the packed files. One Mac does both kinds of Mac, and uses Rosetta to run the package for Intel.
 2. If a platform fails, nothing is published.
-3. Those same files are published, the platform packages first. npm scans every new version before anyone can install it, which can take 15 minutes or more, so `checksync` is only published once npm offers all the platform packages. The run ends when npm offers `checksync` too.
+3. Those same files are published, the platform packages first. npm scans every new version before anyone can install it, which can take 15 minutes or more, so `checksync` is only published once npm offers all the platform packages. The run doesn't wait for `checksync` itself, so it can take a while after the run before you can install the new version.
 4. A GitHub release is created, with a tag such as `v12.0.0`.
 
 npm only lets the release workflow publish from its `npm` environment, which GitHub only lets `main` use. Each package's settings on npm and the repository's environment settings on GitHub have these rules.
