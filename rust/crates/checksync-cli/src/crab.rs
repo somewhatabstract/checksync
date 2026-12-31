@@ -115,9 +115,18 @@ impl<L: Log> CrabLog<L> {
     }
 
     /// Waits for the crab, if one is out, to scurry off.
-    pub(crate) fn finish(self) {
-        if let Some(crab) = self.crab {
-            crab.stage.lock().walk.leave(crab.released.elapsed());
+    pub(crate) fn finish(mut self) {
+        self.see_off("");
+    }
+
+    /// Waits for the crab, if one is out, to scurry off, uncovering `message`
+    /// as it runs.
+    fn see_off(&mut self, message: &str) {
+        if let Some(crab) = self.crab.take() {
+            crab.stage
+                .lock()
+                .walk
+                .leave(crab.released.elapsed(), message);
             crab.stage.changed.notify_one();
             // Nothing is left to do about a crab that fell over.
             let _ = crab.walking.join();
@@ -169,6 +178,12 @@ impl<L: Log> Log for CrabLog<L> {
 
     fn annotate(&mut self, annotation: &Annotation<'_>) {
         self.write(|log| log.annotate(annotation));
+    }
+
+    fn reveal(&mut self, message: &str) {
+        // What the crab uncovers is only a drawing, which it takes with it.
+        self.see_off(message);
+        self.log.log(message);
     }
 
     fn show_progress(&mut self, progress: Progress) {
@@ -303,8 +318,8 @@ pub(crate) mod tests {
             .map(|line| {
                 let mut cells: Vec<char> = Vec::new();
                 for part in line.split('\r') {
-                    // A crab takes up two cells.
-                    let part = part.replace('🦀', "🦀🦀");
+                    // An emoji takes up two cells.
+                    let part = part.replace('🦀', "🦀🦀").replace('🎉', "🎉🎉");
                     let over: Vec<char> = part.chars().collect();
                     let kept = cells.split_off(over.len().min(cells.len()));
                     cells = [over, kept].concat();
@@ -438,6 +453,48 @@ pub(crate) mod tests {
 
         // Assert
         assert_eq!(shared.text(), "");
+    }
+
+    #[test]
+    fn leaves_only_the_message_it_reveals() {
+        // Arrange
+        let shared = Shared::default();
+        let mut log = log(&shared);
+        log.show_progress(Progress::Crab);
+
+        // Act
+        log.reveal("🎉 a");
+        log.finish();
+
+        // Assert
+        assert_eq!(screen(&shared.text()), ["🎉🎉 a", ""]);
+    }
+
+    #[test]
+    fn writes_the_message_it_reveals_once_the_crab_is_gone() {
+        // Arrange
+        let shared = Shared::default();
+        let mut log = log(&shared);
+        log.show_progress(Progress::Crab);
+
+        // Act
+        log.reveal("🎉 a");
+
+        // Assert
+        assert!(shared.text().ends_with("\r🎉 a\n"));
+    }
+
+    #[test]
+    fn writes_a_message_to_reveal_as_it_is_without_a_crab() {
+        // Arrange
+        let shared = Shared::default();
+        let mut log = log(&shared);
+
+        // Act
+        log.reveal("🎉 a");
+
+        // Assert
+        assert_eq!(shared.text(), "🎉 a\n");
     }
 
     #[test]

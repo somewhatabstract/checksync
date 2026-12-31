@@ -42,6 +42,13 @@ pub trait Log {
     /// of it.
     fn annotate(&mut self, annotation: &Annotation<'_>);
 
+    /// Writes a one-line message as it is, as whatever shows progress ends.
+    ///
+    /// By default, it's written as any other message is.
+    fn reveal(&mut self, message: &str) {
+        self.log(message);
+    }
+
     /// Shows `progress` until the run ends, if there's somewhere to show it.
     ///
     /// By default, there's nowhere.
