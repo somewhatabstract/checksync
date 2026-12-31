@@ -70,6 +70,8 @@ const main = async (tarballs: string): Promise<boolean> => {
         throw new Error(`There's no checksync package in ${tarballs}`);
     }
     const {version} = checksync.manifest;
+    // Without a version, npm doesn't install a prerelease.
+    const toInstall = `checksync@${version}`;
 
     const server = http.createServer((request, response) => {
         const origin = `http://${request.headers.host}`;
@@ -133,7 +135,7 @@ const main = async (tarballs: string): Promise<boolean> => {
         const results = [
             await inNewProject("With npm", async (folder) => [
                 await check(
-                    "npm install checksync --no-audit",
+                    `npm install ${toInstall} --no-audit`,
                     folder,
                     installed,
                 ),
@@ -151,7 +153,7 @@ const main = async (tarballs: string): Promise<boolean> => {
                 "With npx, without installing",
                 async (folder) => [
                     await check(
-                        "npx --yes checksync --version",
+                        `npx --yes ${toInstall} --version`,
                         folder,
                         showsVersion,
                     ),
@@ -159,7 +161,7 @@ const main = async (tarballs: string): Promise<boolean> => {
             ),
 
             await inNewProject("With pnpm", async (folder) => [
-                await check("pnpm add checksync", folder, installed),
+                await check(`pnpm add ${toInstall}`, folder, installed),
                 await check("pnpm checksync --version", folder, showsVersion),
                 await check("pnpm checksync", folder, {
                     exitCode: ExitCode.DESYNCHRONIZED_BLOCKS,
@@ -169,7 +171,7 @@ const main = async (tarballs: string): Promise<boolean> => {
 
             await inNewProject("Without optional packages", async (folder) => [
                 await check(
-                    "npm install checksync --no-audit --omit=optional",
+                    `npm install ${toInstall} --no-audit --omit=optional`,
                     folder,
                     installed,
                 ),

@@ -73,7 +73,7 @@ The repository is a workspace. The packages that we publish are in `packages`: `
 ### Building what we publish
 
 - **The binary:** run `cargo build --release` in the `rust` folder.
-- **A package:** run `pnpm pack` in its folder to see what would be published. A platform package needs its binary copied into it first.
+- **A package:** run `pnpm pack` in its folder to see what would be published. A platform package needs its binary copied into it first, and packing fails without it.
 
 ### Running what we publish
 
@@ -95,6 +95,17 @@ This is the old `checksync`. We only keep it as the reference that the [conforma
 
 ### Publishing
 
-Releases use [changesets][1]. When a PR is merged, a release PR is created or updated with all the changes since the last release. Merging that PR updates the versions and the changelog. It doesn't publish anything to npm at the moment, because the packages are private until our release workflow can publish the binaries.
+Releases use [changesets][1]. When a PR is merged, a release PR is created or updated with all the changes since the last release. Merging that PR updates the versions and the changelog, and publishes to npm:
+
+1. The binary is built for every platform, and the packages are packed.
+2. The packed files are installed and run on each platform. The Intel Mac is left out, as its machines can take long to get. If a platform fails, nothing is published.
+3. Those same files are published, the platform packages first and `checksync` last.
+
+You can do the first two steps without a release, on the Intel Mac too, by running the "Trial install" workflow from the Actions tab.
+
+If a release fails, look at the cause, then use "Re-run failed jobs" on that run within 30 days, while its packed files are kept. Packages that are already on npm are skipped.
+
+- **Don't use "Re-run all jobs"** if some packages are on npm already. It packs only the others, and then the trial install fails because it needs them all.
+- **If the packages are on npm but a git tag or the GitHub release is missing**, add it by hand. A re-run doesn't.
 
 [1]:https://github.com/changesets/changesets/blob/main/README.md#documentation

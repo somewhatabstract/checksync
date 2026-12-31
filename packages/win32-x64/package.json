@@ -1,7 +1,6 @@
 {
     "name": "@checksync/win32-x64",
     "version": "11.1.0",
-    "private": true,
     "description": "The Windows x64 binary of checksync.",
     "bugs": {
         "url": "https://github.com/somewhatabstract/checksync/issues"
@@ -25,5 +24,8 @@
     "preferUnplugged": true,
     "files": [
         "checksync.exe"
-    ]
+    ],
+    "scripts": {
+        "prepack": "node ../../bin/check-package-files.js"
+    }
 }

@@ -1,7 +1,6 @@
 {
     "name": "@checksync/darwin-arm64",
     "version": "11.1.0",
-    "private": true,
     "description": "The macOS arm64 binary of checksync.",
     "bugs": {
         "url": "https://github.com/somewhatabstract/checksync/issues"
@@ -28,5 +27,8 @@
     "preferUnplugged": true,
     "files": [
         "checksync"
-    ]
+    ],
+    "scripts": {
+        "prepack": "node ../../bin/check-package-files.js"
+    }
 }
