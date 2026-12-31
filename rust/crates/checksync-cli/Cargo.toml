@@ -16,6 +16,10 @@ path = "src/main.rs"
 checksync-core = { path = "../checksync-core" }
 indexmap = "2"
 
+# Only the static Linux build needs another allocator.
+[target.'cfg(target_env = "musl")'.dependencies]
+mimalloc = { version = "0.1", default-features = false }
+
 [dev-dependencies]
 rstest = { version = "0.29", default-features = false }
 tempfile = "3"
