@@ -99,13 +99,13 @@ Releases use [changesets][1]. When a PR is merged, a release PR is created or up
 
 1. The binary is built for every platform, and the packages are packed.
 2. The packed files are installed and run on each platform. The Intel Mac is left out, as its machines can take long to get. If a platform fails, nothing is published.
-3. Those same files are published, the platform packages first and `checksync` last.
+3. Those same files are published, the platform packages first. npm scans every new version before anyone can install it, which can take 15 minutes or more, so `checksync` is only published once npm offers all the platform packages. The run ends when npm offers `checksync` too.
+4. A GitHub release is created, with a tag such as `v12.0.0`.
 
 You can do the first two steps without a release, on the Intel Mac too, by running the "Trial install" workflow from the Actions tab.
 
-If a release fails, look at the cause, then use "Re-run failed jobs" on that run within 30 days, while its packed files are kept. Packages that are already on npm are skipped.
+If a release fails, look at the cause, then use "Re-run failed jobs" on that run within 30 days, while its packed files are kept. It carries on with whatever is missing.
 
 - **Don't use "Re-run all jobs"** if some packages are on npm already. It packs only the others, and then the trial install fails because it needs them all.
-- **If the packages are on npm but a git tag or the GitHub release is missing**, add it by hand. A re-run doesn't.
 
 [1]:https://github.com/changesets/changesets/blob/main/README.md#documentation

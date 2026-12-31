@@ -17,8 +17,8 @@ on:
 # A push with neither, such as one with only empty changesets, does nothing.
 #
 # If publishing fails part of the way, use "Re-run failed jobs" on that run,
-# not "Re-run all jobs". It carries on with the packages that aren't on npm
-# yet. CONTRIBUTING.md has more about this.
+# not "Re-run all jobs". It carries on with whatever is missing.
+# CONTRIBUTING.md has more about this.
 #
 # npm trusts this workflow by its file name, so renaming it stops us from
 # publishing.
@@ -102,7 +102,7 @@ jobs:
       group: publish
       cancel-in-progress: false
     permissions:
-      contents: write # For git tags and GitHub releases
+      contents: read
       id-token: write # For provenance and trusted publishing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,15 +119,48 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
-      # Every package gets a git tag, and a GitHub release if it has a
-      # changelog. All of our changes are in the checksync changelog.
-      - name: Leave platform packages out of GitHub releases
-        shell: bash
-        run: rm -f packages/*-*/CHANGELOG.md
-
-      # The platform packages go first, because checksync depends on them. If
-      # one of them fails, checksync isn't published.
-      - name: Publish the files that were tried
-        uses: changesets/action/publish@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+      - name: Download the files that were tried
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pack-dir-artifact-id: ${{ needs.trial-install.outputs.pack-dir-artifact-id }}
+          artifact-ids: ${{ needs.trial-install.outputs.pack-dir-artifact-id }}
+          path: tarballs
+
+      # The platform packages go first, because checksync depends on them. It's
+      # published once npm offers all of them, which can take a while, as npm
+      # scans every new version. This job ends when npm offers checksync too.
+      - name: Publish them
+        shell: bash
+        run: pnpm release:publish tarballs/packages
+
+
+  github-release:
+    name: Create GitHub release
+    needs: [release-pr, publish]
+    # A re-run of the whole workflow finds nothing to publish if everything is
+    # on npm, but the release may still be missing.
+    if: >-
+      !cancelled() && (needs.publish.result == 'success'
+      || needs.release-pr.outputs.mode == 'none' && github.run_attempt > 1)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # For the git tag and the GitHub release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        name: Install pnpm
+        with:
+          run_install: false
+          package_json_file: package.json
+
+      - name: Install dependencies
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Create the release, unless it exists
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm release:github "$GITHUB_SHA"

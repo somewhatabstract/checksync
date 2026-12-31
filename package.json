@@ -82,6 +82,8 @@
         "test:conformance:rust": "node -r @swc-node/register ./bin/conformance.ts --launcher rust/target/release/checksync --allowlist rust/conformance-allowlist.txt",
         "test:conformance:rust:all": "pnpm test:conformance:rust --all",
         "test:trial-install": "node -r @swc-node/register ./bin/trial-install.ts",
+        "release:publish": "node -r @swc-node/register ./bin/publish-release.ts",
+        "release:github": "node -r @swc-node/register ./bin/create-github-release.ts",
         "test": "pnpm run test:unit && pnpm run test:conformance",
         "coverage:unit": "jest --colors --config jest.config.js --coverage",
         "coverage": "jest --colors --config jest.config.js --coverage"
