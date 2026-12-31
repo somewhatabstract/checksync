@@ -14,11 +14,15 @@ const DUST: &str = "--=";
 /// What a crab shows beside it when it notices that it's time to go.
 const STARTLED: &str = " !";
 
+/// How many columns a crab that doesn't take its time runs before it's gone.
+const QUICK_STEPS: usize = 8;
+
 /// A crab's walk along a line, from side to side until it's time to go.
 ///
-/// Then the crab scurries off the right-hand side. A crab that takes its
-/// time first walks far enough to be seen, and stops, startled. One that
-/// doesn't comes out only when there's enough to do, and is quick to leave.
+/// Then the crab scurries off. One that takes its time first walks far enough
+/// to be seen, stops, startled, and runs all the way off the right-hand side.
+/// One that doesn't comes out only when there's enough to do, and is gone
+/// after a few quick steps, close enough together for the eye to follow.
 /// Times are measured from when the walk started.
 #[derive(Debug)]
 pub(super) struct Walk {
@@ -54,7 +58,8 @@ impl Walk {
     /// Tells the crab, at `time`, that it's time to go.
     ///
     /// A crab that doesn't take its time is gone at once when it isn't out
-    /// yet, and otherwise takes at most a tenth of `time` to leave.
+    /// yet, and otherwise takes a thirtieth of the time it takes to cross the
+    /// line.
     pub(super) fn leave(&mut self, time: Duration) {
         self.exit = Some(if self.leisurely {
             let stops = time.max(self.crossing * 3 / 5);
@@ -66,7 +71,7 @@ impl Walk {
             }
         } else {
             let dash = if self.is_out(time) {
-                (time / 10).min(self.crossing / 30)
+                self.crossing / 30
             } else {
                 Duration::ZERO
             };
@@ -95,12 +100,13 @@ impl Walk {
         (time < exit.gone).then(|| {
             let dashed = time.saturating_sub(exit.dashes);
             let dash = exit.gone.saturating_sub(exit.dashes);
-            line(
-                width,
-                column + portion(width - column, dashed, dash),
-                DUST,
-                "",
-            )
+            let to_the_side = width - column;
+            let steps = if self.leisurely {
+                to_the_side
+            } else {
+                QUICK_STEPS.min(to_the_side)
+            };
+            line(width, column + portion(steps, dashed, dash), DUST, "")
         })
     }
 
@@ -329,29 +335,43 @@ mod tests {
         assert_eq!(line, None);
     }
 
-    #[test]
-    fn scurries_off_at_once_when_it_is_brief() {
+    #[rstest]
+    #[case::setting_off(500, "           --=🦀")]
+    #[case::halfway(517, "               --=🦀")]
+    #[case::the_last_step(533, "                  --=🦀")]
+    fn takes_a_few_quick_steps_when_it_is_brief(#[case] time: u64, #[case] expected: &str) {
         // Arrange
         let mut walk = brief_walk();
         walk.leave(at(500));
 
         // Act
-        let line = walk.line_at(at(510), WIDTH);
+        let line = walk.line_at(at(time), 30);
 
         // Assert
-        assert_eq!(line.as_deref(), Some("    --=🦀"));
+        assert_eq!(line.as_deref(), Some(expected));
     }
 
-    #[rstest]
-    #[case::a_tenth_of_a_short_run(100, 110)]
-    #[case::no_longer_after_a_long_run(5000, 5034)]
-    fn is_quickly_gone_when_it_is_brief(#[case] done: u64, #[case] gone: u64) {
+    #[test]
+    fn stays_on_the_line_when_there_is_no_room_for_its_quick_steps() {
         // Arrange
         let mut walk = brief_walk();
-        walk.leave(at(done));
+        walk.leave(at(1000));
 
         // Act
-        let line = walk.line_at(at(gone), WIDTH);
+        let line = walk.line_at(at(1033), WIDTH);
+
+        // Assert
+        assert_eq!(line.as_deref(), Some("        --="));
+    }
+
+    #[test]
+    fn is_quickly_gone_when_it_is_brief() {
+        // Arrange
+        let mut walk = brief_walk();
+        walk.leave(at(5000));
+
+        // Act
+        let line = walk.line_at(at(5034), WIDTH);
 
         // Assert
         assert_eq!(line, None);
