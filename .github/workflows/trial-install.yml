@@ -138,6 +138,7 @@ jobs:
         - win32-x64
         - win32-arm64
         # A release would have to wait for an Intel Mac, which can take long.
+        # Issue #2848 has a plan to include it.
         exclude:
         - platform: ${{ inputs.publish-plan-artifact-id && 'darwin-x64' || 'none' }}
     steps:
