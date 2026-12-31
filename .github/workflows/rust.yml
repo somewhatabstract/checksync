@@ -188,7 +188,7 @@ jobs:
 
     # Release mode, with the optimizations the published binary gets, so
     # this checks what users will run.
-    - name: Build
+    - name: Build for Windows or macOS
       if: runner.os != 'Linux'
       run: cargo build --release --locked
 
