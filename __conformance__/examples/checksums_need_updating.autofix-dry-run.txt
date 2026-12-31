@@ -20,3 +20,4 @@ To fix, run:
   checksync -u __examples__/checksums_need_updating/unsymlinked/a.js __examples__/checksums_need_updating/unsymlinked/b.py __examples__/checksums_need_updating/unsymlinked/c.jsx
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

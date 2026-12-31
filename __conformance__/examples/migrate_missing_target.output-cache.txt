@@ -3,3 +3,4 @@ exit code: 0
 --- stdout ---
 Info     Cache written to <ROOT>/.conformance-output/migrate_missing_target.cache.json
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

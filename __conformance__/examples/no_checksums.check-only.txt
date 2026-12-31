@@ -14,3 +14,4 @@ Make sure you've made corresponding changes in the source file, if necessary (No
   
   checksync -u __examples__/no_checksums/example_one-a.js __examples__/no_checksums/example_one-b.py
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

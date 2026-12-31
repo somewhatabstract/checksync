@@ -22,6 +22,8 @@ exit code: 3
         ]
     },
     "launchString": "checksync -u __examples__/line_endings/crlf.txt",
+    "platform": "<PLATFORM>",
     "version": "0.0.0"
 }
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

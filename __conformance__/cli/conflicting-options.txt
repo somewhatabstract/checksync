@@ -2,4 +2,5 @@ args: ["--output-cache",".conformance-output/conflicting-options.cache.json","--
 exit code: 4
 --- stdout ---
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    Arguments outputCache and updateTags are mutually exclusive

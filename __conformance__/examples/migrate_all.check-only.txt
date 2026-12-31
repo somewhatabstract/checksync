@@ -12,3 +12,4 @@ Recommended migration to remote target 'https://example.com/2/example-1.js' and 
   
   checksync -u __examples__/migrate_all/example-1.js __examples__/migrate_all/example-2.js
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

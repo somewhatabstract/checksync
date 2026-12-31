@@ -76,6 +76,9 @@ Arguments
                        are considered:
                            .checksyncrc
                            .checksyncrc.json
+                           checksync.json
+
+                       If --root is given, that folder is searched first.
 
                        Paths within the config file are resolved relative to
                        the location of the config file.
@@ -115,6 +118,26 @@ Arguments
                        useful when the default value for --ignore-files
                        is not wanted.
 
+    --print-config     Outputs the fully resolved configuration as JSON,
+                       using the configuration file's keys, and exits
+                       without checking any files. The output can be saved
+                       as a configuration file.
+
+    --progress         What to show while checksync is working:
+                           auto shows a crab for as long as there is work
+                                to do
+                           🦀   shows a crab that takes its time
+                           none shows nothing
+                       Only shown in a terminal, and never with --json or in
+                       CI. Defaults to auto.
+
+    --root             The root directory used to interpret and generate
+                       target paths for sync-start tags. Relative to the
+                       current working directory (or the --cwd folder).
+                       When given, it is also the first place a
+                       configuration file is looked for. Cannot be used
+                       with --root-marker.
+
     --root-marker,-m   By default, the root directory (used to interpret
                        and generate target paths for sync-start tags)
                        for your project is determined by the nearest
@@ -143,6 +166,8 @@ of the values are optional (defaults apply per the corresponding CLI arguments).
 Arguments supplied along with a configuration file will override the
 configuration file.
 
+--root and --root-marker each override both root and rootMarker.
+
     allowEmptyTags      Equivalent to using the --allow-empty-tags option.
 
     autoFix             Equivalent to using the --update-tags option.
@@ -162,7 +187,13 @@ configuration file.
     includeGlobs        Equivalent to the include_paths passed at the
                         end of the command line.
 
+    progress            Equivalent to using the --progress option.
+
     rootMarker          Equivalent to using the --root-marker option.
+
+    root                Equivalent to using the --root option, except
+                        relative to the configuration file. Cannot be used
+                        with rootMarker.
 
 Example:
     {
@@ -178,3 +209,4 @@ Example:
     }
 
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

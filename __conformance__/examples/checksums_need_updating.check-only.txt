@@ -22,3 +22,4 @@ Make sure you've made corresponding changes in the source file, if necessary (12
   
   checksync -u __examples__/checksums_need_updating/unsymlinked/a.js __examples__/checksums_need_updating/unsymlinked/b.py __examples__/checksums_need_updating/unsymlinked/c.jsx
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

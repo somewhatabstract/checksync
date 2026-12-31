@@ -10,3 +10,4 @@ Make sure you've made corresponding changes at https://github.com/somewhatabstra
   
   checksync -u __examples__/remote_tags_broken/example.jsx
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

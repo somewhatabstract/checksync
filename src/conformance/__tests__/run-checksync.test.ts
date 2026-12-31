@@ -5,9 +5,7 @@ import runChecksync from "../run-checksync";
 jest.mock("child_process");
 
 describe("#runChecksync", () => {
-    const launcher = {command: "node", args: ["checksync.js"]};
-
-    it("should run the launcher with the checksync args after its own", () => {
+    it("should run the executable with the arguments in the given folder", () => {
         // Arrange
         const spawnSyncSpy = jest
             .spyOn(ChildProcess, "spawnSync")
@@ -18,12 +16,12 @@ describe("#runChecksync", () => {
             } as any);
 
         // Act
-        runChecksync(launcher, ["--json"], "/repo");
+        runChecksync("/checksync", ["--json"], "/repo");
 
         // Assert
         expect(spawnSyncSpy).toHaveBeenCalledWith(
-            "node",
-            ["checksync.js", "--json"],
+            "/checksync",
+            ["--json"],
             expect.objectContaining({cwd: "/repo"}),
         );
     });
@@ -39,7 +37,7 @@ describe("#runChecksync", () => {
             } as any);
 
         // Act
-        runChecksync(launcher, [], "/repo");
+        runChecksync("/checksync", [], "/repo");
 
         // Assert
         expect(spawnSyncSpy).toHaveBeenCalledWith(
@@ -67,7 +65,7 @@ describe("#runChecksync", () => {
             } as any);
 
         // Act
-        runChecksync(launcher, [], "/repo");
+        runChecksync("/checksync", [], "/repo");
         const env = spawnSyncSpy.mock.calls[0][2]?.env ?? {};
 
         // Assert
@@ -85,7 +83,7 @@ describe("#runChecksync", () => {
         } as any);
 
         // Act
-        const result = runChecksync(launcher, [], "/repo");
+        const result = runChecksync("/checksync", [], "/repo");
 
         // Assert
         expect(result).toEqual({exitCode: 3, stdout: "out", stderr: "err"});
@@ -98,7 +96,7 @@ describe("#runChecksync", () => {
         } as any);
 
         // Act
-        const act = () => runChecksync(launcher, [], "/repo");
+        const act = () => runChecksync("/checksync", [], "/repo");
 
         // Assert
         expect(act).toThrow("ENOENT");
@@ -112,7 +110,7 @@ describe("#runChecksync", () => {
         } as any);
 
         // Act
-        const act = () => runChecksync(launcher, [], "/repo");
+        const act = () => runChecksync("/checksync", [], "/repo");
 
         // Assert
         expect(act).toThrow("checksync was terminated by signal SIGKILL");

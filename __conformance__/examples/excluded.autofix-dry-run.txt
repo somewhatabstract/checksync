@@ -3,4 +3,5 @@ exit code: 1
 --- stdout ---
 Info     DRY-RUN: Files will not be modified
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    No matching files

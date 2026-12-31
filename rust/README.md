@@ -60,25 +60,17 @@ Run these from this directory. The toolchain version is pinned in
 
 ## Conformance
 
-The conformance oracle in `__conformance__/` records what the JavaScript
-checksync does for each example and command-line case. CI builds the release
-binary and checks it against the cases listed in `conformance-allowlist.txt`.
-Run these from the repository root, after `cargo build --release` here and
-`pnpm install` there.
+The golden files in `__conformance__/` record what checksync does for each
+example and command-line case. CI builds the release binary and checks it
+against them. Run these from the repository root, after `cargo build --release`
+here and `pnpm install` there.
 
 | Task | Command |
 |---|---|
-| Check the allowlisted cases | `pnpm test:conformance:rust` |
-| Check every case, and list the ones that match but aren't allowlisted | `pnpm test:conformance:rust:all` |
-
-When a change makes more cases match, add them to the allowlist.
+| Check every case | `pnpm test:conformance` |
+| Record what checksync does now, after an intended change | `pnpm test:conformance:update` |
 
 Text output must match its golden byte for byte. `--json` output is compared
 structurally: the harness writes it again with every object's keys sorted,
 except that the files keep the order checksync reports them in, so key order
 and spacing don't matter.
-
-Where checksync 12 deliberately differs from what the goldens record, such
-as the version and platform line that starts stderr, the difference is
-listed in `INTENTIONAL_DIFFERENCES` in `src/conformance/constants.ts`. The
-harness removes each one from every run's output before comparing it.

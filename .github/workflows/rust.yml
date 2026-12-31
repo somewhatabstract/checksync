@@ -206,13 +206,11 @@ jobs:
         mkdir -p target/release
         cp "target/$TARGET/release/checksync" target/release/
 
-    # Runs the conformance oracle against that binary. This is the main check
-    # that the Rust checksync behaves as the JavaScript one does. Until the
-    # port is done it runs only the cases in rust/conformance-allowlist.txt; run
-    # `pnpm test:conformance:rust:all` locally to see which others now match.
+    # Runs that binary over every example and command-line case, and compares
+    # what it does with the golden files in __conformance__.
     - name: Run conformance cases
       working-directory: .
-      run: pnpm test:conformance:rust
+      run: pnpm test:conformance
 
     # Builds every crate in debug mode and runs all of its tests: the unit
     # tests in each module plus doc examples. It runs even if the conformance

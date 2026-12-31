@@ -4,3 +4,4 @@ exit code: 0
 Info     DRY-RUN: Files will not be modified
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

@@ -18,6 +18,7 @@ Make sure you've made corresponding changes in the source file, if necessary (45
   
   checksync -u __examples__/duplicate-target/a.js __examples__/duplicate-target/b.py
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Warning  __examples__/duplicate-target/a.js:5
 Duplicate target for sync-tag 'update_me'
 

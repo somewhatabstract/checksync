@@ -17,3 +17,4 @@ To fix, run:
   checksync -u __examples__/duplicate-target/a.js __examples__/duplicate-target/b.py
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

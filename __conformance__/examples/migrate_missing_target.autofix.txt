@@ -14,3 +14,4 @@ Checksum updated from no checksum to 1291658605
 Info     Fixed issues in 1 file(s)
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

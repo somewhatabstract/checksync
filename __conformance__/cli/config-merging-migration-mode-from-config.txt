@@ -10,3 +10,4 @@ Recommended migration to remote target 'https://example.com/moved/target.txt' an
   
   checksync -u source.txt
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

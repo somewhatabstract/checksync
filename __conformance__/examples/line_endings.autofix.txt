@@ -7,3 +7,4 @@ Updated checksum for sync-tag 'stale' referencing '__examples__/line_endings/lf.
 Info     Fixed issues in 1 file(s)
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

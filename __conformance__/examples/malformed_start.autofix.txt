@@ -7,6 +7,7 @@ exit code: 2
   __examples__/malformed_start/malformed_badid.js
   __examples__/malformed_start/malformed_onlytagid.js
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    __examples__/malformed_start/malformed_badchecksum.js:4
 Malformed sync-start: format should be 'sync-start:<label> [checksum] <filename> <optional_comment_end>'
 

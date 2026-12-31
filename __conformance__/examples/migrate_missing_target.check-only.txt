@@ -14,3 +14,4 @@ Recommend migration to remote target 'https://example.com/2/missing_target.py' a
   
   checksync -u __examples__/migrate_missing_target/example.js
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

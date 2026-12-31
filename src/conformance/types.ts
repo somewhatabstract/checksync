@@ -33,17 +33,6 @@ export type ConformanceCase = {
     cwd?: string;
 
     /**
-     * Whether to record only the first line of stderr, noting that nothing
-     * after it was recorded.
-     *
-     * For errors where checksync names the problem on the first line and
-     * then passes on text from the runtime, such as a stack trace or a system
-     * error message, which changes between builds, runtimes and
-     * implementations.
-     */
-    stderrFirstLineOnly?: boolean;
-
-    /**
      * Whether the case asks for JSON output, which is compared structurally
      * rather than byte for byte.
      */
@@ -75,22 +64,6 @@ export type RunResult = {
 };
 
 /**
- * The command used to launch checksync.
- */
-export type Launcher = {
-    /**
-     * The executable to run.
-     */
-    command: string;
-
-    /**
-     * Arguments that come before the checksync arguments, such as the
-     * script path when the executable is `node`.
-     */
-    args: ReadonlyArray<string>;
-};
-
-/**
  * Values that vary by machine or release and are replaced in recorded output.
  */
 export type NormalizeOptions = {
@@ -116,19 +89,3 @@ export type NormalizeOptions = {
  * The outcome of checking a transcript against its golden file.
  */
 export type GoldenOutcome = "match" | "mismatch" | "missing" | "updated";
-
-/**
- * A deliberate way that an implementation's output differs from the golden
- * files, and how to remove it before comparing.
- */
-export type IntentionalDifference = {
-    /**
-     * What differs and why, with the issue that decided it.
-     */
-    description: string;
-
-    /**
-     * Remove the difference from a run's result, leaving the rest as it was.
-     */
-    remove: (result: RunResult) => RunResult;
-};

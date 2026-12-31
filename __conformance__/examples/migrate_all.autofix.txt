@@ -14,3 +14,4 @@ Checksum updated from 12345 to 60367141
 Info     Fixed issues in 2 file(s)
 🎉  Everything is in sync!
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)

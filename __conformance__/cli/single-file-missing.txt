@@ -2,4 +2,5 @@ args: ["__examples__/correct_checksums/missing.js"]
 exit code: 1
 --- stdout ---
 --- stderr ---
+checksync 0.0.0 (<PLATFORM>)
 Error    No matching files
