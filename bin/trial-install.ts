@@ -47,6 +47,8 @@ const createProject = (registry: string): string => {
             `registry=${registry}`,
             `cache=${folder.replaceAll("\\", "/")}/.npm-cache`,
         ].join("\n"),
+        // Checksync's own README has example tags, which aren't meant to work.
+        ".gitignore": "node_modules\n.npm-cache\n",
         "a.js": "// sync-start:x 1 b.js\nline\n// sync-end:x\n",
         "b.js": "// sync-start:x 1 a.js\nline\n// sync-end:x\n",
     };

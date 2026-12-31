@@ -68,18 +68,33 @@ Nothing updates the golden files automatically. The tests never change the examp
 
 ## 📦 Build And Publish
 
-Anyone can create a local build of the distributed code by running `pnpm build`.
+The repository is a workspace. The packages that we publish are in `packages`: `checksync`, which finds and starts the right binary, and one package with the binary for each platform. They always share one version. The binary's source is in `rust`. The JavaScript version in `src` isn't published anymore.
 
-Running the build will execute tests first.
+### Building what we publish
 
-### Runing `checksync` locally
+- **The binary:** run `cargo build --release` in the `rust` folder.
+- **A package:** run `pnpm pack` in its folder to see what would be published. A platform package needs its binary copied into it first.
 
-To run `checksync` locally without building, you can use `./bin/checksync.dev.js`.
+### Running what we publish
 
-To run a `checksync` build, use `./bin/checksync.js` instead.
+To run `checksync` as users do, through the launcher in `packages/checksync`, build the binary and copy it into the package for your computer, which is where the launcher looks for it. On macOS or Linux, from the root of the repository:
+
+```shell
+(cd rust && cargo build --release)
+cp rust/target/release/checksync "packages/$(node -p 'process.platform + "-" + process.arch')/"
+./packages/checksync/bin/checksync.js --version
+```
+
+On Windows, copy `rust/target/release/checksync.exe` into `packages/win32-x64` or `packages/win32-arm64`, then run `node packages/checksync/bin/checksync.js --version`.
+
+Build and copy again after each change to the Rust code. If you're only working on the Rust code, you don't need the launcher: `cargo run -- --version` in the `rust` folder builds and runs it in one go.
+
+### The JavaScript version
+
+This is the old `checksync`. We only keep it as the reference that the [conformance tests](#conformance-tests) compare the Rust version with, and we'll remove it once the Rust version has replaced it. You only need it if you're changing those tests or looking into a difference between the two versions. Run it with `./bin/checksync.dev.js`, which doesn't need a build.
 
 ### Publishing
 
-Publishing is automated through our use of [changesets][1]. When a PR is merged, a release PR is created that bundles all the changes since the last release. This PR is then merged and the changeset is published to npm.
+Releases use [changesets][1]. When a PR is merged, a release PR is created or updated with all the changes since the last release. Merging that PR updates the versions and the changelog. It doesn't publish anything to npm at the moment, because the packages are private until our release workflow can publish the binaries.
 
 [1]:https://github.com/changesets/changesets/blob/main/README.md#documentation

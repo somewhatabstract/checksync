@@ -171,7 +171,7 @@ export default [
     },
 
     {
-        files: ["**/bin/**", "**/launcher/**"],
+        files: ["**/bin/**", "**/launcher/**", "packages/*/scripts/**"],
 
         rules: {
             "import/extensions": "off",

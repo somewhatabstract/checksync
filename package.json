@@ -1,37 +1,17 @@
 {
-    "name": "checksync",
+    "name": "checksync-workspace",
     "version": "11.1.0",
-    "description": "A tool that allows code to be annotated across different files to ensure they remain in sync.",
-    "main": "dist/main.js",
-    "types": "dist/main.d.ts",
-    "bin": {
-        "checksync": "./bin/checksync.js"
-    },
-    "keywords": [
-        "lint",
-        "linter",
-        "synchronize",
-        "sync",
-        "synchronise",
-        "checksum"
-    ],
+    "description": "The workspace that checksync's packages are developed in.",
     "bugs": {
         "url": "https://github.com/somewhatabstract/checksync/issues"
     },
     "repository": "https://github.com/somewhatabstract/checksync",
     "author": "Jeff Yates <jeff@somewhatabstract.com>",
     "license": "MIT",
-    "private": false,
-    "publishConfig": {
-        "access": "public"
-    },
+    "private": true,
     "engines": {
         "node": ">= 24"
     },
-    "files": [
-        "bin/checksync.js",
-        "dist"
-    ],
     "devDependencies": {
         "@babel/cli": "^7.24.7",
         "@babel/core": "^7.24.7",
@@ -91,7 +71,6 @@
         "yargs": "^17.7.2"
     },
     "scripts": {
-        "prepublishOnly": "pnpm clean && pnpm build",
         "typecheck": "tsc --noEmit --project src/tsconfig.json",
         "typewatch": "tsc --noEmit --watch --project src/tsconfig.json",
         "clean": "rm -rf dist && rm -rf obj",

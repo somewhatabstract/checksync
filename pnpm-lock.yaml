@@ -362,6 +362,39 @@ importers:
         specifier: ^17.7.2
         version: 17.7.3
 
+  packages/checksync:
+    optionalDependencies:
+      '@checksync/darwin-arm64':
+        specifier: workspace:*
+        version: link:../darwin-arm64
+      '@checksync/darwin-x64':
+        specifier: workspace:*
+        version: link:../darwin-x64
+      '@checksync/linux-arm64':
+        specifier: workspace:*
+        version: link:../linux-arm64
+      '@checksync/linux-x64':
+        specifier: workspace:*
+        version: link:../linux-x64
+      '@checksync/win32-arm64':
+        specifier: workspace:*
+        version: link:../win32-arm64
+      '@checksync/win32-x64':
+        specifier: workspace:*
+        version: link:../win32-x64
+
+  packages/darwin-arm64: {}
+
+  packages/darwin-x64: {}
+
+  packages/linux-arm64: {}
+
+  packages/linux-x64: {}
+
+  packages/win32-arm64: {}
+
+  packages/win32-x64: {}
+
 packages:
 
   '@actions/core@3.0.1':
