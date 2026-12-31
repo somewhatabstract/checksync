@@ -13,6 +13,5 @@ __examples__
 .prettierignore
 yarn.lock
 pnpm-lock.yaml
-.babelrc
 __snapshots__
 .gitignore

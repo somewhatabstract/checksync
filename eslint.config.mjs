@@ -1,45 +1,37 @@
+import js from "@eslint/js";
+import prettierConfig from "eslint-config-prettier";
 import eslintComments from "eslint-plugin-eslint-comments";
 import _import from "eslint-plugin-import";
 import jest from "eslint-plugin-jest";
-import babel from "@babel/eslint-plugin";
-import {fixupPluginRules} from "@eslint/compat";
+import prettier from "eslint-plugin-prettier";
 import globals from "globals";
-import path from "node:path";
-import {fileURLToPath} from "node:url";
-import js from "@eslint/js";
-import {FlatCompat} from "@eslint/eslintrc";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const compat = new FlatCompat({
-    baseDirectory: __dirname,
-    recommendedConfig: js.configs.recommended,
-    allConfig: js.configs.all,
-});
+import tseslint from "typescript-eslint";
 
 export default [
     {
         ignores: [
             "**/node_modules",
-            "flow-typed/**/*.js",
             "**/coverage",
             "**/dist",
             "**/__examples__/**",
-            ".prettierrc.js",
         ],
     },
-    ...compat.extends("@khanacademy"),
+    js.configs.recommended,
+    ...tseslint.configs.recommended,
+    prettierConfig,
     {
         plugins: {
             "eslint-comments": eslintComments,
-            import: fixupPluginRules(_import),
+            import: _import,
             jest,
-            "@babel": babel,
+            prettier,
         },
 
         // The Jest rules work for Rstest too, once they know what it's called.
         settings: {
             jest: {globalPackage: "@rstest/core", version: 30},
+            "import/parsers": {"@typescript-eslint/parser": [".ts"]},
+            "import/resolver": {typescript: true},
         },
 
         languageOptions: {
@@ -49,14 +41,6 @@ export default [
         },
     },
     {
-        files: [
-            "**/src/**",
-            "**/bin/**",
-            "**/launcher/**",
-            "**/__tests__/**/*.ts",
-            "**/__mocks__/**/*.ts",
-        ],
-
         rules: {
             "constructor-super": "error",
             curly: "error",
@@ -74,7 +58,7 @@ export default [
             "no-new-func": "error",
             "no-new-object": "error",
             "no-throw-literal": "error",
-            "@babel/no-invalid-this": "error",
+            "@typescript-eslint/no-invalid-this": "error",
             "no-with": "error",
             "no-async-promise-executor": "error",
             "no-const-assign": "error",
@@ -155,14 +139,25 @@ export default [
             "jest/prefer-to-have-length": "error",
             "jest/valid-title": "error",
 
-            "prettier/prettier": [
+            // The settings are in .prettierrc.js.
+            "prettier/prettier": "error",
+
+            camelcase: ["error", {properties: "never"}],
+            "max-lines": ["error", 1000],
+
+            // We only use `any` where it's worth it, such as in tests' fakes.
+            "@typescript-eslint/no-explicit-any": "off",
+            "@typescript-eslint/no-unused-vars": [
                 "error",
                 {
-                    tabWidth: 4,
-                    trailingComma: "all",
-                    bracketSpacing: false,
+                    args: "none",
+                    caughtErrors: "none",
+                    varsIgnorePattern: "^_*$",
                 },
             ],
+            // Without these, adding an enum member can change the others.
+            "@typescript-eslint/prefer-enum-initializers": "error",
+            "@typescript-eslint/prefer-literal-enum-member": "error",
         },
     },
     {
