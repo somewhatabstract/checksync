@@ -66,7 +66,10 @@ const createProject = (registry: string): string => {
 /**
  * Get stand-ins for the platform packages that aren't in `packed`.
  *
- * They have the right details, but something that isn't a tarball.
+ * A machine only packs the packages for its own platforms. The stand-ins give
+ * package managers every platform to choose from, as on npm, so that we can tell
+ * if they choose a wrong one. They have the packages' real details, but no
+ * tarball, because nothing should download them.
  */
 const getStandIns = (
     packed: ReadonlyArray<PackedPackage>,
