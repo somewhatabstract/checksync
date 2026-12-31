@@ -137,7 +137,8 @@ jobs:
     name: Create GitHub release
     needs: [release-pr, publish]
     # A re-run of the whole workflow finds nothing to publish if everything is
-    # on npm, but the release may still be missing.
+    # on npm, but the release may still be missing. The script leaves commits
+    # alone that didn't release anything.
     if: >-
       !cancelled() && (needs.publish.result == 'success'
       || needs.release-pr.outputs.mode == 'none' && github.run_attempt > 1)
@@ -147,6 +148,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Shows whether this commit changed the version.
+          fetch-depth: 2
           persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -159,8 +162,8 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
-      - name: Create the release, unless it exists
+      - name: Create the release, if it's missing
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm release:github "$GITHUB_SHA"
+        run: pnpm release:github
