@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::{ConfigError, ConfigFile, is_empty};
 use crate::migration::{MigrationMode, MigrationOptions};
 use crate::output::{Format, Logger};
+use crate::progress::Progress;
 
 /// Creates a folder holding a configuration file, `config.json`, with `text`.
 fn folder(text: &str) -> (TempDir, PathBuf) {
@@ -46,6 +47,7 @@ fn reads_each_setting() {
             "json": true,
             "autoFix": true,
             "dryRun": false,
+            "progress": "🦀",
             "migration": {"mode": "all", "mappings": [{"to": "u/", "from": ["ab/"]}]}
         }"#,
     );
@@ -71,6 +73,7 @@ fn reads_each_setting() {
                 mode: MigrationMode::All,
                 mappings: IndexMap::from([("ab/".to_owned(), "u/".to_owned())]),
             }),
+            progress: Some(Progress::Crab),
         })
     );
 }

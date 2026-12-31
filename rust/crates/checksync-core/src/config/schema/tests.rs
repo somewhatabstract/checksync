@@ -15,20 +15,20 @@ fn check(schema: &Value, value: &Value) -> Result<(), String> {
         .map_err(|failure| failure.to_string())
 }
 
-/// The schema this one copies, which has every setting but the root folder.
+/// The schema this one copies, which has every setting but the root folder
+/// and progress.
 const SHARED_SCHEMA_JSON: &str = include_str!("../../../../../../src/checksync.schema.json");
 
 #[test]
-fn adds_only_the_root_folder_to_the_shared_schema() {
+fn adds_only_the_root_folder_and_progress_to_the_shared_schema() {
     // Arrange
     let mut schema: Value = serde_json::from_str(SCHEMA_JSON).unwrap();
     let shared: Value = serde_json::from_str(SHARED_SCHEMA_JSON).unwrap();
 
     // Act
-    schema["properties"]
-        .as_object_mut()
-        .unwrap()
-        .shift_remove("root");
+    let properties = schema["properties"].as_object_mut().unwrap();
+    properties.shift_remove("root");
+    properties.shift_remove("progress");
 
     // Assert
     assert_eq!(schema, shared);
@@ -393,4 +393,20 @@ fn does_not_count_annotations_as_rules() {
 
     // Assert
     assert_eq!(result, Vec::<String>::new());
+}
+
+#[rstest]
+#[case::auto("auto")]
+#[case::crab("🦀")]
+#[case::crab_in_letters("crab")]
+#[case::none("none")]
+fn takes_each_name_for_progress(#[case] name: &str) {
+    // Arrange
+    let config = json!({"progress": name});
+
+    // Act
+    let result = check_config(&config);
+
+    // Assert
+    assert_eq!(result, Ok(()));
 }

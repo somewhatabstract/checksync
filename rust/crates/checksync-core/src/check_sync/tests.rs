@@ -8,6 +8,7 @@ use crate::exit_code::ExitCode;
 use crate::marker_cache::real_path;
 use crate::options::{AutoFix, Options};
 use crate::output::{Format, Logger};
+use crate::progress::Progress;
 
 fn options(include_globs: &[&str]) -> Options {
     Options {
@@ -22,6 +23,7 @@ fn options(include_globs: &[&str]) -> Options {
         json: false,
         auto_fix: AutoFix::Off,
         output_cache: None,
+        progress: Progress::Auto,
     }
 }
 

@@ -249,7 +249,7 @@ impl<'a> OutputSink<'a> {
         }
         let code = self.exit_code();
         if code == ExitCode::Success {
-            self.log.log("🎉  Everything is in sync!");
+            self.log.reveal("🎉  Everything is in sync!");
         }
         code
     }

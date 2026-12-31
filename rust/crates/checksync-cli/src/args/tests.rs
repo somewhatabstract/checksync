@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use checksync_core::{ConfigSource, MigrationMode};
+use checksync_core::{ConfigSource, MigrationMode, Progress};
 use rstest::rstest;
 
 use super::{Args, ArgsError, is_negative_number, is_number, parse_args};
@@ -1456,4 +1456,36 @@ fn allows_a_root_folder_with_an_empty_root_marker() {
 
     // Assert
     assert_eq!(result, Ok(Some("src".to_owned())));
+}
+
+#[rstest]
+#[case::with_the_next_argument(&["--progress", "🦀"], Progress::Crab)]
+#[case::after_an_equals_sign(&["--progress=🦀"], Progress::Crab)]
+#[case::in_letters(&["--progress=crab"], Progress::Crab)]
+#[case::last(&["--progress=none", "--progress=auto"], Progress::Auto)]
+#[case::negated(&["--no-progress"], Progress::None)]
+fn shows_the_progress_given(#[case] args: &[&str], #[case] expected: Progress) {
+    // Act
+    let result = parse(args);
+
+    // Assert
+    assert_eq!(result.map(|args| args.progress), Ok(Some(expected)));
+}
+
+#[rstest]
+#[case::one(&["--progress=bar"], r#""bar""#)]
+#[case::several(&["--progress=bar", "--progress=none", "--progress", "x"], r#""bar", "x""#)]
+#[case::missing(&["--progress"], r#""""#)]
+fn names_each_invalid_progress_value_and_the_choices(#[case] args: &[&str], #[case] given: &str) {
+    // Arrange
+    let choices = r#""auto", "🦀", "none""#;
+
+    // Act
+    let result = message(args);
+
+    // Assert
+    assert_eq!(
+        result,
+        format!("Invalid values:\n  Argument: progress, Given: {given}, Choices: {choices}")
+    );
 }

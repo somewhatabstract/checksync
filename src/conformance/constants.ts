@@ -316,12 +316,12 @@ export const INTENTIONAL_DIFFERENCES: ReadonlyArray<IntentionalDifference> = [
     {
         description:
             "The Rust checksync's help describes `--print-config`, " +
-            "`--root` (#2315) and the `root` configuration key, which it " +
-            "adds, each as a block of lines that ends in a blank line.",
+            "`--progress`, `--root` (#2315) and the `progress` and `root` " +
+            "configuration keys, which it adds, each as a block of lines that ends in a blank line.",
         remove: (result) => ({
             ...result,
             stdout: result.stdout.replace(
-                /^ {4}(?:--print-config|--root|root) {2,}.*\r?\n(?: {10,}.*\r?\n)*\r?\n/gm,
+                /^ {4}(?:--print-config|--progress|--root|progress|root) {2,}.*\r?\n(?: {10,}.*\r?\n)*\r?\n/gm,
                 "",
             ),
         }),

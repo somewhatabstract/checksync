@@ -77,6 +77,7 @@ mod tests {
     use crate::marker_cache::MarkerCache;
     use crate::options::{AutoFix, Options};
     use crate::output::{Format, Logger};
+    use crate::progress::Progress;
 
     fn quiet() -> Logger<std::io::Sink, std::io::Sink> {
         Logger::new(std::io::sink(), std::io::sink(), Format::new(false), false)
@@ -95,6 +96,7 @@ mod tests {
             json: false,
             auto_fix: AutoFix::Off,
             output_cache: None,
+            progress: Progress::Auto,
         }
     }
 

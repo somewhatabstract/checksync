@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 use super::schema::check_config;
 use crate::migration::{MigrationConfig, MigrationOptions};
 use crate::output::Log;
+use crate::progress::Progress;
 
 /// The settings a configuration file gives, each `None` when it isn't given.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -36,6 +37,8 @@ pub(crate) struct ConfigFile {
     pub dry_run: Option<bool>,
     /// The migration to suggest for tags whose targets it matches.
     pub migration: Option<MigrationOptions>,
+    /// What to show while a run is working.
+    pub progress: Option<Progress>,
 }
 
 /// A configuration file's settings as its JSON gives them.
@@ -53,6 +56,7 @@ struct RawConfig {
     auto_fix: Option<bool>,
     dry_run: Option<bool>,
     migration: Option<MigrationConfig>,
+    progress: Option<Progress>,
 }
 
 /// Why a configuration file couldn't be used.
@@ -120,6 +124,7 @@ impl ConfigFile {
                 auto_fix: raw.auto_fix,
                 dry_run: raw.dry_run,
                 migration,
+                progress: raw.progress,
             })
         };
         read(log).map_err(|problems| {

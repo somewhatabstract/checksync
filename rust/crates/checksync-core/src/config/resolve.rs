@@ -11,6 +11,7 @@ use crate::migration::{MigrationMode, MigrationOptions};
 use crate::node_path::{node_normalize, node_relative};
 use crate::options::Options;
 use crate::output::Log;
+use crate::progress::Progress;
 use crate::working_folder::resolved_folder;
 
 /// Where a run's configuration file comes from.
@@ -58,6 +59,8 @@ pub struct GivenOptions {
     pub migrate: Option<MigrationMode>,
     /// The file to write the marker cache to, which is empty for the default.
     pub output_cache: Option<String>,
+    /// What to show while the run is working.
+    pub progress: Option<Progress>,
     /// Where the configuration file comes from.
     pub config: ConfigSource,
 }
@@ -155,6 +158,7 @@ pub fn resolve_options(
             given.update_tags.or(config.auto_fix).unwrap_or(false),
             given.dry_run.or(config.dry_run).unwrap_or(false),
         )
+        .with_progress(given.progress.or(config.progress).unwrap_or_default())
         .with_output_cache(given.output_cache)
         .with_root(root);
     if let Some(comments) = given.comments.or(config.comments) {

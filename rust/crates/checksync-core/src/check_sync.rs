@@ -47,6 +47,9 @@ pub(crate) fn check_sync(
     if options.auto_fix == AutoFix::DryRun && options.output_cache.is_none() && !options.json {
         log.info("DRY-RUN: Files will not be modified");
     }
+    if !options.json {
+        log.show_progress(options.progress);
+    }
     let cache = match MarkerCache::build(options, cwd, log) {
         Ok(cache) => cache,
         Err(BuildCacheError::NoFiles) => {

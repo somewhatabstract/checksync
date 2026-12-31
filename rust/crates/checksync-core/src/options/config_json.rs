@@ -48,6 +48,7 @@ impl Options {
         config.insert("json".into(), json!(self.json));
         config.insert("autoFix".into(), json!(self.auto_fix != AutoFix::Off));
         config.insert("dryRun".into(), json!(self.auto_fix == AutoFix::DryRun));
+        config.insert("progress".into(), json!(self.progress));
         if let Some(migration) = &self.migration {
             let mut prefixes_by_target: IndexMap<&str, Vec<&str>> = IndexMap::new();
             for (prefix, target) in &migration.mappings {
@@ -113,6 +114,7 @@ mod tests {
                 "json": false,
                 "autoFix": false,
                 "dryRun": false,
+                "progress": "auto",
             })
         );
     }

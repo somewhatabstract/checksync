@@ -234,6 +234,7 @@ mod tests {
     use super::real_path::real_path;
     use crate::errors::ErrorDetails;
     use crate::options::{AutoFix, Options};
+    use crate::progress::Progress;
 
     pub(super) fn options() -> Options {
         Options {
@@ -248,6 +249,7 @@ mod tests {
             json: false,
             auto_fix: AutoFix::Off,
             output_cache: None,
+            progress: Progress::Auto,
         }
     }
 

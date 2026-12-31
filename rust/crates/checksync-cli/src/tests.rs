@@ -4,8 +4,10 @@ use std::io;
 use std::path::{MAIN_SEPARATOR_STR, Path, PathBuf};
 
 use checksync_core::{ExitCode, Format, VERSION};
+use rstest::rstest;
 use tempfile::TempDir;
 
+use super::crab::tests::Shared;
 use super::help::help_text;
 use super::launch::PackageManagerEnv;
 use super::platform::version_line;
@@ -47,6 +49,8 @@ fn run_annotating(
         cwd,
         false,
         annotate_from,
+        false,
+        None,
         &mut out,
         &mut err,
     );
@@ -786,4 +790,117 @@ fn makes_tag_paths_relative_to_the_root_folder_of_the_configuration_file() {
 
     // Assert
     assert_eq!(out, "🎉  Everything is in sync!\n");
+}
+
+/// Runs the command line `args` in `cwd` with room for a crab, and returns what's drawn there.
+fn crab_line(args: &[&str], cwd: PathBuf) -> String {
+    crab_line_in(false, args, cwd)
+}
+
+/// Does what [`crab_line`] does, in CI when `in_ci` is `true`.
+fn crab_line_in(in_ci: bool, args: &[&str], cwd: PathBuf) -> String {
+    let sand = Shared::default();
+    run(
+        args.iter().map(OsString::from),
+        &PackageManagerEnv::default(),
+        Ok(cwd),
+        false,
+        None,
+        in_ci,
+        Some(sand.beach()),
+        io::sink(),
+        io::sink(),
+    );
+    sand.text()
+}
+
+#[test]
+fn walks_the_crab_asked_for() {
+    // Arrange
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let drawn = crab_line(&["checksync", "--progress=🦀"], cwd);
+
+    // Assert
+    assert!(drawn.contains('🦀'));
+}
+
+#[test]
+fn walks_the_crab_the_configuration_asks_for() {
+    // Arrange
+    let config = (".checksyncrc.json", r#"{"progress": "crab"}"#);
+    let (_dir, cwd) = root(&[config, IN_SYNC, B]);
+
+    // Act
+    let drawn = crab_line(&["checksync"], cwd);
+
+    // Assert
+    assert!(drawn.contains('🦀'));
+}
+
+#[rstest]
+#[case::json(&["checksync", "--progress=🦀", "--json"])]
+#[case::json_cache(&["checksync", "--progress=🦀", "--json", "--output-cache"])]
+#[case::print_config(&["checksync", "--progress=🦀", "--print-config"])]
+#[case::no_progress(&["checksync", "--progress=none"])]
+fn keeps_the_crab_in_with(#[case] args: &[&str]) {
+    // Arrange
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let drawn = crab_line(args, cwd);
+
+    // Assert
+    assert_eq!(drawn, "");
+}
+
+#[test]
+fn keeps_the_crab_in_when_the_configuration_asks_for_json() {
+    // Arrange
+    let config = (".checksyncrc.json", r#"{"progress": "🦀", "json": true}"#);
+    let (_dir, cwd) = root(&[config, IN_SYNC, B]);
+
+    // Act
+    let drawn = crab_line(&["checksync"], cwd);
+
+    // Assert
+    assert_eq!(drawn, "");
+}
+
+#[test]
+fn keeps_the_crab_in_when_in_ci() {
+    // Arrange
+    let (_dir, cwd) = root(&[IN_SYNC, B]);
+
+    // Act
+    let drawn = crab_line_in(true, &["checksync", "--progress=🦀"], cwd);
+
+    // Assert
+    assert_eq!(drawn, "");
+}
+
+#[test]
+fn prints_the_progress_asked_for_when_in_ci() {
+    // Arrange
+    let (_dir, cwd) = root(&[]);
+    let mut out = Vec::new();
+    let args = ["checksync", "--print-config", "--progress=🦀"];
+
+    // Act
+    run(
+        args.map(OsString::from),
+        &PackageManagerEnv::default(),
+        Ok(cwd),
+        false,
+        None,
+        true,
+        None,
+        &mut out,
+        io::sink(),
+    );
+
+    // Assert
+    let out = String::from_utf8(out).unwrap();
+    assert!(out.contains(r#""progress": "🦀""#), "{out}");
 }

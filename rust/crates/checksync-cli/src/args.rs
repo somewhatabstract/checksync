@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use std::iter::Peekable;
 use std::path::PathBuf;
 
-use checksync_core::{ConfigSource, MigrationMode};
+use checksync_core::{ConfigSource, MigrationMode, Progress};
 use indexmap::IndexSet;
 
 use names::{Exclusive, Flag, OUTPUT_CACHE_NAMES, Text};
@@ -39,6 +39,11 @@ pub(crate) enum ArgsError {
         /// `--no-migrate` as `false`.
         given: Vec<String>,
     },
+    /// `--progress` was given something that isn't a name of [`Progress`].
+    InvalidProgress {
+        /// Each invalid value, as a JSON string, in the order given.
+        given: Vec<String>,
+    },
 }
 
 impl fmt::Display for ArgsError {
@@ -61,6 +66,12 @@ impl fmt::Display for ArgsError {
                 "Invalid values:\n  Argument: migrate, Given: {}, \
                  Choices: \"all\", \"missing\"",
                 given.join(", ")
+            ),
+            Self::InvalidProgress { given } => write!(
+                f,
+                "Invalid values:\n  Argument: progress, Given: {}, Choices: {}",
+                given.join(", "),
+                Progress::NAMES.map(json_string).join(", ")
             ),
         }
     }
@@ -162,6 +173,9 @@ pub(crate) struct Args {
     /// A migration needs the mappings that a configuration file gives, so
     /// without them, it changes nothing.
     pub(crate) migrate: Option<MigrationMode>,
+    /// What to show while the run is working, as `--progress` or
+    /// `--no-progress` asks.
+    pub(crate) progress: Option<Progress>,
     /// Where the configuration file comes from, as `--config` or
     /// `--no-config` asks.
     pub(crate) config: ConfigSource,
@@ -180,8 +194,8 @@ pub(crate) struct Args {
 /// `--version`, `--allow-empty-tags` (`-a`), `--verbose` and `--print-config`,
 /// and the strings `--comments` (`-c`), `--root-marker` (`-m`), `--ignore`
 /// (`-i`), `--ignore-files`, `--config`, `--cwd`, `--root`, `--output-cache`
-/// (`-o`) and `--migrate`. A boolean option takes `true` or `false`: after `=`,
-/// or as the next argument, and `--no-` before its name turns it off. Dashed
+/// (`-o`), `--migrate` and `--progress`. A boolean option takes `true` or
+/// `false`: after `=`, or as the next argument, and `--no-` before its name turns it off. Dashed
 /// names also have their camel case alias, such as `--updateTags`, and a letter
 /// works as a long name, such as `--u`. A group of letters, such as `-un`,
 /// works like this: only the last letter takes the next argument as its value,
@@ -203,14 +217,16 @@ pub(crate) struct Args {
 /// `--no-ignore-files` uses no ignore files, `--no-config` uses no
 /// configuration file, and `--no-` before the others' names leaves the
 /// option unset, so the configuration file or the default decides. When
-/// `--migrate` is given more than once with valid values, the last one is
-/// used.
+/// `--migrate` or `--progress` is given more than once with valid values, the
+/// last one is used. `--no-progress` is `--progress=none`.
 ///
 /// # Errors
 ///
 /// Returns [`ArgsError::Unknown`] naming every other option given, or else
 /// [`ArgsError::InvalidMigrate`] naming every value of `--migrate` that
 /// isn't `all` or `missing`, with `--no-migrate` as the value `false`, or
+/// else [`ArgsError::InvalidProgress`] naming every value of `--progress`
+/// that [`Progress::named`] doesn't know, or
 /// else [`ArgsError::Conflict`] when `--output-cache` is given with
 /// `--update-tags`, `--dry-run`, `--help` or `--version`, or `--migrate`
 /// with `--help` or `--version`, on or off. Of `--output-cache` and
@@ -224,6 +240,7 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
     let mut given = Given::default();
     let mut migrate = None;
     let mut invalid_migrate = Vec::new();
+    let mut invalid_progress = Vec::new();
     let mut args = args.into_iter().peekable();
     while let Some(arg) = args.next() {
         if arg == "--" {
@@ -258,6 +275,14 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
             given.exclusive.insert(Exclusive::OutputCache);
         } else if arg == "--no-migrate" {
             invalid_migrate.push("false".to_owned());
+        } else if let Some(("progress", value)) = split_long(&arg) {
+            let value = string_value(value, &mut args);
+            match Progress::named(&value) {
+                Some(progress) => parsed.progress = Some(progress),
+                None => invalid_progress.push(json_string(&value)),
+            }
+        } else if arg == "--no-progress" {
+            parsed.progress = Some(Progress::None);
         } else if let Some(long) = arg.strip_prefix("--") {
             let name = long.split_once('=').map_or(long, |(name, _)| name);
             given.names.insert(name.to_owned());
@@ -284,6 +309,11 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args,
     if !invalid_migrate.is_empty() {
         return Err(ArgsError::InvalidMigrate {
             given: invalid_migrate,
+        });
+    }
+    if !invalid_progress.is_empty() {
+        return Err(ArgsError::InvalidProgress {
+            given: invalid_progress,
         });
     }
     if let Some((option, with)) = given.exclusive.iter().find_map(|&option| {
