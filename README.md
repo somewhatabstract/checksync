@@ -91,7 +91,12 @@ To get more information about the various arguments that `checksync` supports as
 
 ### Target file paths
 
-Local target paths are relative to your project root directory. By default, this is determined, using `ancesdir` to be the ancestor directory of the files being processed that contains `package.json`. If you want to specify a different root (for example, if you're syncing across multiple packages in a monorepo) you can specify a custom marker name using the `--root-marker` argument.
+Local target paths are relative to your project root directory. By default, that's the nearest folder above each file that contains `package.json`. If you want a different root (for example, if you're syncing across multiple packages in a monorepo), there are two ways to choose it:
+
+- `--root <folder>`, or `root` in your configuration file, names the folder itself.
+- `--root-marker <name>`, or `rootMarker` in your configuration file, names a file or folder to look for instead of `package.json`.
+
+You can only use one of them at a time.
 
 Remote targets are any targets that contain `://`. They are stored as-is, so a
 tag can point to a permalink, source browser URL, documentation page, or another
@@ -99,7 +104,7 @@ repository.
 
 ### Features worth knowing
 
-- `checksync` supports configuration files named `.checksyncrc` or `.checksyncrc.json`. Configuration file paths and globs are resolved relative to the configuration file location.
+- `checksync` supports configuration files named `.checksyncrc`, `.checksyncrc.json` or `checksync.json`. Configuration file paths and globs are resolved relative to the configuration file location.
 - `includeGlobs`, `excludeGlobs`, `--ignore`, and `--ignore-files` let you control exactly which files are parsed. `.gitignore` is used by default.
 - `--comments` lets you configure comment tokens for languages beyond the defaults of `#`, `//`, and `{/*`.
 - `--update-tags --dry-run` reports which files would be changed without writing fixes.
