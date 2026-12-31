@@ -236,3 +236,27 @@ jobs:
         # so we only provide a token for the ubuntu-latest job.
         CODECOV_TOKEN: ${{ matrix.os == 'ubuntu-latest' && secrets.CODECOV_TOKEN || '' }}
       run: pnpm build
+
+
+  # The one check the main branch's ruleset requires from this workflow. It
+  # passes if every other job passed or was skipped, and fails otherwise. Jobs
+  # can then be added, renamed or removed without changing the ruleset, as long
+  # as each one is listed here.
+  result:
+    name: Node CI result
+    # Runs whatever the other jobs did, except when the run is cancelled.
+    if: ${{ !cancelled() }}
+    needs: [lint, coverage, integrationtests, test_and_build]
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check job results
+      shell: bash
+      env:
+        RESULTS: ${{ join(needs.*.result, ' ') }}
+      run: |
+        for result in $RESULTS; do
+          if [ "$result" != success ] && [ "$result" != skipped ]; then
+            echo "::error::A Node CI job finished with \"$result\"."
+            exit 1
+          fi
+        done
