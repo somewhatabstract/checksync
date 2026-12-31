@@ -66,12 +66,15 @@ const createProject = (registry: string): string => {
 };
 
 /**
- * Get stand-ins for the platform packages that aren't in `packed`.
+ * Get stand-ins for the platform packages that weren't packed.
  *
  * A machine only packs the packages for its own platforms. The stand-ins give
  * package managers every platform to choose from, as on npm, so that we can tell
  * if they choose a wrong one. They have the packages' real details, but no
  * tarball, because nothing should download them.
+ *
+ * @param packed The packages that were packed.
+ * @returns A stand-in for every other platform package.
  */
 const getStandIns = (
     packed: ReadonlyArray<PackedPackage>,

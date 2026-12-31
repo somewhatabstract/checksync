@@ -1,6 +1,5 @@
 /**
- * Determine if publishing only failed because npm has the versions already and
- * is still scanning them.
+ * Determine if publishing only failed because npm is still scanning.
  *
  * An earlier run published them, but npm doesn't show versions that it's still
  * scanning, so Changesets tries to publish them again. npm then refuses with an
