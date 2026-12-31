@@ -7,6 +7,7 @@ use checksync_core::{ExitCode, Format, VERSION};
 use tempfile::TempDir;
 
 use super::help::help_text;
+use super::launch::PackageManagerEnv;
 use super::platform::version_line;
 use super::run;
 
@@ -42,7 +43,7 @@ fn run_annotating(
     let mut err = Vec::new();
     let code = run(
         args.iter().map(OsString::from),
-        None,
+        &PackageManagerEnv::default(),
         cwd,
         false,
         annotate_from,

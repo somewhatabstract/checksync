@@ -7,7 +7,7 @@ mod help;
 mod launch;
 mod platform;
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -19,7 +19,7 @@ use args::{Args, parse_args};
 use color::use_color;
 use github::annotation_workspace;
 use help::help_text;
-use launch::package_command;
+use launch::{PackageManagerEnv, package_command};
 use platform::version_line;
 
 /// The memory allocator of the static Linux build.
@@ -43,7 +43,10 @@ fn main() -> std::process::ExitCode {
     );
     run(
         std::env::args_os(),
-        std::env::var_os("npm_config_user_agent").as_deref(),
+        &PackageManagerEnv {
+            user_agent: std::env::var_os("npm_config_user_agent"),
+            path: std::env::var_os("PATH"),
+        },
         std::env::current_dir(),
         color,
         annotate_from,
@@ -56,8 +59,8 @@ fn main() -> std::process::ExitCode {
 /// Runs checksync with the given command line, and returns the exit code.
 ///
 /// `args` starts with the path checksync was started from, as the operating
-/// system gives it. `user_agent` names the package manager that ran checksync,
-/// if one did, as [`package_command`] takes it. `cwd` is the working folder,
+/// system gives it. `env` tells which package manager ran checksync, if
+/// one did, as [`package_command`] takes it. `cwd` is the working folder,
 /// or the error from reading it. Messages go to `out`, the standard output,
 /// and `err`, the standard error, and they're colored when `color` is `true`.
 /// When `annotate_from` is a folder, each problem is also annotated for GitHub
@@ -76,7 +79,7 @@ fn main() -> std::process::ExitCode {
 /// doesn't know a newer option is when they matter most.
 fn run(
     args: impl IntoIterator<Item = OsString>,
-    user_agent: Option<&OsStr>,
+    env: &PackageManagerEnv,
     cwd: io::Result<PathBuf>,
     color: bool,
     annotate_from: Option<PathBuf>,
@@ -85,7 +88,7 @@ fn run(
 ) -> ExitCode {
     let mut args = args.into_iter();
     let launched_as = PathBuf::from(args.next().unwrap_or_else(|| "checksync".into()));
-    let launched_as = match package_command(&launched_as, user_agent) {
+    let launched_as = match package_command(&launched_as, env) {
         Some(command) => PathBuf::from(command),
         None => launched_as,
     };
