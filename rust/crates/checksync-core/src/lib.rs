@@ -26,6 +26,7 @@ mod options;
 mod output;
 mod parse_file;
 mod progress;
+mod real_names;
 mod relative_path;
 mod release;
 mod separators;

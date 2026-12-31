@@ -573,3 +573,5 @@ fn shows_the_progress_given_over_the_configuration_files() {
 }
 
 mod root;
+#[cfg(any(windows, target_os = "macos"))]
+mod wrong_case;
