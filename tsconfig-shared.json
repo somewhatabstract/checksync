@@ -9,7 +9,7 @@
         /* Modules */
         // Required for dynamic imports even though we aren't using
         // tsc to output any modules.
-        "module": "node16",
+        "module": "node20",
         "moduleResolution": "node16",
         "resolveJsonModule": true,
         /* Interop Constraints */

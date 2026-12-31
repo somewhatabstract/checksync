@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import getMismatches from "../get-mismatches";
 
 describe("#getMismatches", () => {
@@ -10,7 +11,7 @@ describe("#getMismatches", () => {
         const mismatches = getMismatches(result, expected);
 
         // Assert
-        expect(mismatches).toBeEmpty();
+        expect(mismatches).toEqual([]);
     });
 
     it("should describe each way the command differed", () => {
@@ -37,6 +38,6 @@ describe("#getMismatches", () => {
         const mismatches = getMismatches(result, {exitCode: 0});
 
         // Assert
-        expect(mismatches).toBeEmpty();
+        expect(mismatches).toEqual([]);
     });
 });

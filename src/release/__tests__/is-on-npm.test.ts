@@ -1,3 +1,4 @@
+import {describe, expect, it, rs} from "@rstest/core";
 import isOnNpm from "../is-on-npm";
 
 const PLANNED = {name: "@checksync/linux-x64", version: "1.2.3"};
@@ -6,7 +7,7 @@ const PLANNED = {name: "@checksync/linux-x64", version: "1.2.3"};
  * Fake what npm answers for a package's details.
  */
 const fakeResponse = (body: unknown, status = 200) =>
-    jest
+    rs
         .spyOn(global, "fetch")
         .mockResolvedValue(new Response(JSON.stringify(body), {status}));
 
@@ -56,7 +57,7 @@ describe("#isOnNpm", () => {
 
     it("should be false when npm can't be reached", async () => {
         // Arrange
-        jest.spyOn(global, "fetch").mockRejectedValue(new Error("offline"));
+        rs.spyOn(global, "fetch").mockRejectedValue(new Error("offline"));
 
         // Act
         const result = await isOnNpm(PLANNED);

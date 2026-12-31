@@ -1,25 +1,26 @@
+import {beforeEach, describe, expect, it, rs} from "@rstest/core";
 import fs from "fs";
 import os from "os";
 import path from "path";
 
 import createScratchRoot from "../create-scratch-root";
 
-jest.mock("fs");
+rs.mock("fs");
 
 describe("#createScratchRoot", () => {
     beforeEach(() => {
-        jest.spyOn(os, "tmpdir").mockReturnValue("/tmp");
-        jest.spyOn(fs, "mkdtempSync").mockReturnValue(
+        rs.spyOn(os, "tmpdir").mockReturnValue("/tmp");
+        rs.spyOn(fs, "mkdtempSync").mockReturnValue(
             "/tmp/checksync-conformance-abc",
         );
-        jest.spyOn(fs, "realpathSync").mockReturnValue(
+        rs.spyOn(fs, "realpathSync").mockReturnValue(
             "/real/checksync-conformance-abc" as any,
         );
     });
 
     it("should create a uniquely named directory in the temp directory", () => {
         // Arrange
-        const mkdtempSyncSpy = jest.spyOn(fs, "mkdtempSync");
+        const mkdtempSyncSpy = rs.spyOn(fs, "mkdtempSync");
 
         // Act
         createScratchRoot("/repo", "an_example");
@@ -44,7 +45,7 @@ describe("#createScratchRoot", () => {
         "should copy the root's %s since it affects how examples are checked",
         (file) => {
             // Arrange
-            const copyFileSyncSpy = jest.spyOn(fs, "copyFileSync");
+            const copyFileSyncSpy = rs.spyOn(fs, "copyFileSync");
 
             // Act
             createScratchRoot("/repo", "an_example");
@@ -59,7 +60,7 @@ describe("#createScratchRoot", () => {
 
     it("should copy the example to the same root-relative path, keeping symbolic links", () => {
         // Arrange
-        const cpSyncSpy = jest.spyOn(fs, "cpSync");
+        const cpSyncSpy = rs.spyOn(fs, "cpSync");
 
         // Act
         createScratchRoot("/repo", "an_example");
@@ -78,10 +79,10 @@ describe("#createScratchRoot", () => {
 
     it("should remove the scratch root when copying fails so nothing is left behind", () => {
         // Arrange
-        jest.spyOn(fs, "cpSync").mockImplementation(() => {
+        rs.spyOn(fs, "cpSync").mockImplementation(() => {
             throw new Error("copy failed");
         });
-        const rmSyncSpy = jest.spyOn(fs, "rmSync");
+        const rmSyncSpy = rs.spyOn(fs, "rmSync");
 
         // Act
         try {
@@ -99,7 +100,7 @@ describe("#createScratchRoot", () => {
 
     it("should rethrow the error when copying fails", () => {
         // Arrange
-        jest.spyOn(fs, "cpSync").mockImplementation(() => {
+        rs.spyOn(fs, "cpSync").mockImplementation(() => {
             throw new Error("copy failed");
         });
 

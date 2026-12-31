@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import getConformanceCases from "../get-conformance-cases";
 
 describe("#getConformanceCases", () => {

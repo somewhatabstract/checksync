@@ -31,7 +31,15 @@ import getRegistryResponse from "../src/trial-install/get-registry-response";
 import readPackedPackage from "../src/trial-install/read-packed-package";
 import runCommand from "../src/trial-install/run-command";
 import {Expectation, PackedPackage} from "../src/trial-install/types";
-import {ExitCode} from "../src/trial-install/exit-code";
+
+/**
+ * The exit codes that a trial install expects from checksync.
+ */
+enum ExitCode {
+    SUCCESS = 0,
+    DESYNCHRONIZED_BLOCKS = 3,
+    CATASTROPHIC = 5,
+}
 
 const PLATFORM = `${process.platform}-${process.arch}`;
 

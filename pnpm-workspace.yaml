@@ -9,4 +9,8 @@ allowBuilds:
 
 # Never publish without provenance. Otherwise pnpm publishes unsigned if npm
 # can't tell it that the package is public.
+minimumReleaseAgeExclude:
+    - "@rstest/core@1.0.2"
+    - "@rstest/coverage-istanbul@1.0.2"
+
 provenance: true

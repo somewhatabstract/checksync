@@ -1,7 +1,8 @@
+import {describe, expect, it, rs} from "@rstest/core";
 import * as NormalizeJsonValue from "../normalize-json-value";
 import normalizeCache from "../normalize-cache";
 
-jest.mock("../normalize-json-value");
+rs.mock("../normalize-json-value");
 
 describe("#normalizeCache", () => {
     const options = {
@@ -12,7 +13,7 @@ describe("#normalizeCache", () => {
 
     it("should normalize the parsed cache", () => {
         // Arrange
-        const normalizeJsonValueSpy = jest
+        const normalizeJsonValueSpy = rs
             .spyOn(NormalizeJsonValue, "default")
             .mockReturnValue({});
 
@@ -25,7 +26,7 @@ describe("#normalizeCache", () => {
 
     it("should format the normalized cache with 4-space indents and a final newline for readable diffs", () => {
         // Arrange
-        jest.spyOn(NormalizeJsonValue, "default").mockReturnValue({a: [1]});
+        rs.spyOn(NormalizeJsonValue, "default").mockReturnValue({a: [1]});
 
         // Act
         const result = normalizeCache("{}", options);

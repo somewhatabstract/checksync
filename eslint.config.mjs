@@ -37,9 +37,13 @@ export default [
             "@babel": babel,
         },
 
+        // The Jest rules work for Rstest too, once they know what it's called.
+        settings: {
+            jest: {globalPackage: "@rstest/core", version: 30},
+        },
+
         languageOptions: {
             globals: {
-                ...globals.jest,
                 ...globals.node,
             },
         },
@@ -141,7 +145,7 @@ export default [
             "import/no-unassigned-import": [
                 "error",
                 {
-                    allow: ["@jest/globals", "jest-extended"],
+                    allow: ["@rstest/core"],
                 },
             ],
 

@@ -1,27 +1,29 @@
-import * as ChildProcess from "node:child_process";
+import {afterEach, beforeEach, describe, expect, it, rs} from "@rstest/core";
 import {EventEmitter} from "node:events";
-import findBinary from "../find-binary";
 import launch from "../launch";
 
-jest.mock("node:child_process");
-jest.mock("../find-binary");
+// The launcher is CommonJS, so its `require` calls are what need mocking.
+const {findBinary, spawn} = rs.hoisted(() => ({
+    findBinary: rs.fn(),
+    spawn: rs.fn(),
+}));
+rs.mockRequire("node:child_process", () => ({spawn}));
+rs.mockRequire("../find-binary.js", () => findBinary);
 
 /**
  * Fake the running binary, so that a test can end it by emitting an event.
  */
 const fakeChild = () => {
-    const child = Object.assign(new EventEmitter(), {kill: jest.fn()});
-    jest.spyOn(ChildProcess, "spawn").mockReturnValue(
-        child as unknown as ChildProcess.ChildProcess,
-    );
+    const child = Object.assign(new EventEmitter(), {kill: rs.fn()});
+    spawn.mockReturnValue(child);
     return child;
 };
 
 describe("#launch", () => {
     beforeEach(() => {
-        jest.mocked(findBinary).mockReturnValue("/checksync");
-        jest.spyOn(process, "kill").mockReturnValue(true);
-        jest.spyOn(console, "error").mockReturnValue();
+        findBinary.mockReturnValue("/checksync");
+        rs.spyOn(process, "kill").mockReturnValue(true);
+        rs.spyOn(console, "error").mockReturnValue();
     });
 
     afterEach(() => {
@@ -39,11 +41,9 @@ describe("#launch", () => {
         launch(["-u", "a.js"]);
 
         // Assert
-        expect(ChildProcess.spawn).toHaveBeenCalledWith(
-            "/checksync",
-            ["-u", "a.js"],
-            {stdio: "inherit"},
-        );
+        expect(spawn).toHaveBeenCalledWith("/checksync", ["-u", "a.js"], {
+            stdio: "inherit",
+        });
     });
 
     it("should exit with the binary's exit code", () => {
@@ -96,7 +96,7 @@ describe("#launch", () => {
         const listeners = process.listeners("SIGTERM");
 
         // Assert
-        expect(listeners).toBeEmpty();
+        expect(listeners).toEqual([]);
     });
 
     it("should fail when the binary can't be started", () => {
@@ -129,7 +129,7 @@ describe("#launch", () => {
 
     it("should say why the binary can't be found", () => {
         // Arrange
-        jest.mocked(findBinary).mockImplementation(() => {
+        findBinary.mockImplementation(() => {
             throw new Error("not installed");
         });
 

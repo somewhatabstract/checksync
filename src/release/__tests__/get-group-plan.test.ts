@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import path from "path";
 
 import getGroupPlan from "../get-group-plan";

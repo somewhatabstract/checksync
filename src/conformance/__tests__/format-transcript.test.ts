@@ -1,3 +1,4 @@
+import {describe, expect, it} from "@rstest/core";
 import formatTranscript from "../format-transcript";
 
 describe("#formatTranscript", () => {
