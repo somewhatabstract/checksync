@@ -35,7 +35,9 @@ import {ExitCode} from "../src/exit-codes";
 
 const PLATFORM = `${process.platform}-${process.arch}`;
 
-// How the names of the files that stand in for tarballs end.
+/**
+ * How the names of the files that stand in for tarballs end.
+ */
 const STAND_IN = "-stand-in.tgz";
 
 /**

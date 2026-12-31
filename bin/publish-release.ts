@@ -29,16 +29,26 @@ import {PublishPlan} from "../src/release/types";
 import waitUntilOnNpm from "../src/release/wait-until-on-npm";
 import readPackedPackage from "../src/trial-install/read-packed-package";
 
-// npm says that its scan typically takes 5 minutes, and that it can take 15 or
-// more.
+/**
+ * How long to wait for npm to scan a group of packages.
+ *
+ * npm says that it typically takes 5 minutes, and that it can take 15 or more.
+ */
 const MINUTES_TO_WAIT = 45;
 
 const changeset = (...args: ReadonlyArray<string>): void => {
     execFileSync("pnpm", ["changeset", ...args], {stdio: "inherit"});
 };
 
-// Publish the packages in the plan in this folder. It's fine if npm has them
-// already and is still scanning them. We wait for that when it matters.
+/**
+ * Publish the packages in the plan in the given folder.
+ *
+ * It's fine if npm has them already and is still scanning them. We wait for
+ * that when it matters.
+ *
+ * @param folder The folder with the plan.
+ * @throws When a package can't be published for any other reason.
+ */
 const publish = (folder: string): void => {
     const {status, stdout} = spawnSync(
         "pnpm",
