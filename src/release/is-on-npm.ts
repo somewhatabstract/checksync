@@ -17,7 +17,7 @@ export default async function isOnNpm({
     try {
         // This is the document that package managers pick a version from.
         const response = await fetch(
-            `https://registry.npmjs.org/${name.replace("/", "%2f")}`,
+            `https://registry.npmjs.org/${encodeURIComponent(name)}`,
             {
                 headers: {
                     accept: "application/vnd.npm.install-v1+json",

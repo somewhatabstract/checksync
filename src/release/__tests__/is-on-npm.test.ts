@@ -31,7 +31,7 @@ describe("#isOnNpm", () => {
 
         // Assert
         expect(fetchSpy).toHaveBeenCalledWith(
-            "https://registry.npmjs.org/@checksync%2flinux-x64",
+            "https://registry.npmjs.org/%40checksync%2Flinux-x64",
             expect.anything(),
         );
     });
