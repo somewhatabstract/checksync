@@ -24,3 +24,10 @@ jobs:
       with:
         name: one
         path: one.txt
+    - name: Fail the first time
+      if: github.run_attempt == 1
+      run: exit 1
+  other:
+    runs-on: ubuntu-latest
+    steps:
+    - run: echo fine
