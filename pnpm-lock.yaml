@@ -236,8 +236,8 @@ importers:
         specifier: ^30.0.5
         version: 30.5.2(supports-color@8.1.1)
       '@khanacademy/eslint-config':
-        specifier: ^5.2.1
-        version: 5.2.1(@khanacademy/eslint-plugin@3.2.2(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(@typescript-eslint/eslint-plugin@8.72.2(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-config-prettier@10.1.8(eslint@9.39.2(supports-color@8.1.1)))(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import@2.32.0)(eslint-plugin-jsx-a11y@6.10.2(eslint@9.39.2(supports-color@8.1.1)))(eslint-plugin-prettier@5.5.7(eslint-config-prettier@10.1.8(eslint@9.39.2(supports-color@8.1.1)))(eslint@9.39.2(supports-color@8.1.1))(prettier@3.10.3))(eslint-plugin-react@7.37.5(eslint@9.39.2(supports-color@8.1.1)))(eslint@9.39.2(supports-color@8.1.1))
+        specifier: ^6.0.2
+        version: 6.0.2(@khanacademy/eslint-plugin@3.2.2(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(@typescript-eslint/eslint-plugin@8.72.2(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-config-prettier@10.1.8(eslint@9.39.2(supports-color@8.1.1)))(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import@2.32.0)(eslint-plugin-jsx-a11y@6.10.2(eslint@9.39.2(supports-color@8.1.1)))(eslint-plugin-prettier@5.5.7(eslint-config-prettier@10.1.8(eslint@9.39.2(supports-color@8.1.1)))(eslint@9.39.2(supports-color@8.1.1))(prettier@3.10.3))(eslint-plugin-react@7.37.5(eslint@9.39.2(supports-color@8.1.1)))(eslint@9.39.2(supports-color@8.1.1))
       '@khanacademy/eslint-plugin':
         specifier: ^3.1.2
         version: 3.2.2(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
@@ -1455,19 +1455,19 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@khanacademy/eslint-config@5.2.1':
-    resolution: {integrity: sha512-2OuMYsE4LTFVOCLR0Os89UG3X5atbE9roA/1qzUJWxxLUMOMGSFiFA1b6oRPmjJxFOiC6vR7g0Q5HGNFy5e7lg==}
+  '@khanacademy/eslint-config@6.0.2':
+    resolution: {integrity: sha512-lFEcBNUy+2k7XGhcf/3rqAvPBRE4d7FIZdHjzCjHPf8Mg39zCzv2XHYxgCuBvSsH+nXjNt/kIQakEei/ogbGWw==}
     peerDependencies:
-      '@khanacademy/eslint-plugin': 3.1.2
-      '@typescript-eslint/eslint-plugin': 8.17.0
-      '@typescript-eslint/parser': 8.17.0
-      eslint: ^8.55.0
-      eslint-config-prettier: ^8.3.0
-      eslint-import-resolver-typescript: ^3.5.3
-      eslint-plugin-import: ^2.23.4
+      '@khanacademy/eslint-plugin': 3.2.2
+      '@typescript-eslint/eslint-plugin': 8.46.3
+      '@typescript-eslint/parser': 8.46.3
+      eslint: ^8.57.1
+      eslint-config-prettier: ^9.0.0
+      eslint-import-resolver-typescript: ^4.4.4
+      eslint-plugin-import: ^2.32.0
       eslint-plugin-jsx-a11y: ^6.10.2
-      eslint-plugin-prettier: ^3.4.0
-      eslint-plugin-react: ^7.24.0
+      eslint-plugin-prettier: ^5.0.1
+      eslint-plugin-react: ^7.33.2
 
   '@khanacademy/eslint-plugin@3.2.2':
     resolution: {integrity: sha512-C69uTaiYnkAsU2wR2svB+VbZ5uM6a0B2xxovHLWl7JJDMiF6ZR1/AyVUimnFmZRWa9mcp48a7sRG3bE5orefHg==}
@@ -6814,7 +6814,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@khanacademy/eslint-config@5.2.1(@khanacademy/eslint-plugin@3.2.2(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(@typescript-eslint/eslint-plugin@8.72.2(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-config-prettier@10.1.8(eslint@9.39.2(supports-color@8.1.1)))(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import@2.32.0)(eslint-plugin-jsx-a11y@6.10.2(eslint@9.39.2(supports-color@8.1.1)))(eslint-plugin-prettier@5.5.7(eslint-config-prettier@10.1.8(eslint@9.39.2(supports-color@8.1.1)))(eslint@9.39.2(supports-color@8.1.1))(prettier@3.10.3))(eslint-plugin-react@7.37.5(eslint@9.39.2(supports-color@8.1.1)))(eslint@9.39.2(supports-color@8.1.1))':
+  '@khanacademy/eslint-config@6.0.2(@khanacademy/eslint-plugin@3.2.2(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(@typescript-eslint/eslint-plugin@8.72.2(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-config-prettier@10.1.8(eslint@9.39.2(supports-color@8.1.1)))(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import@2.32.0)(eslint-plugin-jsx-a11y@6.10.2(eslint@9.39.2(supports-color@8.1.1)))(eslint-plugin-prettier@5.5.7(eslint-config-prettier@10.1.8(eslint@9.39.2(supports-color@8.1.1)))(eslint@9.39.2(supports-color@8.1.1))(prettier@3.10.3))(eslint-plugin-react@7.37.5(eslint@9.39.2(supports-color@8.1.1)))(eslint@9.39.2(supports-color@8.1.1))':
     dependencies:
       '@khanacademy/eslint-plugin': 3.2.2(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
       '@typescript-eslint/eslint-plugin': 8.72.2(@typescript-eslint/parser@8.77.0(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.39.2(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
