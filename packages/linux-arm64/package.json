@@ -1,6 +1,6 @@
 {
     "name": "@checksync/linux-arm64",
-    "version": "12.0.0-next.1",
+    "version": "12.0.0-next.2",
     "description": "The Linux arm64 binary of checksync.",
     "bugs": {
         "url": "https://github.com/somewhatabstract/checksync/issues"
